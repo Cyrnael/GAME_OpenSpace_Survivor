@@ -1,0 +1,289 @@
+// Les 15 armes. Chaque arme a un délai et une action ; ce qui reste en jeu
+// (tourelles, mines, flaques…) est un « appareil » de game.devices.
+import { WORLD, ZOMBIES, FURNITURE, ORBIT, terminals, moveCircle, clamp } from './shared.js';
+import { DEVICE } from './devices.js';
+import { UP } from './upgrades.js';
+import { nearest } from './sim.js';
+
+const RANGE = 430, TAU = Math.PI * 2;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+const near = (g, o, r) => g.zombies.filter(z => z.hp > 0 && dist(z, o) < r + ZOMBIES[z.type].r * 0.5);
+const up = (lvl, ...at) => at.filter(l => lvl >= l).length; // nombre de paliers atteints
+
+// Centre du groupe le plus dense autour d'un joueur.
+function crowd(g, p, range, r) {
+  const list = near(g, p, range);
+  let best = null, most = 0;
+  for (let i = 0; i < Math.min(12, list.length); i++) {
+    const z = list[(g.random() * list.length) | 0], n = near(g, z, r).length;
+    if (n > most) { most = n; best = z; }
+  }
+  return best;
+}
+
+function blast(g, p, x, y, r, dmg, look) {
+  for (const z of near(g, { x, y }, r)) g.hit(z, dmg, p);
+  g.rings.push([Math.round(x), Math.round(y), r, look]);
+}
+
+function volley(g, p, a, n, spread, b) {
+  for (let i = 0; i < n; i++)
+    g.bullets.push({ id: g.nextId++, owner: p, x: p.x, y: p.y, a: a + (i - (n - 1) / 2) * spread, hits: new Set(), ...b });
+}
+
+function place(g, p, kind, d) { g.devices.push({ id: g.nextId++, kind: DEVICE[kind], owner: p, x: p.x, y: p.y, a: 0, ...d }); return true; }
+
+// Pour chaque arme : délai selon le niveau, puis action (renvoie false s'il n'y a pas de cible).
+const WEAPONS = {
+  gun: { delay: l => l >= 6 ? 0.31 : 0.4, use(g, p, l) {
+    const z = nearest(p, g.zombies, RANGE);
+    if (!z) return false;
+    p.aim = angle(p, z);
+    volley(g, p, p.aim, 1 + up(l, 3, 5), 0.13, { kind: 0, speed: 720, life: 0.7, dmg: 12 * (1 + 0.3 * up(l, 2, 4)), pierce: 1 });
+    return true;
+  } },
+  note: { delay: l => l >= 4 ? 1.25 : 1.6, use(g, p, l) {
+    const z = nearest(p, g.zombies, RANGE + 120);
+    if (!z) return false;
+    volley(g, p, angle(p, z), 1 + up(l, 3, 5), 0.3, { kind: 1, speed: 420, life: 1.7, dmg: l >= 2 ? 25 : 18, pierce: 99 });
+    return true;
+  } },
+  roll: { delay: l => l >= 5 ? 1.5 : 2, use(g, p, l) {
+    const z = nearest(p, g.zombies, RANGE);
+    if (!z) return false;
+    const out = l >= 3 ? 0.85 : 0.6;
+    volley(g, p, angle(p, z), 1 + up(l, 4), 0.7, { kind: 2, speed: 460, life: 4, out, dmg: l >= 2 ? 21 : 15, pierce: 99, size: 10 });
+    return true;
+  } },
+  ink: { delay: () => 3.2, use(g, p, l) {
+    const list = near(g, p, 330);
+    if (!list.length) return false;
+    for (let i = 0; i < 1 + up(l, 4); i++) {
+      const z = list[(g.random() * list.length) | 0];
+      place(g, p, 'ink', { x: z.x, y: z.y, r: l >= 2 ? 82 : 62, life: 3, tick: 0, dmg: 7 * (1 + 0.5 * up(l, 3, 5)) });
+    }
+    return true;
+  } },
+  stamp: { delay: l => l >= 4 ? 1.9 : 2.5, use(g, p, l) {
+    const r = 95 + 25 * up(l, 2, 5), list = near(g, p, r);
+    if (!list.length) return false;
+    for (const z of list) {
+      const t = ZOMBIES[z.type], a = angle(p, z), k = t.boss ? 0 : t.heavy ? 20 : 55;
+      moveCircle(z, Math.cos(a) * k, Math.sin(a) * k, t.r);
+      g.hit(z, 14 * (1 + 0.5 * up(l, 3, 5)), p);
+    }
+    g.rings.push([Math.round(p.x), Math.round(p.y), r, 0]);
+    return true;
+  } },
+  printer: { delay: () => 8, use(g, p, l) {
+    if (!nearest(p, g.zombies, 600)) return false;
+    const n = 1 + up(l, 5);
+    for (let i = 0; i < n; i++) {
+      const at = { x: p.x + (n > 1 ? (i ? 45 : -45) : 0), y: p.y };
+      moveCircle(at, 0, 0, 16);
+      place(g, p, 'printer', { ...at, life: 7 + 3 * up(l, 3), tick: 0.3, gap: l >= 4 ? 0.32 : 0.45, dmg: l >= 2 ? 25 : 18 });
+    }
+    return true;
+  } },
+  gate: { delay: () => 6, use(g, p, l) {
+    const z = nearest(p, g.zombies, 380);
+    if (!z) return false;
+    // Posé entre le joueur et la menace, en travers de son chemin.
+    const a = angle(p, z), x = p.x + Math.cos(a) * 70, y = p.y + Math.sin(a) * 70;
+    for (let i = 0; i < 1 + up(l, 5); i++)
+      place(g, p, 'gate', { x, y, a: a + Math.PI / 2 * (i + 1), len: l >= 2 ? 290 : 200, life: 5 + 2 * up(l, 4), tick: 0, dmg: l >= 3 ? 24 : 16 });
+    return true;
+  } },
+  chip: { delay: l => l >= 4 ? 1.3 : 1.7, use(g, p, l) {
+    let z = nearest(p, g.zombies, 370);
+    if (!z) return false;
+    const hit = new Set(), path = [[Math.round(p.x), Math.round(p.y)]];
+    for (let i = 4 + 2 * up(l, 2) + 3 * up(l, 5); i > 0 && z; i--) {
+      hit.add(z); path.push([Math.round(z.x), Math.round(z.y)]);
+      g.hit(z, l >= 3 ? 27 : 18, p);
+      z = nearest(z, g.zombies.filter(o => !hit.has(o)), 170);
+    }
+    g.fx.push(['z', path]);
+    return true;
+  } },
+  jack: { delay: l => l >= 4 ? 3.6 : 5, use(g, p, l) {
+    const z = nearest(p, g.zombies, 480);
+    if (!z) return false;
+    return place(g, p, 'jack', { a: angle(p, z), life: 1.7, load: [], hits: new Set(), max: l >= 3 ? 14 : 8, dmg: 45 * (1 + 0.5 * up(l, 2, 5)) });
+  } },
+  parcel: { delay: l => l >= 4 ? 1.8 : 2.6, use(g, p, l) {
+    const mine = g.devices.filter(d => d.owner === p && d.kind === DEVICE.parcel);
+    if (mine.length > 9) mine[0].life = 0;
+    for (let i = 0; i < 1 + up(l, 5); i++)
+      place(g, p, 'parcel', { x: p.x + (i ? 40 : 0), life: 25, arm: 0.4, r: l >= 2 ? 120 : 92, dmg: l >= 3 ? 52 : 35 });
+    return true;
+  } },
+  drone: { delay: () => 0.5, use(g, p, l) { // garde le bon nombre de drones en l'air
+    const have = g.devices.filter(d => d.owner === p && d.kind === DEVICE.drone).length;
+    if (have < 1 + up(l, 5)) place(g, p, 'drone', { life: Infinity, tick: 1 });
+    return true;
+  } },
+  film: { delay: () => 1.6, use(g, p, l) {
+    const r = l >= 2 ? 235 : 180, half = l >= 4 ? 0.85 : 0.55, z = nearest(p, g.zombies, r);
+    if (!z) return false;
+    const a = angle(p, z);
+    for (const o of near(g, p, r)) {
+      if (Math.cos(angle(p, o) - a) < Math.cos(half)) continue;
+      // Deuxième couche pendant le ralentissement : le zombie est emballé sur place.
+      if (o.slow > g.time) o.stun = g.time + (l >= 5 ? 2.6 : 1.4);
+      o.slow = g.time + 2.6;
+      g.hit(o, l >= 3 ? 21 : 13, p);
+    }
+    g.fx.push(['c', Math.round(p.x), Math.round(p.y), Math.round(a * 100) / 100, r, half]);
+    return true;
+  } },
+  qr: { delay: l => l >= 4 ? 5 : 6.5, use(g, p, l) {
+    const size = l >= 2 ? 105 : 80;
+    let any = false;
+    for (let i = 0; i < 1 + up(l, 5); i++) {
+      const z = crowd(g, p, 420, size);
+      if (z) any = place(g, p, 'qr', { x: z.x, y: z.y, r: size, life: 1.3, full: 1.3, dmg: l >= 3 ? 135 : 90 });
+    }
+    return any;
+  } },
+};
+
+export function fire(g, alive, dt) {
+  for (const p of alive) {
+    const haste = 1 + 0.08 * p.up[UP.espresso];
+    for (const key in WEAPONS) {
+      const l = p.up[UP[key]];
+      if (!l) continue;
+      p.cd[key] = (p.cd[key] ?? 0) - dt * haste;
+      if (p.cd[key] <= 0 && WEAPONS[key].use(g, p, l)) p.cd[key] = WEAPONS[key].delay(l);
+    }
+    orbit(g, p, p.up[UP.pda]);
+    laser(g, p, p.up[UP.scanner], dt * haste);
+  }
+}
+
+function orbit(g, p, l) {
+  for (let i = 0, n = terminals(l); i < n; i++) {
+    const a = g.time * ORBIT.speed + i * TAU / n, at = { x: p.x + Math.cos(a) * ORBIT.r, y: p.y + Math.sin(a) * ORBIT.r };
+    for (const z of g.zombies) {
+      if ((z.pdaAt ?? 0) > g.time || dist(z, at) > ZOMBIES[z.type].r + 18) continue;
+      z.pdaAt = g.time + 0.4;
+      g.hit(z, l >= 3 ? 18 : 12, p);
+    }
+  }
+}
+
+// Laser verrouillé : il garde sa cible et chauffe jusqu'à quadrupler ses dégâts.
+function laser(g, p, l, dt) {
+  if (!l) return;
+  const range = l >= 2 ? 375 : 300;
+  for (let i = 0; i < 1 + up(l, 5); i++) {
+    const b = p.beams[i] ??= { z: null, heat: 0, tick: 0 };
+    if (!b.z || b.z.hp <= 0 || dist(b.z, p) > range) {
+      const other = p.beams[1 - i]?.z;
+      b.z = nearest(p, g.zombies.filter(z => z !== other), range); b.heat = 0;
+    }
+    if (!b.z) continue;
+    b.heat = Math.min(1, b.heat + dt / (l >= 4 ? 1.1 : 2.2));
+    b.tick -= dt;
+    if (b.tick <= 0) { b.tick += 0.1; g.hit(b.z, (l >= 3 ? 3.3 : 2.2) * (1 + 3 * b.heat), p); }
+  }
+}
+
+export function moveBullets(g, dt) {
+  g.bullets = g.bullets.filter(b => {
+    if (b.out !== undefined) { // rouleau : demi-tour, puis retour vers son lanceur
+      if (b.out > 0 && (b.out -= dt) <= 0) b.hits.clear();
+      if (b.out <= 0) { b.a = angle(b, b.owner); if (dist(b, b.owner) < 24) return false; }
+    }
+    b.x += Math.cos(b.a) * b.speed * dt; b.y += Math.sin(b.a) * b.speed * dt;
+    b.life -= dt;
+    for (const z of g.zombies) {
+      if (z.hp <= 0 || b.hits.has(z.id) || dist(z, b) > ZOMBIES[z.type].r + 11 + (b.size ?? 0)) continue;
+      b.hits.add(z.id);
+      g.hit(z, b.dmg, b.owner);
+      if (b.hits.size >= b.pierce) return false;
+    }
+    return b.life > 0;
+  });
+}
+
+const every = (d, dt, gap) => (d.tick -= dt) <= 0 && ((d.tick += gap), true);
+
+const MOVES = {
+  [DEVICE.ink](g, d, dt) { if (every(d, dt, 0.4)) for (const z of near(g, d, d.r)) g.hit(z, d.dmg, d.owner); },
+  [DEVICE.printer](g, d, dt) {
+    if (!every(d, dt, d.gap)) return;
+    const z = nearest(d, g.zombies, 330);
+    if (!z) return;
+    d.a = angle(d, z);
+    volley(g, d.owner, d.a, 1, 0, { kind: 0, speed: 640, life: 0.6, dmg: d.dmg, pierce: 1, x: d.x, y: d.y });
+  },
+  [DEVICE.gate](g, d, dt) {
+    if (!every(d, dt, 0.3)) return;
+    const c = Math.cos(d.a), s = Math.sin(d.a);
+    for (const z of g.zombies) {
+      const t = clamp((z.x - d.x) * c + (z.y - d.y) * s, -d.len / 2, d.len / 2);
+      if (Math.hypot(z.x - d.x - c * t, z.y - d.y - s * t) > ZOMBIES[z.type].r + 10) continue;
+      z.slow = Math.max(z.slow ?? 0, g.time + 0.5);
+      g.hit(z, d.dmg, d.owner);
+    }
+  },
+  [DEVICE.jack](g, d, dt) {
+    const vx = Math.cos(d.a) * 430 * dt, vy = Math.sin(d.a) * 430 * dt;
+    d.x += vx; d.y += vy;
+    for (const z of near(g, d, 40)) {
+      if (d.hits.has(z.id)) continue;
+      d.hits.add(z.id);
+      if (ZOMBIES[z.type].boss || d.load.length >= d.max) g.hit(z, d.dmg, d.owner);
+      else d.load.push(z);
+    }
+    d.load = d.load.filter(z => z.hp > 0);
+    d.load.forEach((z, i) => {
+      const side = (i % 5 - 2) * 13, front = 24 + ((i / 5) | 0) * 12;
+      z.x = clamp(d.x + Math.cos(d.a) * front - Math.sin(d.a) * side, 15, WORLD.w - 15);
+      z.y = clamp(d.y + Math.sin(d.a) * front + Math.cos(d.a) * side, 15, WORLD.h - 15);
+      z.stun = g.time + 0.15;
+    });
+    const wall = d.x < 25 || d.y < 25 || d.x > WORLD.w - 25 || d.y > WORLD.h - 25
+      || FURNITURE.some(f => d.x > f.x - 14 && d.x < f.x + f.w + 14 && d.y > f.y - 14 && d.y < f.y + f.h + 14);
+    if (!wall && d.life > dt) return;
+    // Contre un mur ou un meuble : écrasement. En fin de course : simple déchargement.
+    for (const z of d.load) { moveCircle(z, 0, 0, ZOMBIES[z.type].r); g.hit(z, wall ? d.dmg * 1.6 : d.dmg * 0.7, d.owner); }
+    g.rings.push([Math.round(d.x), Math.round(d.y), wall ? 60 : 35, 2]);
+    d.life = 0;
+  },
+  [DEVICE.parcel](g, d, dt) {
+    if ((d.arm -= dt) > 0 || !g.zombies.some(z => z.hp > 0 && dist(z, d) < ZOMBIES[z.type].r + 24)) return;
+    blast(g, d.owner, d.x, d.y, d.r, d.dmg, 2);
+    d.life = 0;
+  },
+  [DEVICE.drone](g, d, dt) {
+    const p = d.owner, l = p.up[UP.drone];
+    if (!p.alive || !g.players.has(p.id)) { d.life = 0; return; }
+    if (!d.goal || d.goal.hp <= 0 || dist(d.goal, p) > 480) d.goal = crowd(g, p, 450, 70);
+    const to = d.goal ?? { x: p.x + 40, y: p.y - 40 }, m = dist(d, to), v = Math.min(m, 330 * dt);
+    if (m > 1) { d.x += (to.x - d.x) / m * v; d.y += (to.y - d.y) / m * v; }
+    d.tick -= dt * (1 + 0.08 * p.up[UP.espresso]);
+    if (d.tick > 0 || !d.goal || m > 30) return;
+    d.tick = l >= 3 ? 0.95 : 1.25; d.goal = null;
+    blast(g, p, d.x, d.y, l >= 4 ? 88 : 66, l >= 2 ? 28 : 20, 2);
+  },
+  [DEVICE.qr](g, d, dt) {
+    const inside = g.zombies.filter(z => Math.abs(z.x - d.x) < d.r && Math.abs(z.y - d.y) < d.r);
+    for (const z of inside) z.slow = Math.max(z.slow ?? 0, g.time + 0.1); // le scan ralentit, sinon tout le monde en sort
+    if (d.life > dt) return;
+    for (const z of inside) g.hit(z, d.dmg, d.owner);
+    g.fx.push(['q', Math.round(d.x), Math.round(d.y), d.r]);
+  },
+};
+
+export function moveDevices(g, alive, dt) {
+  g.devices = g.devices.filter(d => { MOVES[d.kind](g, d, dt); return (d.life -= dt) > 0; });
+}
+
+export function deviceView(d) {
+  const r = Math.round;
+  return [d.id, r(d.x), r(d.y), d.kind, r(d.a * 100) / 100, d.r ?? d.len ?? 0, d.full ? r((1 - d.life / d.full) * 100) : 0];
+}

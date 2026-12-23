@@ -1,0 +1,413 @@
+// Règles du jeu. Ce fichier ne connaît ni le réseau ni l'affichage.
+import { WORLD, PLAYER, ZOMBIES, FURNITURE, ORBIT, DUCK, FIRST_BOSS, moveCircle, clamp } from './shared.js';
+import { BOSSES, BOSS_EVERY } from './bosses.js';
+import { fire, moveDevices, moveBullets, deviceView } from './weapons.js';
+import { UPGRADES, UP, MAX_WEAPONS } from './upgrades.js';
+
+const CELL = 40, GW = WORLD.w / CELL, GH = WORLD.h / CELL;
+const MAX_ZOMBIES = 250;
+const WAVE_TIME = 28, SPAWN_TIME = 18, REST_HEAL = 25;
+// Donut : chance qu'un zombie en lâche un, soin rendu, nombre maximal au sol.
+const DONUT = { chance: 0.02, heal: 30, max: 12 };
+const PICK_TIME = 15, MAX_GEMS = 200;
+export const REVIVE = { range: 65, time: 2.5 };
+
+const blocked = new Uint8Array(GW * GH);
+for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+  const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
+  if (FURNITURE.some(f => px > f.x - 12 && px < f.x + f.w + 12 && py > f.y - 12 && py < f.y + f.h + 12))
+    blocked[y * GW + x] = 1;
+}
+const cellOf = o => clamp((o.y / CELL) | 0, 0, GH - 1) * GW + clamp((o.x / CELL) | 0, 0, GW - 1);
+
+export class Game {
+  constructor(random = Math.random) {
+    this.random = random;
+    this.players = new Map();
+    this.phase = 'lobby'; // lobby | play | over
+    this.nextId = 1;
+    this.dist = new Uint16Array(GW * GH);
+    this.clear();
+  }
+
+  clear() {
+    this.zombies = []; this.bullets = []; this.gems = []; this.devices = []; this.rings = []; this.fx = []; this.donuts = [];
+    this.shots = []; this.zones = []; this.boss = null; this.won = false;
+    this.level = 1; this.xp = 0; this.pending = 0; this.choice = null;
+    this.wave = 0; this.waveLeft = 0; this.toSpawn = 0; this.spawnIn = 0; this.spawnGap = 1;
+    this.time = 0; this.flowIn = 0;
+  }
+
+  addPlayer(id, name, color) {
+    const p = { id, name, color, mx: 0, my: 0, kills: 0 };
+    this.reset(p);
+    this.players.set(id, p);
+    // Arrivée en cours de partie : autant d'améliorations que l'équipe, tirées au sort.
+    if (this.phase === 'play') for (let i = 1; i < this.level; i++) this.apply(p, this.offer(p)[0]);
+    return p;
+  }
+
+  removePlayer(id) { this.players.delete(id); this.choice?.offers.delete(id); if (!this.players.size) { this.phase = 'lobby'; this.clear(); } }
+
+  reset(p) {
+    p.up = new Array(UPGRADES.length).fill(0); p.up[UP.gun] = 1;
+    p.cd = {}; p.beams = []; p.maxHp = PLAYER.hp; p.kills = 0;
+    this.place(p);
+  }
+
+  place(p) {
+    const a = this.random() * Math.PI * 2;
+    p.x = WORLD.w / 2 + Math.cos(a) * 220; p.y = WORLD.h / 2 + Math.sin(a) * 160;
+    moveCircle(p, 0, 0, PLAYER.r);
+    p.hp = p.maxHp; p.alive = true; p.aim = 0; p.revive = 0;
+  }
+
+  setInput(id, x, y) {
+    const p = this.players.get(id);
+    if (!p || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    const len = Math.hypot(x, y);
+    p.mx = len > 1 ? x / len : x; p.my = len > 1 ? y / len : y;
+  }
+
+  start() {
+    if (this.phase === 'play' || !this.players.size) return;
+    this.clear();
+    for (const p of this.players.values()) this.reset(p);
+    this.phase = 'play';
+    this.nextWave();
+  }
+
+  nextWave() {
+    this.wave++;
+    this.waveLeft = WAVE_TIME;
+    this.toSpawn = Math.round((8 + 5 * this.wave) * (0.45 + 0.55 * this.players.size));
+    const n = this.wave / BOSS_EVERY - 1;
+    this.bossDue = Number.isInteger(n) && n < BOSSES.length ? n : -1;
+    if (this.bossDue >= 0) this.toSpawn = Math.ceil(this.toSpawn / 2);
+    this.spawnGap = SPAWN_TIME / this.toSpawn;
+    this.spawnIn = 0;
+    for (const g of this.gems) g.fly = true; // les post-it oubliés rejoignent l'équipe
+    // Entre deux vagues : soin partiel, et les joueurs éliminés reviennent.
+    const buddy = [...this.players.values()].find(p => p.alive);
+    for (const p of this.players.values()) {
+      if (p.alive) p.hp = Math.min(p.maxHp, p.hp + REST_HEAL);
+      else if (buddy) { this.place(p); p.x = buddy.x; p.y = buddy.y; p.hp = p.maxHp / 2; }
+    }
+  }
+
+  step(dt) {
+    if (this.phase === 'over') return;
+    if (this.choice) return this.stepChoice(dt);
+    const alive = [];
+    for (const p of this.players.values()) if (p.alive) {
+      moveCircle(p, p.mx * speedOf(p) * dt, p.my * speedOf(p) * dt, PLAYER.r);
+      alive.push(p);
+    }
+    if (this.phase !== 'play') return;
+    this.time += dt;
+    if (!alive.length) { this.phase = 'over'; return; }
+
+    this.waveLeft -= dt;
+    this.spawnIn -= dt;
+    while (this.toSpawn > 0 && this.spawnIn <= 0) {
+      this.spawnIn += this.spawnGap; this.toSpawn--;
+      if (this.zombies.length < MAX_ZOMBIES) this.spawn(alive);
+    }
+    if (this.bossDue >= 0) this.spawnBoss(alive);
+    if (this.boss) {
+      // La vague dure tant que le boss est debout, avec des renforts réguliers.
+      if (this.waveLeft <= 0) { this.waveLeft = 8; this.toSpawn = Math.round(2 + 1.4 * this.players.size); this.spawnGap = 0.5; this.spawnIn = 0; }
+    } else if (this.waveLeft <= 0 || (!this.toSpawn && !this.zombies.length)) this.nextWave();
+
+    this.flowIn -= dt;
+    if (this.flowIn <= 0) { this.flowIn = 0.2; this.flow(alive); }
+    fire(this, alive, dt);
+    this.moveZombies(alive, dt);
+    moveBullets(this, dt);
+    this.moveHazards(alive, dt);
+    moveDevices(this, alive, dt);
+    if (this.boss?.hp <= 0) this.bossDown();
+    if (this.phase === 'over') return;
+    this.zombies = this.zombies.filter(z => z.hp > 0);
+    this.collect(alive, dt);
+    this.rescue(dt);
+    if (this.pending > 0) this.openChoice();
+  }
+
+  spawn(alive) {
+    const pool = ZOMBIES.filter(t => t.from <= this.wave);
+    let pick = this.random() * pool.reduce((s, t) => s + t.weight, 0), type = pool[0];
+    for (const t of pool) { if ((pick -= t.weight) <= 0) { type = t; break; } }
+    this.add(ZOMBIES.indexOf(type), this.edge(alive));
+  }
+
+  // Un point au bord de la salle, loin des joueurs.
+  edge(alive, m = 30) {
+    let best = null, bestD = -1;
+    for (let i = 0; i < 8; i++) {
+      const s = this.random() * 2 * (WORLD.w + WORLD.h);
+      const c = s < WORLD.w ? { x: s, y: m } : s < 2 * WORLD.w ? { x: s - WORLD.w, y: WORLD.h - m }
+        : s < 2 * WORLD.w + WORLD.h ? { x: m, y: s - 2 * WORLD.w } : { x: WORLD.w - m, y: s - 2 * WORLD.w - WORLD.h };
+      const d = Math.min(...alive.map(p => Math.hypot(p.x - c.x, p.y - c.y)));
+      if (d > bestD) { best = c; bestD = d; }
+      if (d > 600) break;
+    }
+    return best;
+  }
+
+  add(type, at) {
+    if (this.zombies.length >= MAX_ZOMBIES) return;
+    const hp = ZOMBIES[type].hp * (1 + 0.1 * (this.wave - 1) + 0.04 * (this.wave - 1) ** 2)
+      * (1 + 0.2 * Math.max(0, this.players.size - 4)); // le nombre de zombies est plafonné : les grandes équipes en ont de plus solides
+    this.zombies.push({ id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0 });
+  }
+
+  // --- Boss ------------------------------------------------------------------
+  spawnBoss(alive) {
+    const type = FIRST_BOSS + this.bossDue, at = this.edge(alive, 60);
+    const hp = ZOMBIES[type].hp * (0.35 + 0.65 * this.players.size);
+    this.boss = { id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0, next: 3, step: 0, warn: 0, dash: 0 };
+    this.zombies.push(this.boss);
+    this.bossDue = -1;
+  }
+
+  bossDown() {
+    const b = this.boss, last = b.type === ZOMBIES.length - 1;
+    this.boss = null; this.shots = []; this.zones = [];
+    if (last) { this.won = true; this.phase = 'over'; this.zombies = []; this.bullets = []; this.devices = []; return; }
+    // Butin : de quoi gagner environ un niveau, et du répit avant la vague suivante.
+    const v = Math.ceil(this.xpNeeded() / 10);
+    for (let i = 0; i < 10; i++) this.gems.push({ id: this.nextId++, x: b.x + Math.cos(i * 0.63) * 45, y: b.y + Math.sin(i * 0.63) * 45, v });
+    for (const p of this.players.values()) if (p.alive) p.hp = p.maxHp;
+    this.toSpawn = 0; this.waveLeft = 6;
+  }
+
+  bossActs(z, p, dt) {
+    const t = ZOMBIES[z.type];
+    if (z.warn > 0) { z.warn -= dt; if (z.warn <= 0) z.dash = 0.75; return true; }
+    if (z.dash > 0) { z.dash -= dt; moveCircle(z, Math.cos(z.a) * 520 * dt, Math.sin(z.a) * 520 * dt, t.r); return true; }
+    z.next -= dt;
+    if (z.next > 0) return false;
+    const [name, delay] = t.attacks[z.step++ % t.attacks.length];
+    z.next = delay;
+    const aim = Math.atan2(p.y - z.y, p.x - z.x), n = this.players.size;
+    const shoot = (a, speed) => this.shots.push({ id: this.nextId++, x: z.x, y: z.y, a, speed, kind: t.shot, life: 4, dmg: t.dmg * 0.5 });
+    if (name === 'fan') for (let i = -2; i <= 2; i++) shoot(aim + i * 0.22, 270);
+    if (name === 'ring') for (let i = 0; i < 14; i++) shoot(aim + (i + 0.5) * Math.PI / 7, 215);
+    if (name === 'ducks') for (let i = 0; i < 3 + 2 * n; i++) this.add(DUCK, this.beside(z, 60));
+    if (name === 'summon') for (let i = 0; i < 4 + 2 * n; i++) this.add(i % 4 ? 0 : 1, this.beside(z, 90));
+    if (name === 'dash') { z.a = aim; z.warn = 0.7; }
+    if (name === 'blink') { const at = this.beside(p, 340); z.x = at.x; z.y = at.y; this.rings.push([Math.round(z.x), Math.round(z.y), 90, 1]); }
+    if (name === 'zones') for (const q of this.players.values()) if (q.alive) {
+      this.zones.push({ id: this.nextId++, x: q.x, y: q.y, r: 85, left: 1.3, dmg: t.dmg });
+      if (this.random() < 0.5) this.zones.push({ id: this.nextId++, x: q.x + (this.random() - 0.5) * 320, y: q.y + (this.random() - 0.5) * 320, r: 85, left: 1.6, dmg: t.dmg });
+    }
+    return false;
+  }
+
+  beside(o, d) {
+    const a = this.random() * Math.PI * 2, at = { x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d };
+    moveCircle(at, 0, 0, 40);
+    return at;
+  }
+
+  hurt(p, dmg) {
+    p.hp -= dmg;
+    if (p.hp <= 0) { p.hp = 0; p.alive = false; }
+  }
+
+  // Projectiles des boss et zones annoncées au sol.
+  moveHazards(alive, dt) {
+    this.shots = this.shots.filter(s => {
+      s.x += Math.cos(s.a) * s.speed * dt; s.y += Math.sin(s.a) * s.speed * dt;
+      if ((s.life -= dt) <= 0) return false;
+      const p = alive.find(q => q.alive && Math.hypot(q.x - s.x, q.y - s.y) < PLAYER.r + 9);
+      if (p) this.hurt(p, s.dmg);
+      return !p;
+    });
+    this.zones = this.zones.filter(q => {
+      if ((q.left -= dt) > 0) return true;
+      for (const p of alive) if (p.alive && Math.hypot(p.x - q.x, p.y - q.y) < q.r + 6) this.hurt(p, q.dmg);
+      this.rings.push([Math.round(q.x), Math.round(q.y), q.r, 1]);
+      return false;
+    });
+  }
+
+  // Distance de chaque case au joueur le plus proche, pour contourner les bureaux.
+  flow(alive) {
+    const d = this.dist.fill(65535), queue = [];
+    for (const p of alive) { const c = cellOf(p); d[c] = 0; queue.push(c); }
+    for (let i = 0; i < queue.length; i++) {
+      const c = queue[i], x = c % GW, y = (c / GW) | 0, n = d[c] + 1;
+      if (x > 0) visit(c - 1); if (x < GW - 1) visit(c + 1);
+      if (y > 0) visit(c - GW); if (y < GH - 1) visit(c + GW);
+      function visit(k) { if (!blocked[k] && d[k] > n) { d[k] = n; queue.push(k); } }
+    }
+  }
+
+  // --- Niveaux ---------------------------------------------------------------
+  xpNeeded() { return Math.round((6 + 5 * this.level) * (0.4 + 0.6 * this.players.size)); }
+
+  offer(p) {
+    const weapons = UPGRADES.filter((u, i) => u.weapon && p.up[i]).length;
+    const pool = UPGRADES.map((_, i) => i).filter(i => i !== UP.snack && p.up[i] < UPGRADES[i].max && (p.up[i] || !UPGRADES[i].weapon || weapons < MAX_WEAPONS));
+    // Ses propres armes sortent plus souvent que les nouvelles, sinon on ne pourrait rien améliorer.
+    const weight = i => p.up[i] && UPGRADES[i].weapon ? 4 : UPGRADES[i].weapon ? 1 : 1.5;
+    const out = [];
+    while (out.length < 3 && pool.length) {
+      let pick = this.random() * pool.reduce((n, i) => n + weight(i), 0), at = 0;
+      while (at < pool.length - 1 && (pick -= weight(pool[at])) > 0) at++;
+      out.push(pool.splice(at, 1)[0]);
+    }
+    if (out.length < 3) out.push(UP.snack);
+    return out;
+  }
+
+  // Le jeu se met en pause pour tous pendant que chacun choisit.
+  openChoice() {
+    this.pending--;
+    this.choice = { left: PICK_TIME, offers: new Map([...this.players.values()].map(p => [p.id, this.offer(p)])) };
+  }
+
+  stepChoice(dt) {
+    const c = this.choice;
+    c.left -= dt;
+    if (c.left <= 0) for (const id of [...c.offers.keys()]) this.pick(id, 0);
+    if (!c.offers.size) { this.choice = null; if (this.pending > 0) this.openChoice(); }
+  }
+
+  pick(id, n) {
+    const p = this.players.get(id), offers = this.choice?.offers.get(id);
+    if (!p || !offers || !Number.isInteger(n) || n < 0 || n >= offers.length) return;
+    this.choice.offers.delete(id);
+    this.apply(p, offers[n]);
+  }
+
+  apply(p, i) {
+    p.up[i]++;
+    if (i === UP.health) { p.maxHp += 25; if (p.alive) p.hp += 25; }
+    if (i === UP.snack && p.alive) p.hp = Math.min(p.maxHp, p.hp + 40);
+  }
+
+  collect(alive, dt) {
+    // Un joueur en pleine forme laisse le donut au sol pour un collègue blessé.
+    this.donuts = this.donuts.filter(o => {
+      const p = nearest(o, alive.filter(q => q.alive && q.hp < q.maxHp), 34);
+      if (!p) return true;
+      p.hp = Math.min(p.maxHp, p.hp + DONUT.heal);
+      this.fx.push(['h', Math.round(p.x), Math.round(p.y), DONUT.heal]);
+      return false;
+    });
+    this.gems = this.gems.filter(g => {
+      const p = nearest(g, alive, Infinity);
+      if (!p) return true;
+      const d = Math.hypot(p.x - g.x, p.y - g.y);
+      if (d < 80 * (1 + 0.5 * p.up[UP.badge])) g.fly = true;
+      if (!g.fly) return true;
+      if (d < 22) { this.xp += g.v; return false; }
+      const m = Math.min(d, 520 * dt);
+      g.x += (p.x - g.x) / d * m; g.y += (p.y - g.y) / d * m;
+      return true;
+    });
+    while (this.xp >= this.xpNeeded()) { this.xp -= this.xpNeeded(); this.level++; this.pending++; }
+  }
+
+  // Un collègue debout qui reste à côté d'un joueur à terre le relève.
+  rescue(dt) {
+    const all = [...this.players.values()];
+    for (const p of all) {
+      if (p.alive) continue;
+      const helpers = all.filter(o => o.alive && Math.hypot(o.x - p.x, o.y - p.y) < REVIVE.range).length;
+      p.revive = helpers ? p.revive + helpers * dt / REVIVE.time : Math.max(0, p.revive - dt / REVIVE.time);
+      if (p.revive >= 1) { p.revive = 0; p.alive = true; p.hp = p.maxHp / 2; }
+    }
+  }
+
+  hit(z, dmg, p) {
+    if (z.hp <= 0) return;
+    z.hp -= dmg * (1 + 0.12 * p.up[UP.overtime]);
+    if (z.hp > 0) return;
+    p.kills++;
+    if (z === this.boss) return; // butin et suite gérés par bossDown
+    if (this.donuts.length < DONUT.max && this.random() < DONUT.chance) this.donuts.push({ id: this.nextId++, x: z.x, y: z.y });
+    if (this.gems.length < MAX_GEMS) this.gems.push({ id: this.nextId++, x: z.x, y: z.y, v: ZOMBIES[z.type].xp });
+    else this.gems[(this.random() * MAX_GEMS) | 0].v += ZOMBIES[z.type].xp;
+  }
+
+  moveZombies(alive, dt) {
+    const grid = new Map();
+    for (const z of this.zombies) { const c = cellOf(z); grid.has(c) ? grid.get(c).push(z) : grid.set(c, [z]); }
+    for (const z of this.zombies) {
+      const t = ZOMBIES[z.type], p = nearest(z, alive, Infinity);
+      if (!p) return;
+      const gap = Math.hypot(p.x - z.x, p.y - z.y);
+      z.cool -= dt;
+      if (z.stun > this.time && !t.boss) continue;
+      const acts = t.boss && this.bossActs(z, p, dt);
+      const speed = (t.boss ? t.speed : Math.min(PLAYER.speed * 0.95, t.speed * (1 + 0.04 * (this.wave - 1)))) * (z.slow > this.time ? (t.boss ? 0.75 : 0.45) : 1);
+      let tx = p.x, ty = p.y;
+      const c = cellOf(z), cx = c % GW, cy = (c / GW) | 0;
+      if (gap > 70) {
+        let best = blocked[c] ? 65535 : this.dist[c], bx = 0, by = 0;
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+          const x = cx + ox, y = cy + oy;
+          if (x < 0 || y < 0 || x >= GW || y >= GH) continue;
+          if (ox && oy && (blocked[cy * GW + x] || blocked[y * GW + cx])) continue;
+          const v = this.dist[y * GW + x];
+          if (v < best) { best = v; bx = ox; by = oy; }
+        }
+        if (bx || by) { tx = (cx + bx + 0.5) * CELL; ty = (cy + by + 0.5) * CELL; }
+      }
+      let dx = tx - z.x, dy = ty - z.y;
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+      if (!t.boss) for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        if (cx + ox < 0 || cx + ox >= GW) continue;
+        for (const o of grid.get(c + oy * GW + ox) || []) {
+          if (o === z) continue;
+          const ex = z.x - o.x, ey = z.y - o.y, d = Math.hypot(ex, ey) || 0.01, min = t.r + ZOMBIES[o.type].r;
+          if (d < min) { dx += (ex / d) * (1 - d / min) * 1.6; dy += (ey / d) * (1 - d / min) * 1.6; }
+        }
+      }
+      const reach = t.r + PLAYER.r;
+      if (gap > reach - 4 && !acts) moveCircle(z, dx * speed * dt, dy * speed * dt, t.r);
+      if (gap < reach + 4 && z.cool <= 0 && p.alive) {
+        z.cool = 0.8;
+        this.hurt(p, t.dmg * (t.boss ? 1 : 1 + 0.05 * (this.wave - 1)));
+      }
+    }
+  }
+
+  snapshot() {
+    const r = Math.round, c = this.choice, rings = this.rings, fx = this.fx;
+    this.rings = []; this.fx = [];
+    return {
+      t: 's', phase: this.phase, wave: this.wave, left: Math.max(0, Math.ceil(this.waveLeft)), time: r(this.time),
+      lvl: this.level, xp: r(Math.min(1, this.xp / this.xpNeeded()) * 100), orbit: r(this.time * ORBIT.speed * 100) / 100,
+      p: [...this.players.values()].map(p => [p.id, r(p.x), r(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up]),
+      z: this.zombies.map(z => [z.id, r(z.x), r(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.stun > this.time ? 2 : z.slow > this.time ? 3 : 0]),
+      won: this.won, boss: this.boss && [this.boss.type - FIRST_BOSS, Math.ceil(Math.max(0, this.boss.hp / this.boss.max) * 100)],
+      h: this.shots.map(s => [s.id, r(s.x), r(s.y), r(s.a * 100) / 100, s.kind]),
+      w: this.zones.map(q => [q.id, r(q.x), r(q.y), q.r, r(q.left * 100) / 100]),
+      b: this.bullets.map(b => [b.id, r(b.x), r(b.y), r(b.a * 100) / 100, b.kind]),
+      g: this.gems.map(g => [g.id, r(g.x), r(g.y), g.v]),
+      d: this.devices.map(deviceView), f: fx,
+      l: [...this.players.values()].flatMap(p => p.alive ? (p.beams ?? []).filter(b => b.z?.hp > 0).map(b => [p.id, r(b.z.x), r(b.z.y), r(b.heat * 100)]) : []),
+      o: this.donuts.map(o => [o.id, r(o.x), r(o.y)]),
+      e: rings,
+      c: c && { left: Math.ceil(c.left), o: [...c.offers] },
+    };
+  }
+}
+
+function speedOf(p) { return PLAYER.speed * (1 + 0.08 * p.up[UP.shoes]); }
+
+export function nearest(o, list, max) {
+  let best = null, bd = max * max;
+  for (const e of list) {
+    if (e.alive === false || e.hp <= 0) continue;
+    const d = (e.x - o.x) ** 2 + (e.y - o.y) ** 2;
+    if (d < bd) { bd = d; best = e; }
+  }
+  return best;
+}

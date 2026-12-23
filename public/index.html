@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Space Survivor</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+  <div id="wave"></div>
+  <ul id="team"></ul>
+  <div id="xp"><i></i></div><div id="level"></div>
+  <ul id="gear"></ul>
+  <div id="boss" hidden><div id="boss-name"></div><div class="bar"><i id="boss-hp"></i></div></div>
+  <div id="intro" hidden><strong id="intro-name"></strong><span id="intro-title"></span><em id="intro-line"></em></div>
+</div>
+<div id="note" role="status" hidden></div>
+<section id="choice" aria-labelledby="choice-title" hidden>
+  <h2 id="choice-title"></h2>
+  <div id="cards"></div>
+  <p id="timer"></p>
+</section>
+<main id="panel">
+  <h1>Open Space Survivor</h1>
+  <form id="join">
+    <p>La réunion de 9 h a mal tourné. Survivez avec vos collègues.</p>
+    <label for="name">Ton nom sur le badge</label>
+    <input id="name" maxlength="14" autocomplete="off" placeholder="Camille">
+    <button>Rejoindre la partie</button>
+  </form>
+  <section id="lobby" hidden>
+    <p id="result" hidden></p>
+    <ul id="roster"></ul>
+    <div id="invite"><p>Tes collègues ouvrent cette adresse dans leur navigateur, sur le même réseau :</p><div id="urls"></div></div>
+    <button id="start">Commencer</button>
+    <p class="hint">Déplace-toi avec ZQSD ou les flèches. Tes armes attaquent toutes seules. Ramasse les post-it pour faire monter l'équipe de niveau, et reste à côté d'un collègue à terre pour le relever. Les donuts soignent. Un boss arrive toutes les trois vagues : battez les cinq pour gagner.</p>
+  </section>
+</main>
+<script type="module" src="./client.js"></script>
+</body>
+</html>

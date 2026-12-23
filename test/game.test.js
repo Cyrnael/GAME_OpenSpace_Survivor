@@ -1,0 +1,173 @@
+import { test, expect } from 'bun:test';
+import { Game } from '../src/sim.js';
+import { serve } from '../src/server.js';
+import { FURNITURE, PLAYER, MAX_PLAYERS } from '../src/shared.js';
+import { hasIcon } from '../public/icons.js';
+import { BOSSES, BOSS_EVERY } from '../src/bosses.js';
+import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
+
+function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
+// Joueur simulé : fuit les zombies proches et revient vers le centre.
+function flee(g, p) {
+  let x = (1200 - p.x) / 500, y = (640 - p.y) / 500;
+  for (const z of g.zombies) { const dx = p.x - z.x, dy = p.y - z.y, d = Math.hypot(dx, dy); if (d < 220) { x += dx / d * (220 - d) / 60; y += dy / d * (220 - d) / 60; } }
+  g.setInput(p.id, x, y);
+}
+function play(n, move, seed = 7) {
+  const g = new Game(rng(seed));
+  for (let i = 1; i <= n; i++) g.addPlayer(i, 'P' + i, i - 1);
+  g.start();
+  while (g.phase === 'play' && g.time < 900) { if (g.choice) for (const id of [...g.choice.offers.keys()]) g.pick(id, 0); if (move) for (const p of g.players.values()) flee(g, p); g.step(1 / 30); }
+  return g;
+}
+
+test('une partie finit toujours, seul ou à plusieurs', () => {
+  for (const n of [1, 2, 4, 8]) {
+    const still = play(n, false), moving = play(n, true);
+    console.log(`${n} joueur(s) : immobiles vague ${still.wave}, ${still.time | 0} s ; mobiles vague ${moving.wave}, ${moving.time | 0} s`);
+    expect(still.phase).toBe('over');
+    expect(moving.phase).toBe('over');
+    expect(still.wave).toBeGreaterThan(1);
+  }
+}, 30000);
+
+test('les zombies contournent les meubles et atteignent un joueur', () => {
+  for (const f of FURNITURE) {
+    const g = new Game(rng(3)); const p = g.addPlayer(1, 'A', 0); g.start();
+    Object.assign(p, { x: f.x + f.w / 2, y: f.y + f.h + PLAYER.r + 1 }); p.up.fill(0);
+    g.toSpawn = 0; g.waveLeft = 1e9;
+    g.zombies = [{ id: 1, type: 0, x: f.x + f.w / 2, y: Math.max(20, f.y - 90), hp: 20, max: 20, cool: 0 }];
+    for (let i = 0; i < 30 * 15; i++) g.step(1 / 30);
+    expect(p.hp).toBeLessThan(PLAYER.hp);
+  }
+});
+
+test('un joueur à terre revient à la vague suivante', () => {
+  const g = new Game(rng(5)); const a = g.addPlayer(1, 'A', 0), b = g.addPlayer(2, 'B', 1); g.start();
+  b.alive = false; b.hp = 0; a.hp = 50; g.nextWave();
+  expect(b.alive).toBe(true); expect(b.hp).toBe(50); expect(a.hp).toBe(75);
+});
+
+test("l'expérience ouvre un choix en pause, limité à 4 armes, avec choix automatique", () => {
+  const g = new Game(rng(9)); const a = g.addPlayer(1, 'A', 0), b = g.addPlayer(2, 'B', 1); g.start();
+  g.zombies = []; g.gems = [{ id: 1, x: a.x, y: a.y, v: g.xpNeeded() }];
+  g.step(1 / 30);
+  expect(g.level).toBe(2); expect(g.choice.offers.size).toBe(2);
+  const t = g.time, total = p => p.up.reduce((s, n) => s + n, 0);
+  g.pick(1, 7); g.pick(1, 'x'); expect(total(a)).toBe(1);
+  g.pick(1, 1); g.pick(1, 1); expect(total(a)).toBe(2);
+  g.step(1 / 30); expect(g.time).toBe(t);
+  for (let i = 0; i < 30 * 16; i++) if (g.choice) g.step(1 / 30);
+  expect(g.choice).toBe(null); expect(total(b)).toBe(2);
+  for (let i = 0; i < 80; i++) { const o = g.offer(a); expect(o.length).toBeGreaterThan(0); expect(new Set(o).size).toBe(o.length); g.apply(a, o[0]); }
+  expect(UPGRADES.filter((u, i) => u.weapon && a.up[i]).length).toBe(MAX_WEAPONS);
+  UPGRADES.forEach((u, i) => expect(a.up[i]).toBeLessThanOrEqual(u.max));
+  g.pending = 1; g.openChoice(); g.removePlayer(1); g.removePlayer(2);
+});
+
+test('chaque arme élimine des zombies', () => {
+  for (const u of UPGRADES.filter(u => u.weapon)) {
+    const g = new Game(rng(4)); const p = g.addPlayer(1, 'A', 0); g.start();
+    p.up.fill(0); p.up[UP[u.key]] = 1; p.maxHp = p.hp = 1e6; g.level = 999;
+    for (let i = 0; i < 30 * 40; i++) g.step(1 / 30);
+    expect([u.key, p.kills > 3]).toEqual([u.key, true]);
+  }
+});
+
+test('comportements propres aux nouvelles armes', () => {
+  const setup = (key, lvl, zs) => {
+    const g = new Game(rng(2)); const p = g.addPlayer(1, 'A', 0); g.start();
+    g.toSpawn = 0; g.waveLeft = 1e9; g.level = 999; p.up.fill(0); p.up[UP[key]] = lvl; p.x = 700; p.y = 460; p.maxHp = p.hp = 1e6;
+    g.zombies = zs.map(([x, y, hp = 1e6, type = 0], i) => ({ id: 100 + i, type, x, y, hp, max: hp, cool: 0 }));
+    return [g, p, g.zombies];
+  };
+  const run = (g, s, each) => { for (let i = 0; i < s * 30; i++) { g.step(1 / 30); each?.(); } };
+  // Film : ralenti, puis immobilisé.
+  let [g, p, [z]] = setup('film', 1, [[860, 460]]); run(g, 0.2); expect(z.slow > g.time).toBe(true); expect(z.stun > g.time).toBe(false);
+  run(g, 1.7); expect(z.stun > g.time).toBe(true); const x = z.x; run(g, 0.5); expect(z.x).toBe(x);
+  // Rouleau : touche deux fois avec un seul lancer.
+  [g, p, [z]] = setup('roll', 1, [[840, 460]]); let hits = 0; const h = g.hit.bind(g); g.hit = (...a) => { hits++; h(...a); }; run(g, 1.8); expect(hits).toBe(2);
+  // Puce : cinq zombies alignés, quatre touchés.
+  [g, p] = setup('chip', 1, [1, 2, 3, 4, 5].map(i => [700 + i * 100, 460])); const five = g.zombies; run(g, 0.05); expect(five.filter(o => o.hp < o.max).length).toBe(4);
+  // Transpalette : pousse le zombie et l'écrase contre un meuble.
+  [g, p, [z]] = setup('jack', 1, [[700, 400]]); run(g, 1.5); expect(z.y).toBeLessThan(380); expect(z.max - z.hp).toBeCloseTo(72, 0);
+  // Douchette : les dégâts montent sur la même cible.
+  [g, p, [z]] = setup('scanner', 1, [[850, 460, 1e6, 2]]); run(g, 0.5); const a = z.max - z.hp; run(g, 2); const b = z.hp; run(g, 0.5); expect(b - z.hp).toBeGreaterThan(a * 2);
+  // Portique : ralentit et blesse. Tourelle, colis, drone et QR code : dégâts à distance du joueur.
+  for (const key of ['gate', 'printer', 'parcel', 'drone', 'qr']) { [g, p, [z]] = setup(key, 1, [[900, 460]]); run(g, 6); expect([key, z.hp < z.max]).toEqual([key, true]); }
+  // Un drone seulement, même après longtemps ; il disparaît avec son joueur.
+  expect(UPGRADES.filter(u => u.weapon).length).toBe(15);
+  [g, p] = setup('drone', 1, [[900, 460]]); g.addPlayer(2, 'B', 1); run(g, 5); const own = () => g.devices.filter(d => d.owner === p).length; expect(own()).toBe(1); g.removePlayer(1); g.step(1 / 30); expect(own()).toBe(0);
+});
+
+test('les donuts tombent rarement et soignent seulement un joueur blessé', () => {
+  const g = new Game(rng(8)); const a = g.addPlayer(1, 'A', 0), b = g.addPlayer(2, 'B', 1); g.start();
+  g.toSpawn = 0; g.waveLeft = 1e9; g.level = 999; a.up.fill(0); b.up.fill(0);
+  let n = 0;
+  for (let i = 0; i < 5000; i++) { g.donuts = []; g.gems = []; g.hit({ type: 0, x: 0, y: 0, hp: 1 }, 5, a); n += g.donuts.length; }
+  expect(n).toBeGreaterThan(60); expect(n).toBeLessThan(145);
+  g.gems = []; g.zombies = [{ id: 1, type: 0, x: 30, y: 30, hp: 1e6, max: 1e6, cool: 0 }];
+  Object.assign(a, { x: 700, y: 460 }); Object.assign(b, { x: 1000, y: 460 }); g.donuts = [{ id: 5, x: 700, y: 460 }];
+  g.step(1 / 30); expect(g.donuts.length).toBe(1);
+  a.hp = 50; g.step(1 / 30); expect(a.hp).toBe(80); expect(g.donuts.length).toBe(0);
+  a.hp = 90; g.donuts = [{ id: 6, x: 700, y: 460 }]; g.step(1 / 30); expect(a.hp).toBe(100);
+});
+
+test('chaque arme et chaque bonus a son icône', () => {
+  for (const u of UPGRADES) expect([u.key, hasIcon(u.key)]).toEqual([u.key, true]);
+});
+
+test('un collègue proche relève un joueur à terre, un collègue éloigné non', () => {
+  const g = new Game(rng(5)); const a = g.addPlayer(1, 'A', 0), b = g.addPlayer(2, 'B', 1); g.start();
+  g.toSpawn = 0; g.waveLeft = 1e9; g.zombies = [{ id: 1, type: 0, x: 30, y: 30, hp: 1e9, max: 1e9, cool: 0 }];
+  Object.assign(a, { x: 1200, y: 640 }); Object.assign(b, { x: 700, y: 640, alive: false, hp: 0 });
+  for (let i = 0; i < 90; i++) g.step(1 / 30);
+  expect(b.alive).toBe(false);
+  a.x = 740;
+  for (let i = 0; i < 90; i++) g.step(1 / 30);
+  expect(b.alive).toBe(true); expect(b.hp).toBe(50);
+});
+
+test('les cinq boss arrivent dans l’ordre, attaquent, et battre le dernier fait gagner', () => {
+  const g = new Game(rng(11)); const p = g.addPlayer(1, 'A', 0); g.start();
+  const seen = [];
+  for (let i = 0; i < 30 * 1500 && g.phase === 'play'; i++) {
+    p.hp = p.maxHp = 1e6;
+    if (g.choice) g.pick(1, 0);
+    if (g.boss && !g.boss.seen) { g.boss.seen = g.time; g.boss.hp = g.boss.max = 1e9; seen.push([g.wave, g.zombies.find(z => z === g.boss) && BOSSES[g.boss.type - 4].name, new Set()]); }
+    if (g.boss) {
+      if (g.shots.length) seen.at(-1)[2].add('tir'); if (g.zones.length) seen.at(-1)[2].add('zone');
+      if (g.boss.dash > 0) seen.at(-1)[2].add('charge'); if (g.zombies.some(z => z.type === 3)) seen.at(-1)[2].add('canards');
+      if (g.time - g.boss.seen > 20) { expect(g.wave).toBe(seen.at(-1)[0]); g.boss.hp = 1; g.hit(g.boss, 10, p); }
+    }
+    g.step(1 / 30);
+  }
+  expect(seen.map(s => s[1])).toEqual(BOSSES.map(b => b.name));
+  expect(seen.map(s => s[0])).toEqual([1, 2, 3, 4, 5].map(n => n * BOSS_EVERY));
+  for (const s of seen) expect(s[2].has('tir')).toBe(true);
+  expect(seen[0][2].has('canards')).toBe(true); expect(seen[1][2].has('charge')).toBe(true); expect(seen[4][2].has('zone')).toBe(true);
+  expect(g.won).toBe(true); expect(g.phase).toBe('over');
+  g.start(); expect(g.won).toBe(false); expect(g.wave).toBe(1);
+}, 30000);
+
+test('connexions réelles : 8 joueurs, le 9e est refusé, les messages invalides sont ignorés', async () => {
+  const { server, room } = serve(4310);
+  const join = i => new Promise(ok => {
+    const ws = new WebSocket(`ws://localhost:${server.port}/ws`), c = { ws, got: {} };
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name: 'J' + i }));
+    ws.onmessage = e => { const m = JSON.parse(e.data); c.got[m.t] = m; if (m.t === 'you' || m.t === 'full') ok(c); };
+  });
+  const all = [];
+  for (let i = 0; i < MAX_PLAYERS; i++) all.push(await join(i));
+  expect((await join(9)).got.full).toBeTruthy();
+  for (const bad of ['{', 'null', '{"t":"move","x":"a"}', '{"t":"move","x":1e999,"y":0}']) all[0].ws.send(bad);
+  all[0].ws.send('{"t":"start"}');
+  await Bun.sleep(300);
+  expect(all[7].got.s.phase).toBe('play');
+  expect(all[7].got.s.p.length).toBe(8);
+  all[3].ws.close();
+  await Bun.sleep(200);
+  expect(all[7].got.r.p.length).toBe(7);
+  for (const c of all) c.ws.close();
+  room.close(); server.stop(true);
+});

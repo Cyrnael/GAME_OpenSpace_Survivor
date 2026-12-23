@@ -1,1 +1,46 @@
 # GAME_OpenSpace_Survivor
+
+**Open Space Survivor** : un jeu coopératif dans le navigateur, façon *Vampire Survivors*. Des employés défendent leur open space contre une invasion de zombies, de 1 à 8 joueurs sur le même réseau.
+
+![Les armes](docs/armes.png)
+
+## Jouer
+
+Un joueur lance le programme sur son PC. Les autres ouvrent dans leur navigateur l'adresse affichée, sans rien installer. Le détail est dans [LISEZMOI.txt](LISEZMOI.txt).
+
+- **Déplacement :** ZQSD ou flèches. Les armes attaquent toutes seules.
+- **Niveaux :** ramassez les post-it, puis choisissez une amélioration parmi trois.
+- **Entraide :** restez à côté d'un collègue à terre pour le relever.
+- **But :** battre les cinq boss, un toutes les trois vagues.
+
+## Développer
+
+Il faut [Bun](https://bun.sh). Le jeu n'a aucune autre dépendance.
+
+```sh
+bun start                # lance le jeu sur http://localhost:3000
+bun test                 # lance les tests
+bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
+```
+
+| Fichier | Rôle |
+| --- | --- |
+| `src/sim.js` | Règles du jeu : vagues, zombies, niveaux, boss |
+| `src/weapons.js` | Les 15 armes |
+| `src/upgrades.js` | Noms, textes et niveaux des armes et des bonus |
+| `src/bosses.js` | Les cinq boss |
+| `src/shared.js` | Carte et réglages communs au serveur et au navigateur |
+| `src/room.js` | Joueurs connectés et messages |
+| `src/server.js` | Programme de l'hôte et connexion réseau |
+| `public/` | Affichage dans le navigateur, icônes et styles |
+| `test/` | Tests automatiques |
+
+## Versions
+
+- **0.4.2 :** donut qui soigne, bonnet de Samuel corrigé, barbe et lunettes.
+- **0.4.1 :** une icône pour chaque arme et chaque bonus.
+- **0.4 :** les 15 armes.
+- **0.3.1 :** nom des boss au-dessus de leur tête.
+- **0.3 :** les cinq boss et la victoire.
+- **0.2 :** niveaux d'équipe, améliorations, relever un collègue.
+- **0.1 :** prototype en coopération.
