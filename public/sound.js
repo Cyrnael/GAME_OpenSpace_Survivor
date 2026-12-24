@@ -69,6 +69,15 @@ export function createSound(ctx) {
     down: [0.5, (o, t) => tune(o, t, [64, 60, 57, 52], 0.12, { type: 'sawtooth', g: 0.11, cut: 1300 })],
     dead: [0.5, (o, t) => tune(o, t, [57, 56, 55, 0, 45], 0.2, { type: 'sawtooth', g: 0.12, cut: 1000 })],
     up: [0.5, (o, t) => tune(o, t, [60, 64, 67, 72], 0.08, { g: 0.2 })],
+    // Événements surprises, dans l'ordre de src/events.js, puis réussite et échec.
+    event0: [1, (o, t) => { tune(o, t, [76, 72, 67, 60], 0.14, { type: 'square', g: 0.09, cut: 2500 }); noise(o, t + 0.55, { f: 3000, q: 1, dur: 0.4, g: 0.08 }); }],
+    event1: [1, (o, t) => { tone(o, t, { type: 'sine', f: 90, end: 30, dur: 0.35, g: 0.5 }); tone(o, t + 0.1, { type: 'sawtooth', f: 420, end: 32, dur: 1.3, g: 0.14, cut: 900 }); }],
+    event2: [1, (o, t) => tune(o, t, [79, 83, 86, 0, 86, 83, 86], 0.09, { g: 0.2 })],
+    event3: [1, (o, t) => { tone(o, t, { type: 'sawtooth', f: 311, dur: 0.22, g: 0.12, cut: 1600 }); tone(o, t, { type: 'sawtooth', f: 392, dur: 0.22, g: 0.12, cut: 1600 }); tone(o, t + 0.3, { type: 'sawtooth', f: 311, dur: 0.4, g: 0.12, cut: 1600 }); tone(o, t + 0.3, { type: 'sawtooth', f: 392, dur: 0.4, g: 0.12, cut: 1600 }); }],
+    event4: [1, (o, t) => { for (let i = 0; i < 3; i++) { tone(o, t + i * 0.4, { f: 660, end: 990, dur: 0.18, g: 0.1, cut: 3000 }); tone(o, t + 0.2 + i * 0.4, { f: 990, end: 660, dur: 0.18, g: 0.1, cut: 3000 }); } }],
+    event5: [1, (o, t) => { for (let i = 0; i < 5; i++) tone(o, t + i * 0.11, { type: 'sine', f: 240 + i * 45, end: 380 + i * 50, dur: 0.09, g: 0.18 }); tune(o, t + 0.6, [72, 76, 79], 0.12, { g: 0.16 }); }],
+    eventWin: [1, (o, t) => tune(o, t, [72, 76, 79, 84, 0, 84, 88], 0.09, { g: 0.22 })],
+    eventLose: [1, (o, t) => tune(o, t, [64, 62, 59], 0.18, { g: 0.16 })],
     life: [0.5, (o, t) => tune(o, t, [72, 76, 79, 84, 79, 84], 0.08, { g: 0.2 })],
     boss: [1, (o, t, n = 0) => {
       noise(o, t, { kind: 'lowpass', f: 300, end: 900, dur: 0.9, g: 0.4, attack: 0.4 });

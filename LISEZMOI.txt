@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.7.1
+OPEN SPACE SURVIVOR : version 0.8
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -43,6 +43,16 @@ ZOMBIES À CONNAÎTRE
 - La Zone blanche : tes armes tirent moins vite dans son cercle gris.
 - Le Terminal en panne : il se relève une fois.
 - Les 5S : ils ramassent les post-it. Élimine-les pour les récupérer.
+
+ÉVÉNEMENTS SURPRISES
+Annoncés par un bandeau jaune, ils arrivent au fil de la partie, jamais au début
+d'un boss.
+- Panne de Wi-Fi : puces RFID, portiques et drones s'arrêtent 10 secondes.
+- Coupure de courant : on ne voit plus qu'autour de soi.
+- Inventaire surprise : ramassez tous les post-it bleus pour gagner des donuts.
+- Livraison express : éliminez les gardiens du colis pour gagner un niveau.
+- Exercice incendie : toute l'équipe au point de rassemblement est soignée.
+- Pause café : 10 secondes sans nouveau zombie.
 
 MÉTIERS
 Chacun choisit son métier avant la partie. Plusieurs joueurs peuvent avoir le même.

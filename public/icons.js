@@ -24,6 +24,13 @@ const ICONS = {
   weapon: `<g fill="none" stroke="#fff" stroke-width="6"><circle cx="32" cy="32" r="18"/><path d="M32 4v16M32 44v16M4 32h16M44 32h16"/></g>`,
   passive: `<path d="M32 5 56 30H42v27H22V30H8z" fill="#fff" stroke="none"/>`,
   heal: `<path d="M23 6h18v17h17v18H41v17H23V41H6V23h17z" fill="#fff" stroke="none"/>`,
+  // Événements surprises, dans l'ordre de src/events.js
+  event0: `<g fill="none" stroke-width="6"><path d="M8 26c13-13 35-13 48 0M17 36c8-8 22-8 30 0"/></g><circle cx="32" cy="47" r="5" fill="#20262b"/><path d="M10 54 54 10" stroke="#fff" stroke-width="11"/><path d="M10 54 54 10" stroke="#d8302a" stroke-width="6"/>`,
+  event1: `<path d="M32 5a19 19 0 0 1 11 34c-3 3-4 5-4 8H25c0-3-1-5-4-8A19 19 0 0 1 32 5z" fill="#5c6780"/><path d="M25 47h14v7a4 4 0 0 1-4 4h-6a4 4 0 0 1-4-4z" fill="#c9ced1"/><path d="M34 13 26 27h8l-3 12 10-16h-8z" fill="#ffd21f"/>`,
+  event2: `<rect x="9" y="9" width="46" height="50" rx="4" fill="#a9753c"/><path d="M15 16h34v37H15z" fill="#fff"/><rect x="22" y="4" width="20" height="10" rx="3" fill="#c9ced1"/><path d="M20 26l3 3 5-6M20 38l3 3 5-6" fill="none" stroke="#2f9e5b" stroke-width="4"/><path d="M34 27h10M34 39h10" stroke-width="3"/>`,
+  event3: `<path d="M8 27h48v31H8z" fill="#b98549"/><path d="M12 18h40l4 9H8z" fill="#d9a968"/><path d="M27 18h10v40H27z" fill="#f0dcae"/><path d="M41 42h10v9H41z" fill="#fff"/><path d="M20 4v8M32 2v10M44 4v8" stroke="#c8402f" stroke-width="4"/>`,
+  event4: `<path d="M33 3c3 11 17 17 17 35a18 18 0 0 1-36 0c0-9 5-13 7-21 4 3 6 6 6 10 5-6 7-14 6-24z" fill="#f0602a"/><path d="M33 29c2 6 8 8 8 16a9 9 0 0 1-18 0c0-6 7-9 10-16z" fill="#ffd21f"/>`,
+  event5: `<path d="M21 4c-4 5 4 7 0 13M33 4c-4 5 4 7 0 13" fill="none" stroke="#7a6a5a" stroke-width="4"/><path d="M8 23h38v15c0 11-7 17-19 17S8 49 8 38z" fill="#fff"/><path d="M46 28h5a7 7 0 0 1 0 15h-6" fill="none" stroke-width="4"/><path d="M11 26h32v7H11z" fill="#6b3f22"/><path d="M5 60h44" stroke-width="4"/>`,
 };
 
 export function icon(key) {

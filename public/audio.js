@@ -3,6 +3,7 @@ import { createSound } from './sound.js';
 import { ZOMBIES, FIRST_BOSS, DUCK } from '../src/shared.js';
 import { DEVICE } from '../src/devices.js';
 import { BOSSES } from '../src/bosses.js';
+import { EVENT } from '../src/events.js';
 
 const $ = id => document.getElementById(id);
 let ctx, sound, heard = 0, xpNote = 0;
@@ -47,7 +48,7 @@ export function listen(s, prev, me) {
     return;
   }
   sound.setMusic(s.boss ? (s.boss[0] === BOSSES.length - 1 ? 'final' : 'boss') : 'calm', s.wave >= 10 ? 2 : s.wave >= 5 ? 1 : 0);
-  sound.setMuffled(!!s.c || s.paused);
+  sound.setMuffled(!!s.c || s.paused || s.ev?.[0] === EVENT.blackout);
   if (prev?.phase !== 'play') return;
   const p = s.P.get(me), was = prev.P.get(me);
   if (!p) return;
@@ -60,6 +61,7 @@ export function listen(s, prev, me) {
   for (const [x, y, , kind] of s.e) at(RING[kind], x, y);
   for (const f of s.f) {
     if (f[0] === 'z') at('zap', ...f[1][0]);
+    else if (f[0] === 'v') sound.play(f[2] ? 'eventWin' : 'eventLose');
     else if ('+xr'.includes(f[0])) sound.play(FX[f[0]]);
     else at(FX[f[0]], f[1], f[2]);
   }
@@ -67,6 +69,7 @@ export function listen(s, prev, me) {
   for (const z of prev.z) if (z[3] < FIRST_BOSS && !s.Z.has(z[0])) at(z[3] === DUCK ? 'quack' : 'kill', z[1], z[2], 0.9);
   for (const z of s.z) if (z[5] === 4 && prev.Z.get(z[0])?.[5] !== 4) at('reboot', z[1], z[2]);
   if (s.z.length && Math.random() < 0.02) { const z = s.z[Math.random() * s.z.length | 0]; at(z[3] === DUCK ? 'quack' : 'groan', z[1], z[2]); }
+  if (s.ev && !prev.ev) sound.play('event' + s.ev[0]);
   if (s.boss && !prev.boss) sound.play('boss', { n: s.boss[0] });
   if (!s.boss && prev.boss) sound.play('bossDown');
   if (s.lvl > prev.lvl) { sound.play('level'); xpNote = 0; } else if (s.xp > prev.xp) sound.play('xp', { n: xpNote++ });

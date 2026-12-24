@@ -7,6 +7,7 @@ import { UPGRADES, UP, describe, isUltimate } from '../src/upgrades.js';
 import { JOBS, AURA, validJob } from '../src/jobs.js';
 import { MAPS, validMap } from '../src/maps.js';
 import { STATS, award } from '../src/awards.js';
+import { EVENT, EVENTS, SIGHT } from '../src/events.js';
 
 const $ = id => document.getElementById(id);
 const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
@@ -144,7 +145,8 @@ function announce(line) {
   $('news').textContent = newsLines.join('\n'); $('news').hidden = false;
   clearTimeout(newsTimer); newsTimer = setTimeout(() => { newsLines = []; $('news').hidden = true; }, 4500);
 }
-function news([kind, id]) {
+function news([kind, id, ok]) {
+  if (kind === 'v') { const e = EVENTS[id]; announce(ok ? e.win : e.lose); return true; }
   if (!'+xr'.includes(kind)) return false;
   const who = roster.get(id)?.name ?? 'Un collègue';
   announce(kind === '+' ? 'Le boss lâche une vie bonus pour le groupe !' : kind === 'x' ? (id === me ? "Tu n'as pas survécu." : `${who} n'a pas survécu.`) : id === me ? 'Tu reviens grâce à une vie du groupe !' : `${who} revient grâce à une vie du groupe !`);
@@ -208,9 +210,26 @@ function steps(at, max) {
   return box;
 }
 
+// Événement surprise : nom, consigne, avancement et compte à rebours.
+let eventFor = -1;
+function eventHud(s) {
+  const e = s.phase === 'play' ? s.ev : null, box = $('event');
+  box.hidden = !e;
+  if (!e) { eventFor = -1; return; }
+  const [kind, left, , , , n, total] = e, info = EVENTS[kind];
+  if (eventFor !== kind) {
+    eventFor = kind; $('event-icon').replaceChildren(icon('event' + kind)); $('event-name').textContent = info.name;
+    box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
+  }
+  const text = kind === EVENT.delivery && n >= total ? 'La voie est libre : touchez le colis !' : info.text, count = kind === EVENT.inventory || kind === EVENT.drill || (kind === EVENT.delivery && n < total) ? ` ${n} sur ${total}` : '';
+  if ($('event-text').textContent !== text + count) $('event-text').textContent = text + count;
+  $('event-left').textContent = `${left} s`; $('event-bar').style.width = left / info.time * 100 + '%';
+  box.classList.toggle('late', left <= 5);
+}
+
 let hudKey = '';
 function hud(s) {
-  bossHud(s);
+  bossHud(s); eventHud(s);
   const key = JSON.stringify([s.phase, s.wave, s.left, s.lvl, s.xp, roster.size, !!s.boss, s.lives, s.p.map(p => [p[0], p[3], p[6], p[8], p[9], p[10]])]);
   if (key === hudKey) return;
   hudKey = key;
@@ -638,6 +657,53 @@ function effects(dt) {
   g.globalAlpha = 1;
 }
 
+// Flèche au bord de l'écran vers un point hors champ.
+function pointer(x, y, color, eye, ox, oy, vw, vh) {
+  if (x > -ox && x < vw - ox && y > -oy && y < vh - oy) return;
+  g.save(); g.translate(clamp(x, 34 - ox, vw - ox - 34), clamp(y, 130 - oy, vh - oy - 34)); g.rotate(Math.atan2(y - eye.y, x - eye.x));
+  g.fillStyle = color; g.strokeStyle = '#20262b'; g.lineWidth = 3; g.beginPath(); g.moveTo(22, 0); g.lineTo(-14, -17); g.lineTo(-6, 0); g.lineTo(-14, 17); g.closePath(); g.fill(); g.stroke(); g.restore();
+}
+// Marquage au sol du point de rassemblement et de la livraison.
+function eventGround([kind, , x, y, r, n, total], now) {
+  if (kind === EVENT.drill) {
+    disc(g, x, y, r, '#2fbf7147'); g.save(); g.strokeStyle = '#d9ffe8'; g.lineWidth = 5; g.setLineDash([22, 14]); g.lineDashOffset = -now / 40; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.restore();
+    box(g, x - 33, y - 33, 66, 66, 6, '#12814a'); g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(x - 28, y - 28, 56, 56);
+    for (const [u, v] of [[-9, 3], [9, 3], [0, 6]]) { disc(g, x + u, y + v - 10, 4.5, '#fff'); box(g, x + u - 5, y + v - 4, 10, 13, 4, '#fff'); }
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x + u * 14, y + v * 14); g.lineTo(x + u * 23, y + v * 16); g.lineTo(x + u * 16, y + v * 23); g.fill(); }
+  } else if (kind === EVENT.delivery) {
+    disc(g, x, y, 62, n >= total ? '#6ff0a033' : '#ffb34733'); g.strokeStyle = n >= total ? '#6ff0a0' : '#ffb347'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 62 + Math.sin(now / 200) * 3, 0, 7); g.stroke();
+  }
+}
+function crate([, , x, y, , n, total], now) {
+  const open = n >= total, hop = open ? Math.abs(Math.sin(now / 180)) * 7 : 0;
+  g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 22, 34, 11, 0, 0, 7); g.fill();
+  g.save(); g.translate(x, y - hop); box(g, -29, -26, 58, 48, 4, '#a9753c'); box(g, -29, -26, 58, 17, 4, '#c99a5e'); box(g, -5, -26, 10, 48, 0, '#e8cf9c'); box(g, 9, 0, 16, 13, 1, '#fff'); for (const u of [11, 14, 16, 20, 22]) box(g, u, 2, 1.4, 8, 0, '#1c2226');
+  g.font = '800 11px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; box(g, -28, 4, 22, 12, 2, '#c8402f'); g.fillStyle = '#fff'; g.font = '800 9px "Segoe UI",system-ui,sans-serif'; g.fillText('24H', -17, 13); g.restore();
+}
+function noSignal(x, y) {
+  g.strokeStyle = '#fff'; g.lineWidth = 3; for (const q of [6, 12]) { g.beginPath(); g.arc(x, y, q, -2.3, -0.84); g.stroke(); }
+  disc(g, x, y, 2.5, '#fff'); g.strokeStyle = '#ff5a4a'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(x - 11, y + 2); g.lineTo(x + 11, y - 13); g.stroke();
+}
+// Coupure de courant : un voile noir, percé autour des joueurs et de ce qui brille.
+let veil;
+function darkness(b, k, a, left, now, z, ox, oy) {
+  const q = 4, w = Math.ceil(cv.width / q), h = Math.ceil(cv.height / q), fade = left > 15 ? (Math.floor(now / 90) % 3 ? 0.95 : 0.45) : left <= 1 ? (Math.floor(now / 90) % 2 ? 0.5 : 0.95) : 0.95;
+  veil ??= document.createElement('canvas'); if (veil.width !== w || veil.height !== h) { veil.width = w; veil.height = h; }
+  const c = veil.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, w, h); c.fillStyle = '#070a1a'; c.fillRect(0, 0, w, h);
+  c.setTransform(z / q, 0, 0, z / q, ox * z / q, oy * z / q); c.globalCompositeOperation = 'destination-out';
+  const hole = (x, y, r, force = 1) => { const s = c.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, `rgba(0,0,0,${force})`); s.addColorStop(0.55, `rgba(0,0,0,${force * 0.85})`); s.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = s; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  for (const p of b.p) if (p[10] !== -1) { let [x, y] = lerpMap(a.P, [0, p], k, p[0]); if (p[0] === me && mine?.alive) ({ x, y } = mine); hole(x, y, p[0] === me ? SIGHT : p[4] ? SIGHT * 0.8 : 90); }
+  for (const e of b.b) hole(e[1], e[2], 60, 0.7);
+  for (const l of b.l) hole(l[1], l[2], 80, 0.8);
+  for (const { f, life } of fx) if (f[0] === 'z') for (const [x, y] of f[1]) hole(x, y, 110, Math.min(1, life * 4));
+  for (const r of rings) hole(r.x, r.y, r.r * 1.6, r.life * 2.5);
+  for (const e of b.w) hole(e[1], e[2], e[3] * 1.25);
+  for (const e of [...b.o, ...b.k]) hole(e[1], e[2], 55, 0.8);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = fade; g.imageSmoothingEnabled = true; g.drawImage(veil, 0, 0, cv.width, cv.height); g.restore();
+  // Les yeux des zombies luisent dans le noir.
+  for (const e of b.z) { if (e[3] === DUCK || e[5] === 4) continue; const [x, y] = lerpMap(a.Z, [0, e], k, e[0]), r = ZOMBIES[e[3]].r, f = nearestPlayer(b.p, x, y) > x ? 1 : -1; for (const u of [0.12, 0.42]) disc(g, x + f * u * r, y - r * 0.7, Math.max(1.8, r * 0.12), '#ffe95c'); }
+}
+
 let prevT = performance.now();
 // Écran d'accueil : le joueur en grand sur son badge, et une petite horde qui le poursuit au-dessus.
 function home(now) {
@@ -693,6 +759,8 @@ function frame(now) {
 
   const list0 = [];
   const devices = b.d.map(d => { const [x, y] = lerpMap(a.D, [0, d], k, d[0]); return [d[0], x, y, ...d.slice(3)]; });
+  const ev = b.ev, offline = ev?.[0] === EVENT.wifi;
+  if (ev) eventGround(ev, now);
   for (const d of devices) floorDevice(d, now);
   for (const q of b.w) { // zones dangereuses annoncées
     const f = clamp(1 - q[4] / 1.6, 0, 1);
@@ -709,8 +777,9 @@ function frame(now) {
     g.strokeStyle = '#d42a2a'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 7, y - 6); g.lineTo(x + 7, y + 6); g.moveTo(x + 7, y - 6); g.lineTo(x - 7, y + 6); g.stroke();
   }
   for (const e of b.g) { // post-it d'expérience
-    const [x, y] = lerpMap(a.G, [0, e], k, e[0]), w = e[3] >= 6 ? 17 : 11;
-    g.save(); g.translate(x, y); g.rotate((e[0] % 7 - 3) * 0.09); box(g, -w / 2 + 1, -w / 2 + 2, w, w, 1, '#0004'); box(g, -w / 2, -w / 2, w, w, 1, e[3] >= 6 ? '#ff7eb0' : '#ffe14d'); box(g, -w / 2 + 2, -1, w - 5, 1.5, 0, '#0005'); g.restore();
+    const [x, y] = lerpMap(a.G, [0, e], k, e[0]), w = e[4] ? 15 : e[3] >= 6 ? 17 : 11;
+    if (e[4]) disc(g, x, y, 17 + Math.sin(now / 160 + e[0]) * 3, '#3db8ff40');
+    g.save(); g.translate(x, y); g.rotate((e[0] % 7 - 3) * 0.09); box(g, -w / 2 + 1, -w / 2 + 2, w, w, 1, '#0004'); box(g, -w / 2, -w / 2, w, w, 1, e[4] ? '#5cc8ff' : e[3] >= 6 ? '#ff7eb0' : '#ffe14d'); box(g, -w / 2 + 2, -1, w - 5, 1.5, 0, '#0005'); g.restore();
   }
   for (const d of devices) if (d[3] === DEVICE.printer || d[3] === DEVICE.jack) list0.push([d[2], () => standDevice(d)]);
   for (const [id, x, y0, left] of b.o) { // donuts de soin ; ils clignotent les 10 dernières secondes
@@ -723,6 +792,7 @@ function frame(now) {
   }
   const orbit = picking || paused || b === a || b.orbit < a.orbit ? b.orbit : a.orbit + (b.orbit - a.orbit) * k;
   const list = list0;
+  if (ev?.[0] === EVENT.delivery) list.push([ev[3] + 20, () => crate(ev, now)]);
   for (const e of b.z) {
     const [x, y] = lerpMap(a.Z, [0, e], k, e[0]);
     if (x < -ox - 90 || x > vw - ox + 90 || y < -oy - 90 || y > vh - oy + 90) continue;
@@ -800,15 +870,14 @@ function frame(now) {
     for (const [w, c] of [[5 + heat / 10, '#ff2a2a44'], [1.5 + heat / 30, heat > 70 ? '#fff0e8' : '#ff4a3a']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(o.x, o.y + 2); g.lineTo(tx, ty); g.stroke(); }
     g.lineCap = 'butt';
   }
-  for (const d of devices) if (d[3] === DEVICE.drone) drone(d[1], d[2] - 46, now, d[2]);
+  for (const d of devices) if (d[3] === DEVICE.drone) offline ? drone(d[1], d[2] - 8, 0, d[2]) : drone(d[1], d[2] - 46, now, d[2]);
+  if (offline) for (const d of devices) if (d[3] === DEVICE.drone || d[3] === DEVICE.gate) noSignal(d[1], d[2] - 44);
   effects(dt);
+  if (ev?.[0] === EVENT.blackout) darkness(b, k, a, ev[1], now, z, ox, oy);
+  if (ev && (ev[0] === EVENT.delivery || ev[0] === EVENT.drill)) pointer(ev[2], ev[3], ev[0] === EVENT.drill ? '#2fbf71' : '#ffb347', eye, ox, oy, vw, vh);
   // Flèche au bord de l'écran quand le boss est hors champ.
   const far = b.boss && b.z.find(e => e[3] >= FIRST_BOSS);
-  if (far && (far[1] < -ox || far[1] > vw - ox || far[2] < -oy || far[2] > vh - oy)) {
-    const t = Math.atan2(far[2] - eye.y, far[1] - eye.x);
-    g.save(); g.translate(clamp(far[1], 34 - ox, vw - ox - 34), clamp(far[2], 130 - oy, vh - oy - 34)); g.rotate(t);
-    g.fillStyle = BOSSES[b.boss[0]].color; g.strokeStyle = '#20262b'; g.lineWidth = 3; g.beginPath(); g.moveTo(22, 0); g.lineTo(-14, -17); g.lineTo(-6, 0); g.lineTo(-14, 17); g.closePath(); g.fill(); g.stroke(); g.restore();
-  }
+  if (far) pointer(far[1], far[2], BOSSES[b.boss[0]].color, eye, ox, oy, vw, vh);
   for (const e of b.h) { const [x, y] = lerpMap(a.H, [0, e], k, e[0]); shot2d(x, y, e[3], e[4], now); }
   rings = rings.filter(q => (q.life -= dt) > 0);
   for (const q of rings) {

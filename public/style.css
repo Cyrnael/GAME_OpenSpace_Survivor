@@ -193,3 +193,15 @@ body:has(#panel:not([hidden])) #sound{top:12px;bottom:auto}body:has(#join:not([h
 #sum{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;margin-top:8px}#sum #result{margin:0}
 #swap{width:auto;flex:none;margin:0;padding:11px 20px;color:#23292e;background:#ffd54f}#swap:hover{background:#ffe07a}
 @media(max-width:860px){#sum{flex-wrap:wrap}}
+/* Événement surprise */
+#event{position:absolute;top:70px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);padding:9px 16px 13px 10px;overflow:hidden;color:#23292e;text-shadow:none;background:#ffd54f;border-radius:8px;box-shadow:0 6px 18px #0006;animation:event-in .45s cubic-bezier(.2,1.5,.4,1)}
+#event strong{display:block;font-size:20px;line-height:1.15;letter-spacing:-.01em}
+#event-icon .icon{width:44px;height:44px}
+#event-left{min-width:54px;font-size:24px;text-align:right;font-variant-numeric:tabular-nums}
+#event-bar{position:absolute;left:0;bottom:0;height:5px;background:#b83626;transition:width 1s linear}
+#event.late #event-left{color:#a3200f}
+#hud:has(#boss:not([hidden])) #event{top:122px}
+#hud:has(#event:not([hidden])) #news{top:146px}#hud:has(#event:not([hidden])):has(#boss:not([hidden])) #news{top:200px}
+@keyframes event-in{from{transform:translateX(-50%) scale(.6);opacity:0}}
+@media(max-width:760px){#event{top:112px;gap:8px;padding:6px 10px 10px 8px;font-size:13px}#event strong{font-size:16px}#event-icon .icon{width:32px;height:32px}#event-left{font-size:19px;min-width:42px}#hud:has(#event:not([hidden])) #news{top:180px}}
+@media(prefers-reduced-motion:reduce){#event{animation:none}#event-bar{transition:none}}

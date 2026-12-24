@@ -6,7 +6,9 @@ import { UPGRADES, UP, MAX_WEAPONS } from './upgrades.js';
 import { JOBS, AURA } from './jobs.js';
 import { MAPS } from './maps.js';
 import { STATS, noStats } from './awards.js';
+import { EVENT, running, firstDelay, stepEvents, onGuard, eventView } from './events.js';
 
+const WEAPON_KEYS = UPGRADES.filter(u => u.weapon).map(u => u.key);
 const CELL = 40, GW = WORLD.w / CELL, GH = WORLD.h / CELL;
 const MAX_ZOMBIES = 250;
 const WAVE_TIME = 28, SPAWN_TIME = 18, REST_HEAL = 25;
@@ -54,6 +56,7 @@ export class Game {
     this.level = 1; this.xp = 0; this.pending = 0; this.choice = null;
     this.wave = 0; this.waveLeft = 0; this.toSpawn = 0; this.spawnIn = 0; this.spawnGap = 1;
     this.time = 0; this.flowIn = 0;
+    this.event = null; this.eventIn = firstDelay(); this.eventBag = [];
   }
 
   get obstacles() { return MAPS[this.map].obstacles; }
@@ -121,7 +124,7 @@ export class Game {
     if (this.bossDue >= 0) this.toSpawn = Math.ceil(this.toSpawn / 2);
     this.spawnGap = SPAWN_TIME / this.toSpawn;
     this.spawnIn = 0;
-    for (const g of this.gems) g.fly = true; // les post-it oubliés rejoignent l'équipe
+    for (const g of this.gems) if (!g.count) g.fly = true; // les post-it oubliés rejoignent l'équipe
     // Entre deux vagues : soin partiel pour ceux qui sont debout.
     for (const p of this.players.values()) {
       if (p.alive) p.hp = Math.min(p.maxHp, p.hp + REST_HEAL);
@@ -145,9 +148,10 @@ export class Game {
       return;
     }
 
-    this.waveLeft -= dt;
-    this.spawnIn -= dt;
-    while (this.toSpawn > 0 && this.spawnIn <= 0) {
+    stepEvents(this, alive, dt, UP, WEAPON_KEYS);
+    const rest = running(this, EVENT.coffee); // pause café : la vague entière attend
+    if (!rest) { this.waveLeft -= dt; this.spawnIn -= dt; }
+    while (!rest && this.toSpawn > 0 && this.spawnIn <= 0) {
       this.spawnIn += this.spawnGap; this.toSpawn--;
       if (this.zombies.length < MAX_ZOMBIES) this.spawn(alive);
     }
@@ -155,7 +159,7 @@ export class Game {
     if (this.boss) {
       // La vague dure tant que le boss est debout, avec des renforts réguliers.
       if (this.waveLeft <= 0) { this.waveLeft = 8; this.toSpawn = Math.round(2 + 1.4 * this.team); this.spawnGap = 0.5; this.spawnIn = 0; }
-    } else if (this.waveLeft <= 0 || (!this.toSpawn && !this.zombies.length)) this.nextWave();
+    } else if (!rest && (this.waveLeft <= 0 || (!this.toSpawn && !this.zombies.length))) this.nextWave();
 
     this.flowIn -= dt;
     if (this.flowIn <= 0) { this.flowIn = 0.2; this.flow(alive); }
@@ -436,7 +440,7 @@ export class Game {
     if (z === this.boss) return; // butin et suite gérés par bossDown
     if (this.donuts.length < DONUT.max && this.random() < DONUT.chance) this.donuts.push({ id: this.nextId++, x: z.x, y: z.y, life: DONUT.life });
     if (this.gems.length < MAX_GEMS) this.gems.push({ id: this.nextId++, x: z.x, y: z.y, v: type.xp + (z.bag ?? 0) });
-    else this.gems[(this.random() * MAX_GEMS) | 0].v += type.xp + (z.bag ?? 0);
+    else this.gems[(this.random() * this.gems.length) | 0].v += type.xp + (z.bag ?? 0);
   }
 
   moveZombies(alive, dt) {
@@ -449,6 +453,7 @@ export class Game {
       const gap = Math.hypot(p.x - z.x, p.y - z.y);
       z.cool -= dt;
       if (z.stun > this.time && !t.boss) continue;
+      if (onGuard(z, gap)) continue;
       const acts = t.boss && this.bossActs(z, p, dt);
       const speed = (t.boss ? t.speed : Math.min(PLAYER.speed * 0.95, t.speed * (1 + 0.04 * (this.wave - 1)))) * (z.slow > this.time ? (t.boss ? 0.75 : 0.45) : 1);
       if (z.type === PALLET && (z.drop = (z.drop ?? 2) - dt) <= 0) {
@@ -501,7 +506,7 @@ export class Game {
     if (gone > 0) s.trail.length = Math.max(0, s.trail.length - gone * LINE); // le suivant prend la tête, là où il est
     s.line = line;
     this.gems = this.gems.filter(g => {
-      if (g.fly || Math.hypot(g.x - z.x, g.y - z.y) > 30) return true;
+      if (g.fly || g.count || Math.hypot(g.x - z.x, g.y - z.y) > 30) return true;
       z.bag += g.v;
       return false;
     });
@@ -514,7 +519,7 @@ export class Game {
     }
     if (z.skip > this.time) return false;
     let goal = null, best = 520;
-    for (const g of this.gems) { const d = Math.hypot(g.x - z.x, g.y - z.y); if (!g.fly && d < best) { best = d; goal = g; } }
+    for (const g of this.gems) { const d = Math.hypot(g.x - z.x, g.y - z.y); if (!g.fly && !g.count && d < best) { best = d; goal = g; } }
     if (!goal) return false;
     const x = z.x, y = z.y, step = Math.min(best, speed * dt);
     this.move(z, (goal.x - x) / best * step, (goal.y - y) / best * step, t.r);
@@ -546,7 +551,8 @@ export class Game {
       h: this.shots.map(s => [s.id, r(s.x), r(s.y), r(s.a * 100) / 100, s.kind]),
       w: this.zones.map(q => [q.id, r(q.x), r(q.y), q.r, r(q.left * 100) / 100]),
       b: this.bullets.map(b => [b.id, r(b.x), r(b.y), r(b.a * 100) / 100, b.kind, r(b.size ?? 0)]),
-      g: this.gems.map(g => [g.id, r(g.x), r(g.y), g.v]),
+      g: this.gems.map(g => g.count ? [g.id, r(g.x), r(g.y), g.v, 1] : [g.id, r(g.x), r(g.y), g.v]),
+      ev: eventView(this.event),
       d: this.devices.map(deviceView), f: fx,
       l: [...this.players.values()].flatMap(p => p.alive ? (p.beams ?? []).filter(b => b.z?.hp > 0).map(b => { const e = b.end ?? b.z; return [p.id, r(e.x), r(e.y), r(b.heat * 100)]; }) : []),
       o: this.donuts.map(o => [o.id, r(o.x), r(o.y), Math.ceil(o.life)]),

@@ -8,6 +8,7 @@ import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
 import { JOBS } from '../src/jobs.js';
 import { MAPS } from '../src/maps.js';
 import { createSound } from '../public/sound.js';
+import { EVENT, EVENTS, startEvent, eventView } from '../src/events.js';
 import { award, STATS, TITLES } from '../src/awards.js';
 import { DEVICE } from '../src/devices.js';
 
@@ -50,7 +51,7 @@ test('les zombies contournent les meubles et atteignent un joueur', () => {
 
 function calm(seed = 5) { // deux joueurs éloignés, sans menace
   const g = new Game(rng(seed)); const a = g.addPlayer(1, 'A', 0), b = g.addPlayer(2, 'B', 1); g.start();
-  g.toSpawn = 0; g.waveLeft = 1e9; g.level = 999; a.up.fill(0); b.up.fill(0);
+  g.toSpawn = 0; g.waveLeft = 1e9; g.eventIn = 1e9; g.level = 999; a.up.fill(0); b.up.fill(0);
   g.zombies = [{ id: 1, type: 0, x: 30, y: 30, hp: 1e9, max: 1e9, cool: 1e9 }];
   Object.assign(a, { x: 1200, y: 640 }); Object.assign(b, { x: 700, y: 640 });
   return [g, a, b, s => { for (let i = 0; i < s * 30; i++) { g.zombies.forEach(z => { z.x = z.y = 30; }); g.step(1 / 30); } }];
@@ -161,6 +162,36 @@ test('bilan de fin : chaque action est comptée pour le bon joueur', () => {
   g.hurt(b, 1e4); expect(of(b)).toMatchObject({ downs: 1, taken: 100 }); b.x = a.x + 30; b.y = a.y; run(3); expect(b.alive).toBe(true); expect(of(a).revives).toBe(1); expect(of(b).revives).toBe(0);
   g.removePlayer(1); const back = g.addPlayer(9, 'A', 0); expect(of(back)).toMatchObject({ kills: 1, revives: 1 }); // reconnexion
   expect(g.snapshot().board).toBe(undefined); g.phase = 'over'; const before = g.snapshot().board.length; g.addPlayer(10, 'Tard', 2); expect(g.snapshot().board.length).toBe(before); g.start(); expect(g.board).toBe(null); expect(back.stats.damage).toBe(0);
+});
+
+test('événements : Wi-Fi, inventaire, livraison, exercice incendie et pause café', () => {
+  const UPS = Object.fromEntries(UPGRADES.map((u, i) => [u.key, i]));
+  let [g, a, b, run] = calm(); const both = [a, b], go = k => startEvent(g, EVENT[k], both);
+  // Panne de Wi-Fi : la puce se tait, puis repart.
+  a.up[UPS.chip] = 1; const near = { id: 9, type: 0, x: 1300, y: 640, hp: 1e9, max: 1e9, cool: 1e9, stun: 1e9 }; const hold = s => { for (let i = 0; i < s * 30; i++) { near.x = 1300; near.y = 640; g.step(1 / 30); } };
+  g.zombies.push(near); go('wifi'); hold(9.5); expect(near.hp).toBe(1e9); hold(4); expect(near.hp).toBeLessThan(1e9); expect(g.event).toBe(null);
+  // Inventaire : tout ramasser donne un donut chacun ; sinon les post-it restants disparaissent.
+  [g, a, b, run] = calm(); both.splice(0, 2, a, b); go('inventory'); expect(g.gems.length).toBe(18); g.nextWave(); g.toSpawn = 0; g.waveLeft = 1e9; expect(g.gems.some(o => o.fly)).toBe(false);
+  for (const o of g.gems) Object.assign(o, { x: a.x, y: a.y }); run(0.2); expect(g.event).toBe(null); expect(g.donuts.length).toBe(2);
+  go('inventory'); for (const o of g.gems) Object.assign(o, { x: 40, y: 1500 }); run(26); expect(g.gems.length).toBe(0); expect(g.donuts.length).toBe(2);
+  // Livraison : les gardiens attendent, et le colis ne s'ouvre qu'après eux.
+  [g, a, b, run] = calm(); both.splice(0, 2, a, b); a.x = 300; b.x = 300; a.y = b.y = 1450; go('delivery'); const e = g.event, lvl = g.level, at = e.guards.map(z => z.x); expect(e.total).toBe(8);
+  for (let i = 0; i < 60; i++) g.step(1 / 30); expect(e.guards.map(z => z.x)).toEqual(at);
+  a.safe = b.safe = 1e9; Object.assign(a, { x: e.x, y: e.y }); g.step(1 / 30); expect(g.level).toBe(lvl);
+  for (const z of e.guards) g.hit(z, 1e9, a); g.step(1 / 30); g.step(1 / 30); expect(g.level).toBe(lvl + 1); expect(g.choice).toBeTruthy();
+  // Exercice incendie : il faut toute l'équipe debout, en même temps.
+  [g, a, b, run] = calm(); both.splice(0, 2, a, b); a.hp = b.hp = 10; go('drill'); Object.assign(b, { x: 60, y: 1500 }); Object.assign(a, { x: g.event.x, y: g.event.y }); run(2); expect(a.hp).toBe(10);
+  Object.assign(b, { x: g.event.x + 40, y: g.event.y }); run(1.2); expect([a.hp, b.hp]).toEqual([100, 100]); expect(g.event).toBe(null);
+  // Pause café : la vague attend.
+  go('coffee'); g.toSpawn = 5; g.spawnIn = 0; g.waveLeft = 20; const n = g.zombies.length; run(9); expect(g.zombies.length).toBe(n); expect(g.waveLeft).toBe(20); run(2); expect(g.zombies.length).toBeGreaterThan(n);
+});
+
+test('les événements arrivent tous avant de se répéter, jamais pendant un boss, et la panne épargne qui n\'a que du RFID', () => {
+  const [g, a, b, run] = calm(); a.up[0] = b.up[0] = 1; a.safe = b.safe = 1e9; const seen = [];
+  g.eventIn = 1; for (let i = 0; i < 30 * 1000 && seen.length < 12; i++) { const was = g.event; if (g.choice) for (const id of [...g.choice.offers.keys()]) g.pick(id, 0); g.zombies.forEach(z => { z.x = z.y = 30; }); g.step(1 / 30); if (g.event && !was) { seen.push(g.event.kind); expect(eventView(g.event).every(Number.isFinite)).toBe(true); } }
+  expect(new Set(seen.slice(0, 6)).size).toBe(6); expect(new Set(seen.slice(6)).size).toBe(6);
+  const [h, c, d, go] = calm(); h.boss = { id: 5, type: FIRST_BOSS, x: 30, y: 30, hp: 1e9, max: 1e9, cool: 1e9, next: 1e9, step: 0, warn: 0, dash: 0 }; h.eventIn = 0; go(5); expect(h.event).toBe(null);
+  h.boss = null; c.up.fill(0); c.up[UPGRADES.findIndex(u => u.key === 'chip')] = 1; d.up[0] = 1; h.eventBag = [EVENT.wifi, EVENT.coffee]; go(0.1); expect(h.event.kind).toBe(EVENT.coffee);
 });
 
 test('les huit titres vont à ceux qui les méritent', () => {
@@ -275,7 +306,7 @@ test('au dernier niveau, chaque arme débloque son pouvoir ultime', () => {
 
 test('les donuts tombent rarement et soignent seulement un joueur blessé', () => {
   const g = new Game(rng(8)); const a = g.addPlayer(1, 'A', 0), b = g.addPlayer(2, 'B', 1); g.start();
-  g.toSpawn = 0; g.waveLeft = 1e9; g.level = 999; a.up.fill(0); b.up.fill(0);
+  g.toSpawn = 0; g.waveLeft = 1e9; g.eventIn = 1e9; g.level = 999; a.up.fill(0); b.up.fill(0);
   let n = 0;
   for (let i = 0; i < 5000; i++) { g.donuts = []; g.gems = []; g.hit({ type: 0, x: 0, y: 0, hp: 1 }, 5, a); n += g.donuts.length; }
   expect(n).toBeGreaterThan(60); expect(n).toBeLessThan(145);
@@ -300,6 +331,7 @@ test('les bruitages et la musique se fabriquent sans erreur, sans fichier audio'
 });
 
 test('chaque arme et chaque bonus a son icône', () => {
+  for (const i of EVENTS.keys()) expect(hasIcon('event' + i)).toBe(true);
   for (const u of UPGRADES) expect([u.key, hasIcon(u.key)]).toEqual([u.key, true]);
 });
 

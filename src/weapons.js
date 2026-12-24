@@ -5,6 +5,7 @@ import { DEVICE } from './devices.js';
 import { UP, isUltimate } from './upgrades.js';
 import { JOBS } from './jobs.js';
 import { nearest } from './sim.js';
+import { EVENT, RFID, running } from './events.js';
 
 const RANGE = 430, TAU = Math.PI * 2;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -165,11 +166,12 @@ const WEAPONS = {
 const hasteOf = p => (1 + 0.08 * p.up[UP.espresso]) * (JOBS[p.job].haste ?? 1) * (p.jam ? 0.6 : 1); // jam : dans une zone blanche
 
 export function fire(g, alive, dt) {
+  const offline = running(g, EVENT.wifi);
   for (const p of alive) {
     const haste = hasteOf(p);
     for (const key in WEAPONS) {
       const l = p.up[UP[key]];
-      if (!l) continue;
+      if (!l || (offline && RFID.includes(key))) continue;
       p.cd[key] = (p.cd[key] ?? 0) - dt * haste;
       if (p.cd[key] <= 0 && WEAPONS[key].use(g, p, l)) p.cd[key] = WEAPONS[key].delay(l);
     }
@@ -334,8 +336,12 @@ const MOVES = {
 
 export function moveDevices(g, alive, dt) {
   // Les appareils créés pendant ce tour (nouvelle flaque, petits colis) s'ajoutent à la fin de la liste.
-  const now = g.devices;
-  for (let i = 0, n = now.length; i < n; i++) { MOVES[now[i].kind](g, now[i], dt); now[i].life -= dt; }
+  const now = g.devices, offline = running(g, EVENT.wifi);
+  for (let i = 0, n = now.length; i < n; i++) {
+    // Sans Wi-Fi, portiques et drones attendent sur place, sans s'user.
+    if (offline && (now[i].kind === DEVICE.gate || now[i].kind === DEVICE.drone) && now[i].owner.alive) continue;
+    MOVES[now[i].kind](g, now[i], dt); now[i].life -= dt;
+  }
   g.devices = now.filter(d => d.life > 0);
   // Film ultime : un zombie emballé éclate au bout d'une seconde, ou dès qu'il est éliminé.
   for (let again = true; again;) {
