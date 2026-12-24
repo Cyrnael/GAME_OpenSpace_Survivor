@@ -83,9 +83,16 @@
   <div>
     <h2 id="pause-title">Pause</h2>
     <button id="resume">Reprendre</button>
-    <button id="quit" class="plain">Quitter la partie</button>
+    <button id="quit" class="plain">Retour au menu</button>
+    <p id="pause-text"></p>
     <p>Échap pour reprendre</p>
   </div>
+</section>
+<div id="burn" hidden></div>
+<section id="vote" aria-labelledby="vote-title" hidden>
+  <div><strong id="vote-title"></strong><span id="vote-text"></span></div>
+  <button id="vote-yes" type="button">Oui <kbd>O</kbd></button>
+  <button id="vote-no" type="button">Non <kbd>N</kbd></button>
 </section>
 <div id="sound" role="group" aria-label="Son">
   <button id="mute" type="button" aria-label="Couper le son"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="off" d="M16 9l6 6M22 9l-6 6"/></svg></button>

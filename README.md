@@ -12,9 +12,9 @@
 
 Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En multijoueur, les autres ouvrent dans leur navigateur l'adresse affichée, sans rien installer. La partie se lance quand tout le monde a coché « Prêt », et on peut aussi la rejoindre en cours. Le détail est dans [LISEZMOI.txt](LISEZMOI.txt).
 
-- **Déplacement :** ZQSD ou flèches. Les armes attaquent toutes seules. Échap met en pause, en solo seulement.
+- **Déplacement :** ZQSD ou flèches. Les armes attaquent toutes seules. Échap ouvre le menu : pause en solo, vote de l'équipe pour quitter à plusieurs.
 - **Niveaux :** ramassez les post-it, puis choisissez une amélioration parmi trois.
-- **Pouvoirs ultimes :** au dernier niveau, chaque arme débloque un pouvoir spécial.
+- **Pouvoirs ultimes :** au dernier niveau, chaque arme et chaque bonus passif débloque un pouvoir spécial.
 - **Entraide :** restez à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
 - **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
 - **Métiers :** choisissez parmi logistique, technicien SAV, support chef de projet, commercial, chef de projet et manager. Chacun a son pouvoir et son arme de départ.
@@ -52,7 +52,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `src/jobs.js` | Les six métiers |
 | `src/maps.js` | Les deux cartes |
 | `src/events.js` | Les six événements surprises |
-| `src/story.js` | Déroulé de la scène d'introduction |
+| `src/story.js`, `src/story-depot.js` | Déroulé des deux introductions |
 | `src/awards.js` | Bilan de fin de partie et titres |
 | `src/shared.js` | Carte et réglages communs au serveur et au navigateur |
 | `src/room.js` | Joueurs connectés et messages |
@@ -63,7 +63,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
-- **0.11 :** la panne de Wi-Fi ne dure plus que 5 secondes, grand code-barres et logo « 5S » devant et derrière sur les t-shirts des zombies.
+- **0.11 :** introduction propre à l'entrepôt, exercice incendie avec un feu qui se referme, pouvoir au maximum de chaque bonus passif, retour au menu avec la touche Échap (vote à plusieurs), réseau ouvert seulement en multijoueur, panne de Wi-Fi de 5 secondes, code-barres et logo « 5S » sur les t-shirts des zombies.
 - **0.10 :** scène d'introduction au lancement, personnage toujours au centre de l'écran en 3D, décor autour des cartes.
 - **0.9.1 :** correction des saccades après une pause et des tremblements, affichage plus léger sur les PC modestes.
 - **0.9 :** tout le jeu passe en figurines 3D : personnages, boss, armes, effets, cartes et accueil. La qualité de l'image s'adapte à l'ordinateur, avec un mode 2D.

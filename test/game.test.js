@@ -1,14 +1,14 @@
 import { test, expect } from 'bun:test';
 import { Game } from '../src/sim.js';
 import { serve } from '../src/server.js';
-import { VERSION, PLAYER, MAX_PLAYERS, ZOMBIES, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, TEMP, FIRST_BOSS } from '../src/shared.js';
+import { VERSION, WORLD, PLAYER, MAX_PLAYERS, ZOMBIES, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, TEMP, FIRST_BOSS } from '../src/shared.js';
 import { hasIcon } from '../public/icons.js';
 import { BOSSES, BOSS_EVERY } from '../src/bosses.js';
 import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
 import { JOBS } from '../src/jobs.js';
 import { MAPS } from '../src/maps.js';
 import { createSound } from '../public/sound.js';
-import { EVENT, EVENTS, startEvent, eventView } from '../src/events.js';
+import { EVENT, EVENTS, DRILL, startEvent, eventView } from '../src/events.js';
 import { award, STATS, TITLES } from '../src/awards.js';
 import { DEVICE } from '../src/devices.js';
 
@@ -179,9 +179,12 @@ test('événements : Wi-Fi, inventaire, livraison, exercice incendie et pause ca
   for (let i = 0; i < 60; i++) g.step(1 / 30); expect(e.guards.map(z => z.x)).toEqual(at);
   a.safe = b.safe = 1e9; Object.assign(a, { x: e.x, y: e.y }); g.step(1 / 30); expect(g.level).toBe(lvl);
   for (const z of e.guards) g.hit(z, 1e9, a); g.step(1 / 30); g.step(1 / 30); expect(g.level).toBe(lvl + 1); expect(g.choice).toBeTruthy();
-  // Exercice incendie : il faut toute l'équipe debout, en même temps.
-  [g, a, b, run] = calm(); both.splice(0, 2, a, b); a.hp = b.hp = 10; go('drill'); Object.assign(b, { x: 60, y: 1500 }); Object.assign(a, { x: g.event.x, y: g.event.y }); run(2); expect(a.hp).toBe(10);
-  Object.assign(b, { x: g.event.x + 40, y: g.event.y }); run(1.2); expect([a.hp, b.hp]).toEqual([100, 100]); expect(g.event).toBe(null);
+  // Exercice incendie : le feu se referme sur le point ; cinq secondes dedans suffisent, et l'équipe réunie est soignée à la fin.
+  [g, a, b, run] = calm(); both.splice(0, 2, a, b); go('drill'); const meet = { x: g.event.x, y: g.event.y }; Object.assign(a, meet); Object.assign(b, { x: 20, y: 1580 }); g.waveLeft = 0; const wave = g.wave;
+  run(1.9); expect([a.hp, b.hp]).toEqual([100, 100]); run(2.6); expect(b.hp).toBeGreaterThan(40); expect(b.hp).toBeLessThan(60); run(2.9); expect(b.alive).toBe(false); expect(a.hp).toBe(100); expect(g.wave).toBe(wave);
+  Object.assign(b, { alive: true, hp: 10, ...meet }); a.hp = 10; run(12); expect([a.hp, b.hp]).toEqual([10, 10]); expect(g.event).toBeTruthy(); run(3); expect([a.hp, b.hp]).toEqual([100, 100]); expect(g.event).toBe(null);
+  // Depuis n'importe quel coin, on a le temps d'arriver : le feu avance moins vite qu'un joueur.
+  expect(Math.max(WORLD.w, WORLD.h) / DRILL.close).toBeLessThan(PLAYER.speed * 0.8);
   // Pause café : la vague attend.
   go('coffee'); g.toSpawn = 5; g.spawnIn = 0; g.waveLeft = 20; const n = g.zombies.length; run(9); expect(g.zombies.length).toBe(n); expect(g.waveLeft).toBe(20); run(2); expect(g.zombies.length).toBeGreaterThan(n);
 });
@@ -270,7 +273,7 @@ test('au dernier niveau, chaque arme débloque son pouvoir ultime', () => {
   };
   const run = (g, s, each) => { for (let i = 0; i < s * 30; i++) { g.step(1 / 30); each?.(); } }, hurt = z => z.hp < z.max;
   const count = (g, kind) => g.devices.filter(d => d.kind === DEVICE[kind]).length;
-  for (const u of UPGRADES) expect([u.key, !!u.ultimate]).toEqual([u.key, !!u.weapon]);
+  for (const u of UPGRADES) expect([u.key, !!u.ultimate]).toEqual([u.key, u.key !== 'snack']);
   // Pistolet : l'explosion touche un voisin hors de la trajectoire.
   let [g, p, z] = setup('gun', [[850, 460], [880, 505]]); let rings = 0; run(g, 0.5, () => { if (g.rings.some(r => r[3] === 3)) rings++; }); expect(rings).toBeGreaterThan(0); expect(hurt(z[1])).toBe(true);
   // Terminaux : le second cercle touche à 104 de distance.
@@ -420,4 +423,51 @@ test("l'introduction retarde la partie, se passe à l'unanimité et ne se rejoue
   const alone = new Room(true, true); alone.close(); const m = alone.connect(() => {}); alone.receive(m, { t: 'join', name: 'C', v: 1 });
   for (let i = 0; i < 30 * 23; i++) { alone.last = performance.now() - 1000 / 30; alone.update(); } expect(alone.game.time).toBeGreaterThan(0.5); // finit toute seule
   alone.game.phase = 'over'; alone.receive(m, { t: 'start' }); expect(alone.intro).toBe(null);
+});
+
+test('retour au menu à plusieurs : la majorité décide, dans un temps limité', async () => {
+  const { Room } = await import('../src/room.js'), room = new Room(); room.close(); const got = [];
+  const team = ['A', 'B', 'C'].map((name, i) => { const m = room.connect(s => { const o = JSON.parse(s); if (o.t === 'menu' || o.t === 'stay') got.push(name + o.t); }); room.receive(m, { t: 'join', name, v: 1 }); room.receive(m, { t: 'ready', on: true }); return m; });
+  const [a, b, c] = team; room.receive(a, { t: 'leave' }); expect(room.vote).toBe(null); room.receive(a, { t: 'start' }); expect(room.game.phase).toBe('play');
+  // Deux refus sur trois : la partie continue, et il faut attendre avant de redemander.
+  room.receive(a, { t: 'leave' }); expect(room.vote.yes.size).toBe(1); room.receive(b, { t: 'vote', yes: false }); expect(room.vote).toBeTruthy(); room.receive(c, { t: 'vote', yes: false }); expect(room.vote).toBe(null); expect(got.splice(0)).toEqual(['Astay', 'Bstay', 'Cstay']);
+  room.receive(a, { t: 'leave' }); expect(room.vote).toBe(null); room.ticks += 700;
+  // Sans réponse, le vote s'arrête tout seul.
+  room.receive(a, { t: 'leave' }); room.ticks += 700; room.count(); expect(room.vote).toBe(null); expect(got.splice(0).length).toBe(3); room.ticks += 700;
+  // Deux oui sur trois : tout le monde rentre au menu et la salle est libre.
+  room.receive(a, { t: 'leave' }); room.receive(b, { t: 'vote', yes: true }); expect(got).toEqual(['Amenu', 'Bmenu', 'Cmenu']); expect(room.game.phase).toBe('lobby'); expect(room.game.players.size).toBe(0);
+  for (const m of team) room.disconnect(m);
+});
+
+test('bonus passifs au maximum : mobilier traversé, vie qui remonte, coups triplés et aimant', () => {
+  const max = (p, key) => { p.up[UP[key]] = UPGRADES[UP[key]].max; };
+  // Baskets : on traverse un bureau, mais ni les murs ni les zombies, et on n'y est pas à l'abri.
+  let [g, a, b, run] = calm(); const desk = g.obstacles[0], y = desk.y + desk.h / 2; b.x = 2300; b.y = 1500;
+  Object.assign(a, { x: desk.x - 40, y }); g.setInput(1, 1, 0); run(1); expect(a.x).toBeLessThan(desk.x);
+  max(a, 'shoes'); run(0.6); expect(a.x).toBeGreaterThan(desk.x + 40); expect(a.x).toBeLessThan(desk.x + desk.w);
+  g.setInput(1, 0, 0); a.x = desk.x + desk.w / 2; const z = g.add(0, { x: a.x, y: desk.y - 150 }); z.hp = z.max = 1e9; const pace = g.snapshot().p[0][7]; for (let i = 0; i < 180; i++) g.step(1 / 30); expect(a.hp).toBeLessThan(100); expect(g.snapshot().p[0][7]).toBeGreaterThan(pace);
+  for (const map of [0, 1]) for (const f of MAPS[map].obstacles) { // au milieu de n'importe quel meuble, un zombie finit par mordre
+    const [h, c, d] = calm(); h.map = map; max(c, 'shoes'); Object.assign(c, { x: f.x + f.w / 2, y: f.y + f.h / 2 }); d.alive = false; d.dead = true; h.zombies = []; h.waveLeft = 1e9;
+    const at = { x: f.x + f.w / 2 + 60, y: Math.max(20, f.y - 80) }; h.move(at, 0, 0, 15); h.add(0, at).hp = 1e9; for (let i = 0; i < 300 && c.hp === 100; i++) h.step(1 / 30); expect([map, f.kind, f.x, f.y, c.hp < 100]).toEqual([map, f.kind, f.x, f.y, true]);
+  }
+  g.hurt(a, 1e6); expect(a.alive).toBe(false); expect(a.y < desk.y || a.y > desk.y + desk.h).toBe(true);
+  // Mutuelle : environ 1 % de la vie par seconde.
+  [g, a, b, run] = calm(); max(a, 'health'); a.hp = b.hp = 50; run(10); expect(a.hp).toBeCloseTo(60, 0); expect(b.hp).toBe(50);
+  // Heures sup : un coup sur dix est triplé, soit 20 % de dégâts en plus en moyenne.
+  max(a, 'overtime'); const dummy = { type: 0, x: 0, y: 0, hp: 1e9, max: 1e9 }; for (let i = 0; i < 20000; i++) g.hit(dummy, 1, a); expect((1e9 - dummy.hp) / 20000 / (1 + 0.12 * 5)).toBeCloseTo(1.2, 1);
+  // Double expresso : environ un tir sur cinq repart, jamais deux fois de suite.
+  [g, a, b, run] = calm(); a.up[UP.gun] = 1; const shots = () => { const n = g.nextId; for (let i = 0; i < 30 * 400; i++) { g.zombies = [{ id: 1, type: 0, x: 1300, y: 640, hp: 1e9, max: 1e9, cool: 1e9, stun: 1e9 }]; g.waveLeft = 1e9; g.step(1 / 30); } return g.nextId - n; };
+  const plain = shots(); a.up[UP.espresso] = 4; const quick = shots(); max(a, 'espresso'); const doubled = shots(); expect(doubled / quick).toBeGreaterThan(1.12); expect(doubled / quick).toBeLessThan(1.4); expect(quick).toBeGreaterThan(plain);
+  // Badge : tous les post-it, puis plus rien pendant 30 secondes. L'inventaire surprise reste à faire à la main.
+  [g, a, b, run] = calm(); const far = v => ({ id: 900 + v, x: 40, y: 1560, v }); max(a, 'badge'); g.gems = [far(1), { ...far(2), count: true }]; run(0.1); expect(g.gems.map(o => !!o.fly)).toEqual([true, false]);
+  g.gems = [far(3)]; run(25); expect(g.gems[0].fly).toBeFalsy(); run(5.5); expect(g.gems[0]?.fly ?? true).toBe(true);
+});
+
+test("le réseau ne s'ouvre qu'en choisissant Multijoueur", async () => {
+  const host = serve(4330, 10, () => ['127.0.0.2']), lan = `http://127.0.0.2:${host.server.port}/`, reachable = () => fetch(lan).then(r => r.ok, () => false); // 127.0.0.2 joue le rôle de l'adresse du réseau
+  const join = mode => new Promise(ok => { const ws = new WebSocket(`ws://127.0.0.1:${host.server.port}/ws`); ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name: 'H', mode, v: VERSION })); ws.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'you') ok([ws, m]); }; });
+  expect(host.server.hostname).toBe('127.0.0.1'); expect(await reachable()).toBe(false);
+  const [solo, a] = await join('solo'); expect(a.urls).toEqual([]); expect(await reachable()).toBe(false);
+  const [multi, b] = await join('multi'); expect(b.urls).toEqual([lan.slice(0, -1)]); expect(await reachable()).toBe(true);
+  solo.close(); multi.close(); host.stop();
 });

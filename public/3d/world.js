@@ -1,5 +1,6 @@
 // Affichage 3D : reçoit l'état du jeu à chaque image et le met en scène. Les textes restent dessinés à plat, par-dessus.
 import * as T from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { WORLD, PLAYER, ZOMBIES, ORBIT, DUCK, PALLET, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, clamp } from '../../src/shared.js';
 import { BOSSES } from '../../src/bosses.js';
@@ -7,12 +8,13 @@ import { DEVICE } from '../../src/devices.js';
 import { UP, isUltimate } from '../../src/upgrades.js';
 import { JOBS, AURA } from '../../src/jobs.js';
 import { MAPS } from '../../src/maps.js';
-import { EVENT, SIGHT } from '../../src/events.js';
+import { EVENT, SIGHT, safeArea, inFire } from '../../src/events.js';
 import { Kit } from './kit.js';
 import { JOINTS, employee, zombie, boss, gun, bruno, baker } from './people.js';
 import { prop } from './props.js';
-import { buildMap, buildMeeting, U } from './decor.js';
-import { scene as storyAt, SEATS } from '../../src/story.js';
+import { buildMap, buildMeeting, buildDepot, carKit, U } from './decor.js';
+import { TALES, SEATS } from '../../src/story.js';
+import { HORDE } from '../../src/story-depot.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
 // Nombre maximal d'exemplaires affichés de chaque objet.
@@ -99,6 +101,35 @@ export function createWorld(canvas, ground) {
   const fire = new T.InstancedMesh(new T.IcosahedronGeometry(1, 2), new T.MeshMatcapMaterial({ matcap: heatMap, toneMapped: false }), 420); fire.frustumCulled = false; fire.setColorAt(0, WHITE); scene.add(fire);
   let fires = 0, booms = [];
   const puff = (x, h, y, r, c) => { if (fires >= 420 || r <= 0) return; fire.setMatrixAt(fires, m1.compose(v1.set(x / U, h, y / U), q1.identity(), v2.setScalar(r))); fire.setColorAt(fires++, col.set(c)); };
+
+  // --- Incendie : un tapis de braises animé, percé de la zone encore épargnée, et des flammes en volume.
+  const blaze = new T.Mesh(new T.PlaneGeometry(WORLD.w / U, WORLD.h / U).rotateX(-Math.PI / 2).translate(WORLD.w / U / 2, 0.05, WORLD.h / U / 2), new T.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false, uniforms: { t: { value: 0 }, lo: { value: new T.Vector2() }, hi: { value: new T.Vector2() }, c: { value: 0 } },
+    vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 p; uniform float t, c; uniform vec2 lo, hi;
+      float h(vec2 q) { return fract(sin(dot(q, vec2(12.99, 78.23))) * 43758.5); }
+      float n(vec2 q) { vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        float d = length(p - clamp(p, lo + c, hi - c)) - c; if (d < 0.0) discard;
+        float w = n(p * 1.3 + vec2(0.0, t)) * 0.6 + n(p * 3.1 - vec2(t * 0.7, t)) * 0.4, rim = 1.0 - smoothstep(0.0, 0.5, d);
+        vec3 k = mix(vec3(0.16, 0.03, 0.02), vec3(1.0, 0.33, 0.05), smoothstep(0.3, 0.75, w)); k = mix(k, vec3(1.0, 0.85, 0.35), max(rim, smoothstep(0.72, 0.95, w)));
+        gl_FragColor = vec4(k, 0.82); }`,
+  })); blaze.visible = false; blaze.frustumCulled = false; scene.add(blaze);
+  // Une touffe de trois langues de feu, penchées chacune de leur côté.
+  const tongue = mergeGeometries([[0, 0, 1, 0.1], [0.26, 0.12, 0.62, -0.32], [-0.24, 0.16, 0.5, 0.36]].map(([x, z, s, lean]) => new T.LatheGeometry([[0, 0], [0.24, 0.04], [0.3, 0.22], [0.2, 0.7], [0.1, 1.2], [0, 1.8]].map(([u, v]) => new T.Vector2(u, v)), 6).rotateZ(lean).scale(s, s, s).translate(x, 0, z)));
+  { const y = tongue.attributes.position, c = []; for (let i = 0; i < y.count; i++) { col.set('#fff0a0').lerp(new T.Color('#ff8a14'), clamp(y.getY(i) / 0.55, 0, 1)).lerp(new T.Color('#f0300a'), clamp((y.getY(i) - 0.5) / 0.9, 0, 1)); c.push(col.r, col.g, col.b); } tongue.setAttribute('color', new T.Float32BufferAttribute(c, 3)); }
+  const FLAMES = 700, flames = new T.InstancedMesh(tongue, glow, FLAMES); flames.frustumCulled = false; flames.visible = false; flames.setColorAt(0, WHITE); scene.add(flames);
+  function burn(x, y, r, k, view, now) {
+    const a = safeArea(x, y, r, k), u = blaze.material.uniforms, step = level === 0 ? 84 : 58; let n = 0;
+    blaze.visible = k > 0; u.t.value = now / 700 % 1000; u.lo.value.set(a.l / U, a.t / U); u.hi.value.set(a.r / U, a.b / U); u.c.value = a.c / U;
+    const x0 = Math.max(0, Math.floor((view.x - view.vw * 0.75) / step)), x1 = Math.min(WORLD.w / step, (view.x + view.vw * 0.75) / step), y0 = Math.max(0, Math.floor((view.y - view.vh) / step)), y1 = Math.min(WORLD.h / step, (view.y + view.vh * 0.8) / step);
+    for (let i = x0; i < x1; i++) for (let j = y0; j < y1 && n < FLAMES; j++) {
+      const s = Math.abs(Math.sin(i * 12.9 + j * 78.2) * 437.5) % 1, fx = (i + 0.2 + s * 0.6) * step, fy = (j + 0.2 + (s * 7 % 1) * 0.6) * step; if (fx > WORLD.w || fy > WORLD.h || !inFire(a, fx, fy)) continue;
+      const beat = Math.sin(now / 110 + s * 40), g = 0.65 + s * 0.6;
+      flames.setMatrixAt(n, m1.compose(v1.set(fx / U, 0, fy / U), q1.setFromEuler(e1.set(beat * 0.08, s * 6, Math.sin(now / 170 + s * 20) * 0.14)), v2.set(g, g * (0.85 + beat * 0.22), g))); flames.setColorAt(n++, WHITE);
+    }
+    flames.count = n; flames.visible = n > 0; if (n) { send(flames, n); flames.instanceMatrix.needsUpdate = flames.instanceColor.needsUpdate = true; }
+  }
 
   // --- Textures dessinées : QR codes et point de rassemblement
   const drawn = (n, fn) => { const c = document.createElement('canvas'); c.width = c.height = n; fn(c.getContext('2d')); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
@@ -238,6 +269,7 @@ export function createWorld(canvas, ground) {
     leave();
     resize(s.W, s.H, s.dpr); const view = look(s.eye); let heads = [], team = [];
     for (let i = 0; i < MAPS.length; i++) if (i === s.map || maps[i]) mapAt(i).visible = i === s.map;
+    if (s.ev?.[0] === EVENT.drill) burn(s.ev[2], s.ev[3], s.ev[4], s.ev[7], view, s.now); else blaze.visible = flames.visible = false;
     for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
     const dark = s.ev?.[0] === EVENT.blackout; night += ((dark ? NIGHT : 1) - night) * Math.min(1, s.dt * 6);
     sun.intensity = 3 * night; sky.intensity = 0.8 * night; scene.environmentIntensity = 0.32 * night; maps[s.map].userData.shine.color.setScalar(night);
@@ -255,29 +287,41 @@ export function createWorld(canvas, ground) {
   }
 
   // --- Introduction : la salle de réunion, montée loin des cartes le temps de la scène.
-  const FAR = -400; let room = null;
-  function intro({ W: w, H: h, dpr, t, team }) {
-    resize(w, h, dpr); room ??= (() => { const g = buildMeeting(); g.position.x = FAR; scene.add(g); return g; })();
-    for (const m of maps) if (m) m.visible = false; room.visible = true;
+  const FAR = -400, rooms = {};
+  function intro({ W: w, H: h, dpr, t, team, map }) {
+    const tale = TALES[map]; resize(w, h, dpr); const room = rooms[tale.key] ??= (() => { const g = tale.key === 'depot' ? buildDepot() : buildMeeting(); g.position.x = FAR; scene.add(g); return g; })(); leave();
+    for (const m of maps) if (m) m.visible = false; room.visible = true; blaze.visible = flames.visible = false;
     for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
-    const o = storyAt(t), [cx, cy, cz, far, tip] = o.cam, wide = far * Math.max(1, 1.45 / (w / h)), jolt = Math.sin(t * 70) * 0.05 * o.shake + (o.burst !== null ? Math.sin(t * 90) * 0.1 * (1 - o.burst) : 0);
+    const o = tale.scene(t), [cx, cy, cz, far, tip] = o.cam, wide = far * Math.max(1, 1.45 / (w / h)), jolt = Math.sin(t * 70) * 0.05 * o.shake + (o.burst !== null ? Math.sin(t * 90) * 0.1 * (1 - o.burst) : 0);
     cam.position.set(FAR + cx * 0.8 + jolt, cy + wide * tip, cz + wide * Math.sqrt(1 - tip * tip)); cam.lookAt(FAR + cx + jolt, cy, cz); cam.updateMatrixWorld();
     sun.target.position.set(FAR, 0, 0); sun.position.copy(sun.target.position).add(SUN); sun.intensity = 2.6; sky.intensity = 0.85; scene.environmentIntensity = 0.34;
+    const head = (x, y, z) => { v1.set(FAR + x, y, z).project(cam); return [(v1.x + 1) * W / 2, (1 - v1.y) * H / 2]; };
+    if (tale.key === 'depot') return { state: o, heads: depot(o, t, team, room, head) };
     team.forEach(({ job, color }, i) => { const [x, z, yaw] = SEATS[i], up = o.scare; crowd('p' + job + color, () => employee(job, color), 8).put(FAR + x, 0.2 + up * (0.25 + Math.abs(Math.sin(t * 9 + i)) * 0.3), z + (z < 0 ? -0.35 : 0.35) * up, yaw + Math.sin(t * 0.8 + i * 2) * 0.14 * (1 - up), 1.12, { sit: up < 0.3, arms: up > 0.3 ? 'up' : null, tilt: Math.sin(t * 1.3 + i * 1.7) * 0.02 }); });
     const { bruno: c, baker: k } = o;
     if (c.seen) (o.zombie ? crowd('b' + FIRST_BOSS, () => boss(0), 1) : crowd('bruno', bruno, 1)).put(FAR + c.x, 0, c.z, c.yaw, c.size, { walk: c.walk, arms: c.arms, tint: o.shake ? col.set('#ffffff').lerp(new T.Color('#7be05a'), o.shake * (0.5 + 0.5 * Math.sin(t * 22))) : WHITE });
     if (k.seen) {
-      crowd('baker', baker, 1).put(FAR + k.x, 0, k.z, k.yaw, 1.12, { walk: k.walk, arms: k.arms }); const hold = k.arms === 'hold', bx = Math.sin(k.yaw) * 0.66, bz = Math.cos(k.yaw) * 0.66;
-      if (hold) item('pastry').at(FAR + k.x + bx, 1.05, k.z + bz, 0, k.yaw, 0, 1); else item('pastry').at(FAR - 2.6, 0.16, -1.9, 0, 0.5, 0, 1);
+      crowd('baker', baker, 1).put(FAR + k.x, 0, k.z, k.yaw, 1.12, { walk: k.walk, arms: k.arms }); const hold = k.arms === 'hold', bx = Math.sin(k.yaw) * 0.98, bz = Math.cos(k.yaw) * 0.98;
+      if (hold) item('pastry').at(FAR + k.x + bx, 0.92, k.z + bz, 0, k.yaw, 0, 1); else item('pastry').at(FAR - 2.6, 0.16, -1.9, 0, 0.5, 0, 1);
       if (o.croissant) { const f = o.croissant.k, hx = c.x + Math.sin(c.yaw) * 0.5 - 0.1, hz = c.z + Math.cos(c.yaw) * 0.5, x = k.x + bx, z = k.z + bz; item('croissant').at(FAR + x + (hx - x) * f, 1.25 + (1.55 - 1.25) * f + Math.sin(f * Math.PI) * 0.35, z + (hz - z) * f, 0.4, 0.4, 0, 0.95 * o.croissant.left); }
     }
     if (o.shake || o.burst !== null) { const p = o.burst ?? o.shake; for (let j = 0; j < 16; j++) { const q = j * 2.4 + t * (o.burst === null ? 5 : 1), r = o.burst === null ? 1.1 - (t * 1.6 + j / 16) % 1 * 0.5 : 0.5 + p * 3; puff((FAR + c.x + Math.cos(q) * r) * U, 0.3 + (j % 5) * 0.45 + p * 0.5, (c.z + Math.sin(q) * r) * U, 0.2 * (o.burst === null ? o.shake : 1 - p), ['#8be04a', '#c8f56a', '#4fae3a'][j % 3]); } light(0, (FAR + c.x) * U, (c.z + 1) * U, '#8cff4a', 30 * (o.burst === null ? o.shake : 1 - p)); }
     if (o.burst !== null) { mark('thick', (FAR + c.x) * U, c.z * U, 40 + o.burst * 190, '#d8ff8a', 1 - o.burst, 0.08); for (let j = 0; j < 10; j++) item('chunk').at(FAR + c.x + Math.cos(j) * o.burst * 3, 1 + o.burst * (1 - o.burst) * 6, c.z + Math.sin(j) * o.burst * 3, j + o.burst * 9, j, 0, 0.16); }
     flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
-    const head = (x, y, z) => { v1.set(FAR + x, y, z).project(cam); return [(v1.x + 1) * W / 2, (1 - v1.y) * H / 2]; };
     return { state: o, heads: { bruno: head(c.x, o.zombie ? 3.9 : 2.75, c.z), baker: head(k.x, 2.75, k.z) } };
   }
-  const leave = () => { if (room) room.visible = false; };
+  function depot(o, t, team, room, head) {
+    room.userData.open(o.door); const at = (x, y, z) => [(FAR + x) * U, y, z * U];
+    if (o.duck.seen) crowd('z' + DUCK, () => zombie(DUCK, 0), 250).put(FAR + o.duck.x, o.duck.y, o.duck.z, o.duck.yaw, 0.85, { walk: o.duck.fly ? t * 26 : 0.01, arms: 'zombie', tilt: o.duck.fly ? Math.sin(t * 17) * 0.22 : 0 });
+    if (o.worker.seen && t > 3) { const w = o.worker; (w.zombie ? crowd('z4', () => zombie(4, 0), 250) : crowd('magasinier', () => employee(0, '#e8ac3a'), 1)).put(FAR + w.x, 0, w.z, w.yaw, 1.15, { arms: w.arms, tint: o.shake ? col.set('#ffffff').lerp(new T.Color('#7be05a'), o.shake * (0.5 + 0.5 * Math.sin(t * 22))) : WHITE }); }
+    if (o.shake || o.burst !== null) { const p = o.burst ?? 0, [px, , py] = at(o.worker.x, 0, o.worker.z); for (let j = 0; j < 16; j++) { const q = j * 2.4 + t * 3, r = (o.burst === null ? 0.8 : 0.5 + p * 2.6) * U; puff(px + Math.cos(q) * r, 0.3 + j % 5 * 0.45, py + Math.sin(q) * r, 0.18 * (o.burst === null ? o.shake : 1 - p), ['#8be04a', '#c8f56a', '#4fae3a'][j % 3]); } if (o.burst !== null) mark('thick', px, py, 40 + p * 170, '#d8ff8a', 1 - p, 0.08); }
+    if (!o.inside) for (let i = 0; i < (team.length > 4 ? 2 : 1); i++) (props['car' + i] ??= new Batch(carKit(['#4d8fe0', '#d6424e'][i]), 1)).at(FAR + o.car.x - i * 7.4, o.car.walk ? Math.abs(Math.sin(t * 15)) * 0.03 : 0, o.car.z, 0, o.car.yaw, 0, 1.6);
+    team.forEach(({ job, color }, i) => { const c = o.crew(i); if (c.seen) crowd('p' + job + color, () => employee(job, color), 8).put(FAR + c.x, o.scare * Math.abs(Math.sin(t * 9 + i)) * 0.25, c.z + o.scare * 0.3, c.yaw, 1.12, { walk: c.walk, arms: o.scare ? 'up' : null }); });
+    if (o.horde !== null) for (const [i, z] of HORDE.entries()) crowd('z' + z.type + (z.type === FIVES ? z.n % 2 : ''), () => zombie(z.type, z.n), 250).put(FAR + z.x, 0, z.z + o.horde, Math.sin(t + i) * 0.12, z.type === 2 ? 1.6 : 1.1, { arms: 'zombie', walk: o.horde ? t * 7 + i : 0.01, tilt: Math.sin(t * 3 + i) * 0.05 });
+    flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
+    const first = o.crew(0); return { worker: head(o.worker.x, 2.75, o.worker.z), team: first.seen ? head(first.x, 2.75, first.z) : head(o.car.x, 2.7, o.car.z) };
+  }
+  const leave = () => { for (const r of Object.values(rooms)) r.visible = false; };
 
   // --- Studio : portraits des personnages, sur fond transparent, recopiés dans les pages du menu.
   const studio = new T.Scene(), lens = new T.PerspectiveCamera(20, 1, 1, 60), cast = new Map(); studio.environment = env; studio.environmentIntensity = 0.3;

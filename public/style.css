@@ -216,3 +216,14 @@ body:has(#panel:not([hidden])) #sound{top:12px;bottom:auto}body:has(#join:not([h
 #skip{position:absolute;right:16px;bottom:16px;width:auto;margin:0;padding:12px 20px;pointer-events:auto;color:#23292e;background:#ffd54f;font-size:17px}#skip:hover{background:#ffe07a}#skip:disabled{color:#e8ecf5;background:#2b3350;cursor:default}
 .unseen{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
+
+/* Vote pour revenir au menu, et brûlure pendant l'exercice incendie */
+#vote{position:fixed;left:50%;bottom:22px;z-index:4;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);padding:14px 16px;color:#fff;background:#1b2136f2;border:2px solid #ffd54f;border-radius:12px;box-shadow:0 10px 30px #0008}
+#vote strong,#vote span{display:block}#vote strong{font-size:18px}#vote span{margin-top:3px;font-size:14px;color:#c9d1e6}
+#vote button{width:auto;margin:0;padding:11px 16px;white-space:nowrap;font-size:17px;color:#10321f;background:#6fe39d;border:3px solid transparent}
+#vote #vote-no{color:#4a1210;background:#ff9d8f}#vote button[aria-pressed=true]{border-color:#fff}#vote button:not([aria-pressed=true]){opacity:.85}
+#vote kbd{margin-left:5px;padding:1px 6px;border-radius:4px;background:#0002;font:inherit;font-size:13px}
+#burn{position:fixed;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 130px 40px #ff4a0acc;animation:burn .45s infinite alternate}
+@keyframes burn{to{opacity:.6}}
+@media(prefers-reduced-motion:reduce){#burn{animation:none}}
+@media(max-width:760px){#vote{flex-wrap:wrap;justify-content:center;bottom:70px}#vote div{width:100%;text-align:center}}

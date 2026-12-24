@@ -165,6 +165,9 @@ const WEAPONS = {
 
 const hasteOf = p => (1 + 0.08 * p.up[UP.espresso]) * (JOBS[p.job].haste ?? 1) * (p.jam ? 0.6 : 1); // jam : dans une zone blanche
 
+// Double expresso au maximum : une fois sur cinq, l'arme repart aussitôt, une seule fois de suite.
+const twice = (g, p) => isUltimate(p, 'espresso') && g.random() < 0.2;
+
 export function fire(g, alive, dt) {
   const offline = running(g, EVENT.wifi);
   for (const p of alive) {
@@ -173,7 +176,10 @@ export function fire(g, alive, dt) {
       const l = p.up[UP[key]];
       if (!l || (offline && RFID.includes(key))) continue;
       p.cd[key] = (p.cd[key] ?? 0) - dt * haste;
-      if (p.cd[key] <= 0 && WEAPONS[key].use(g, p, l)) p.cd[key] = WEAPONS[key].delay(l);
+      if (p.cd[key] <= 0 && WEAPONS[key].use(g, p, l)) {
+        const again = !p.again[key] && twice(g, p); p.again[key] = again;
+        p.cd[key] = again ? 0.12 : WEAPONS[key].delay(l);
+      }
     }
     orbit(g, p, p.up[UP.pda]);
     laser(g, p, p.up[UP.scanner], dt * haste);
@@ -188,7 +194,7 @@ function orbit(g, p, l) {
     for (const z of g.zombies) {
       if ((z.pdaAt ?? 0) > g.time || dist(z, at) > ZOMBIES[z.type].r + 18) continue;
       z.pdaAt = g.time + 0.4;
-      g.hit(z, l >= 3 ? 18 : 12, p);
+      for (let n = twice(g, p) ? 2 : 1; n--;) g.hit(z, l >= 3 ? 18 : 12, p);
     }
   }
 }
@@ -217,7 +223,7 @@ function laser(g, p, l, dt) {
     if (b.tick > 0) continue;
     b.tick += 0.1;
     const dmg = (l >= 3 ? 3.3 : 2.2) * (1 + 3 * b.heat);
-    for (const z of through ? along(g, p, a, range) : [b.z]) g.hit(z, dmg, p);
+    for (const z of through ? along(g, p, a, range) : [b.z]) for (let n = twice(g, p) ? 2 : 1; n--;) g.hit(z, dmg, p);
   }
 }
 

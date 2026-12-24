@@ -16,14 +16,14 @@ export const UPGRADES = [
   { key: 'drone', name: "Drone d'inventaire", weapon: true, max: 5, color: '#4a5b8c', text: ["Vole seul et bombarde les groupes de cartons.", "Dégâts +40 %.", "Cadence +30 %.", "Impact plus large.", ""], ultimate: "Une escouade de trois drones." },
   { key: 'film', name: "Film étireur", weapon: true, max: 5, color: '#6fa9b8', text: ["Un cône qui ralentit, puis immobilise.", "Portée +30 %.", "Dégâts +60 %.", "Cône plus large.", "Immobilise plus longtemps."], ultimate: "Les zombies immobilisés éclatent et blessent leurs voisins." },
   { key: 'qr', name: "QR code géant", weapon: true, max: 5, color: '#1c2226', text: ["Scanne une zone au sol, puis efface tout ce qui s'y trouve.", "Zone plus large.", "Dégâts +50 %.", "Scan plus fréquent.", "Un deuxième QR code."], ultimate: "Aspire les zombies vers le centre avant de les effacer." },
-  { key: 'shoes', name: 'Baskets de télétravail', max: 4, color: '#35845a', text: ['Déplacement +8 %.'] },
-  { key: 'health', name: 'Mutuelle premium', max: 4, color: '#35845a', text: ['Santé maximale +25, et 25 de soin.'] },
-  { key: 'espresso', name: 'Double expresso', max: 5, color: '#35845a', text: ['Toutes tes armes sont 8 % plus rapides.'] },
-  { key: 'overtime', name: 'Heures sup', max: 5, color: '#35845a', text: ['Tous tes dégâts +12 %.'] },
-  { key: 'badge', name: 'Badge magnétique', max: 3, color: '#35845a', text: ['Ramasse les post-it de plus loin.'] },
+  { key: 'shoes', name: 'Baskets de télétravail', max: 4, color: '#35845a', text: ['Déplacement +8 %.'], ultimate: 'Tu traverses le mobilier, et tu accélères quand on te touche.' },
+  { key: 'health', name: 'Mutuelle premium', max: 4, color: '#35845a', text: ['Santé maximale +25, et 25 de soin.'], ultimate: 'Ta vie remonte lentement toute seule.' },
+  { key: 'espresso', name: 'Double expresso', max: 5, color: '#35845a', text: ['Toutes tes armes sont 8 % plus rapides.'], ultimate: 'Une fois sur cinq, tes armes tirent deux fois de suite.' },
+  { key: 'overtime', name: 'Heures sup', max: 5, color: '#35845a', text: ['Tous tes dégâts +12 %.'], ultimate: 'Une attaque sur dix fait des dégâts triplés.' },
+  { key: 'badge', name: 'Badge magnétique', max: 3, color: '#35845a', text: ['Ramasse les post-it de plus loin.'], ultimate: 'Attire tous les post-it de la carte toutes les 30 secondes.' },
   { key: 'snack', name: 'Distributeur', max: Infinity, color: '#35845a', text: ['Rend 40 points de santé.'] },
 ];
 export const UP = Object.fromEntries(UPGRADES.map((u, i) => [u.key, i]));
-// Au dernier niveau, chaque arme débloque son pouvoir ultime.
+// Au dernier niveau, chaque arme et chaque bonus passif débloque son pouvoir ultime.
 export const isUltimate = (p, key) => p.up[UP[key]] === UPGRADES[UP[key]].max;
 export const describe = (u, next) => u.text[Math.min(next, u.text.length) - 1];

@@ -1,4 +1,5 @@
 // Les deux cartes en relief : murs, meubles et objets, fondus en une seule géométrie par carte.
+import { PORT } from '../../src/story-depot.js';
 import * as T from 'three';
 import { Kit } from './kit.js';
 import { mug } from './people.js';
@@ -166,6 +167,29 @@ export function buildMap({ key, obstacles }, ground) {
 }
 
 // Salle de réunion de l'introduction, centrée sur la table.
+export const carKit = color => { const k = new Kit(); car(k, 0, 0, color); return k; };
+const asKit = k => ['solid', 'glow'].flatMap(part => { const geo = k.build(part); if (!geo) return []; const m = new T.Mesh(geo, part === 'solid' ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }) : new T.MeshBasicMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = part === 'solid'; return [m]; });
+
+// Décor de l'introduction de l'entrepôt : la cour, la façade avec sa porte de quai, et l'allée derrière.
+export function buildDepot() {
+  desks = 0; const k = new Kit(), group = new T.Group(), { w, h } = PORT, side = 13 - w / 2;
+  for (const s of [-1, 1]) k.box(side, 6, 0.4, '#dfe5ec', s * (w / 2 + side / 2), 3, 0).box(side, 0.7, 0.46, '#2f6fd0', s * (w / 2 + side / 2), 0.35, 0).box(0.35, h, 0.6, '#f2c21f', s * (w / 2 + 0.15), h / 2, 0.05);
+  k.box(w, 6 - h, 0.4, '#dfe5ec', 0, h + (6 - h) / 2, 0).box(w + 0.7, 0.3, 0.62, '#f2c21f', 0, h + 0.12, 0.05).box(26.4, 0.3, 0.7, '#2f6fd0', 0, 6.05, 0);
+  for (const s of [-1, 1]) { k.box(0.4, 6, 15, '#c3ccd6', s * 9.2, 3, -7.6); k.at(s * 7.9, 0, -8, r => MAKE.rack(r, 9, 1.6), [0, Math.PI / 2, 0]); for (let i = 0; i < 3; i++) k.box(1.3, 0.9, 0.1, '#9fd0ee', s * (5.4 + i * 2.4), 4.6, 0.2, { glow: true }); }
+  k.box(18.4, 6, 0.4, '#c3ccd6', 0, 3, -15); for (const u of [-4.6, 0, 4.6]) k.at(u, 0, -13.6, r => MAKE.rack(r, 4.2, 1.6));
+  k.at(2.6, 0, -8.4, p => MAKE.pallet(p, 1.6, 1.6)); k.at(-3.8, 0, -10, p => MAKE.pallet(p, 1.6, 1.6)); for (const u of [-3, 3]) k.box(0.12, 0.02, 14, '#f2c21f', u, 0.02, -7.4);
+  // Cour : marquage du quai, arbres et cartons.
+  for (const u of [-w / 2, w / 2]) k.box(0.16, 0.02, 4.4, '#f2c21f', u, 0.02, 2.5); k.box(60, 0.02, 0.16, '#ffffff', 0, 0.02, 9.6); for (let i = 0; i < 9; i++) k.box(1.6, 0.02, 0.14, '#ffffff', -24 + i * 6, 0.02, 12);
+  for (const u of [-17, -21, 17, 21]) tree(k, u, 2 + u % 3, 1.3); for (const u of [-7.5, 7.5, 10]) bush(k, u, 1.1); carton(k, 5, 0, 1.5, 1, 0.9, 0.9); carton(k, 5.9, 0, 1.9, 0.8, 0.7, 0.8, 1); carton(k, 5.2, 0.9, 1.5, 0.7, 0.6, 0.7, 2);
+  group.add(...asKit(k));
+  const flat = (w, d, x, z, color) => { const m = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color, roughness: 0.95 })); m.position.set(x, 0, z); m.receiveShadow = true; group.add(m); };
+  flat(70, 30, 0, 15, '#5b6470'); flat(18.4, 15, 0, -7.5, '#9aa3a9'); flat(26, 30, -22.2, -15, '#6fae5c'); flat(26, 30, 22.2, -15, '#6fae5c');
+  const sign = new T.Mesh(new T.PlaneGeometry(7, 1.3), new T.MeshBasicMaterial({ map: paint(896, 166, g => { g.fillStyle = '#2f6fd0'; g.fillRect(0, 0, 896, 166); g.fillStyle = '#fff'; g.font = '800 124px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('ENTREPÔT', 448, 127); }) })); sign.position.set(0, 4.85, 0.24); group.add(sign);
+  // Porte à lames, qui remonte.
+  const d = new Kit(); for (let i = 0; i < 7; i++) d.box(w, h / 7 - 0.03, 0.12, i % 2 ? '#aeb9c5' : '#c2ccd7', 0, h / 14 + i * h / 7, 0); d.box(w, 0.12, 0.16, '#d6342a', 0, 0.06, 0.01);
+  const door = new T.Group(); door.add(...asKit(d)); group.add(door); group.userData.open = k => { door.position.y = k * h; door.scale.y = Math.max(0.02, 1 - k); };
+  return group;
+}
 export function buildMeeting() {
   desks = 0; const k = new Kit(), group = new T.Group(), wall = '#e8dcc6', trim = '#5a76d8';
   // Mur du fond avec sa porte ouverte à droite, murs des côtés.

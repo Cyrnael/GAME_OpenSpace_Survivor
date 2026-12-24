@@ -7,9 +7,10 @@ import { UPGRADES, UP, describe, isUltimate } from '../src/upgrades.js';
 import { JOBS, AURA, validJob } from '../src/jobs.js';
 import { MAPS, validMap } from '../src/maps.js';
 import { STATS, award } from '../src/awards.js';
-import { EVENT, EVENTS, SIGHT } from '../src/events.js';
+import { EVENT, EVENTS, SIGHT, safeArea, inFire } from '../src/events.js';
 import { createWorld } from './3d/world.js';
-import { INTRO, CUES, SEATS, DOOR, SPEAKER, scene as storyAt } from '../src/story.js';
+import { TALES, SEATS, DOOR } from '../src/story.js';
+import { HORDE as INVADERS, PORT } from '../src/story-depot.js';
 
 const $ = id => document.getElementById(id);
 const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
@@ -35,13 +36,15 @@ function goHome(message = '') {
   map = validMap(+(localStorage.getItem('carte') ?? 0));
   joined = false; phase = 'lobby'; snaps = []; mine = null; roster = new Map(); picking = false; paused = false;
   rings = []; fx = []; parts = [];
-  for (const id of ['pause', 'choice', 'news', 'tale']) $(id).hidden = true;
+  for (const id of ['pause', 'choice', 'news', 'tale', 'vote', 'burn']) $(id).hidden = true;
   silence(); renderLobby(); note(message); $('name').focus();
 }
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 
 function receive(m) {
   if (m.t === 'full') return goHome('La partie est complète : 8 joueurs au maximum.');
+  if (m.t === 'menu') return goHome("L'équipe est revenue au menu.");
+  if (m.t === 'stay') return announce('Pas de majorité pour revenir au menu : la partie continue.');
   // L'hôte a changé de version pendant que cet onglet était ouvert : on recharge, une seule fois par version.
   if (m.t === 'you' && m.v !== VERSION && sessionStorage.getItem('version') !== m.v) { sessionStorage.setItem('version', m.v); return location.reload(); }
   if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lastMove = ''; }
@@ -66,9 +69,30 @@ function receive(m) {
   if (m.phase !== 'play') met.clear();
   else for (const z of m.z) if (ZOMBIES[z[3]].hint && !met.has(z[3])) { met.add(z[3]); announce(`${ZOMBIES[z[3]].name} : ${ZOMBIES[z[3]].hint}`); }
   picking = !!m.c;
-  if (paused !== m.paused) { paused = m.paused; $('pause').hidden = !paused; if (paused) $('resume').focus(); else document.activeElement?.blur(); }
-  tale(s); hud(s); choice(s);
+  if (paused !== m.paused) { paused = m.paused; menu(paused); }
+  if (mode !== 'solo' && (phase !== 'play' || s.vote) && !$('pause').hidden) menu(false);
+  tale(s); vote(s.vote); hud(s); choice(s);
 }
+// Menu de la touche Échap. En solo il met la partie en pause ; à plusieurs elle continue, et quitter se vote.
+function menu(on) {
+  const solo = mode === 'solo';
+  $('pause').hidden = !on; if (!on) return void document.activeElement?.blur();
+  $('pause-title').textContent = solo ? 'Pause' : 'Menu';
+  $('quit').textContent = solo ? 'Retour au menu' : roster.size > 1 ? "Proposer le retour au menu" : 'Retour au menu';
+  $('pause-text').textContent = solo ? 'La partie en cours sera perdue si tu reviens au menu.' : roster.size > 1 ? "Attention, la partie continue. Toute l'équipe vote : il faut une majorité de oui." : 'Attention, la partie continue.';
+  $('resume').focus();
+}
+// Vote en cours pour revenir au menu : bandeau en bas de l'écran, sans arrêter la partie.
+let voteKey = '';
+function vote(v) {
+  $('vote').hidden = !v; const key = JSON.stringify([v, roster.size]); if (!v || key === voteKey) return; voteKey = key;
+  const [by, left, yes, no, all] = v, said = yes.includes(me) ? 'yes' : no.includes(me) ? 'no' : '';
+  $('vote-title').textContent = by === me ? 'Tu proposes de revenir au menu' : `${roster.get(by)?.name ?? 'Un collègue'} propose de revenir au menu`;
+  $('vote-text').textContent = `${yes.length} oui, ${no.length} non. Il faut ${Math.floor(all / 2) + 1} oui sur ${all}. Encore ${left} s.`;
+  for (const id of ['yes', 'no']) $('vote-' + id).setAttribute('aria-pressed', said === id);
+}
+for (const id of ['yes', 'no']) $('vote-' + id).onclick = e => { e.currentTarget.blur(); send({ t: 'vote', yes: id === 'yes' }); };
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!$('vote').hidden && !e.repeat && (k === 'o' || k === 'n')) send({ t: 'vote', yes: k === 'o' }); });
 // Introduction en cours : bouton « Passer », avec le compte des joueurs qui l'ont déjà pressé.
 let cue = 0;
 function tale(s) {
@@ -121,7 +145,7 @@ function renderLobby() {
   $('ready').checked = !!roster.get(me)?.ready; $('ready-text').textContent = $('ready').checked ? 'Prêt !' : 'Je suis prêt';
   $('start').disabled = !solo && waited.length > 0;
   $('waiting').textContent = solo ? '' : waited.length ? `On attend : ${waited.join(', ')}.` : 'Tout le monde est prêt.';
-  $('urls').replaceChildren(...(urls.length ? urls : [location.origin]).map(u => Object.assign(document.createElement('div'), { textContent: u })));
+  $('urls').replaceChildren(...(urls.length ? urls : ['Aucun réseau détecté : connecte ce PC au réseau, puis reviens au menu.']).map(u => Object.assign(document.createElement('div'), { textContent: u })));
   const s = snaps.at(-1);
   $('result').hidden = !again; $('start-text').textContent = again ? 'Rejouer' : 'Lancer la partie';
   if (phase === 'over' && s) {
@@ -233,7 +257,8 @@ function steps(at, max) {
 // Événement surprise : nom, consigne, avancement et compte à rebours.
 let eventFor = -1;
 function eventHud(s) {
-  const e = s.phase === 'play' ? s.ev : null, box = $('event');
+  const e = s.phase === 'play' ? s.ev : null, box = $('event'), hot = e?.[0] === EVENT.drill && mine?.alive && inFire(safeArea(e[2], e[3], e[4], e[7]), mine.x, mine.y);
+  $('burn').hidden = !hot; if (hot && performance.now() - scorch > 420) { scorch = performance.now(); hear('burn'); }
   box.hidden = !e;
   if (!e) { eventFor = -1; return; }
   const [kind, left, , , , n, total] = e, info = EVENTS[kind];
@@ -241,13 +266,13 @@ function eventHud(s) {
     eventFor = kind; $('event-icon').replaceChildren(icon('event' + kind)); $('event-name').textContent = info.name;
     box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
   }
-  const text = kind === EVENT.delivery && n >= total ? 'La voie est libre : touchez le colis !' : info.text, count = kind === EVENT.inventory || kind === EVENT.drill || (kind === EVENT.delivery && n < total) ? ` ${n} sur ${total}` : '';
+  const text = hot ? 'Tu brûles ! Cours au point vert !' : kind === EVENT.delivery && n >= total ? 'La voie est libre : touchez le colis !' : info.text, count = kind === EVENT.inventory || kind === EVENT.drill || (kind === EVENT.delivery && n < total) ? ` ${n} sur ${total}` : '';
   if ($('event-text').textContent !== text + count) $('event-text').textContent = text + count;
   $('event-left').textContent = `${left} s`; $('event-bar').style.width = left / info.time * 100 + '%';
   box.classList.toggle('late', left <= 5);
 }
 
-let hudKey = '';
+let hudKey = '', scorch = 0;
 function hud(s) {
   bossHud(s); eventHud(s);
   const key = JSON.stringify([s.phase, s.wave, s.left, s.lvl, s.xp, roster.size, !!s.boss, s.lives, s.p.map(p => [p[0], p[3], p[6], p[8], p[9], p[10]])]);
@@ -301,10 +326,11 @@ $('join').onsubmit = e => {
 $('ready').onchange = e => { e.target.blur(); send({ t: 'ready', on: e.target.checked }); };
 $('start').onclick = e => { e.target.blur(); send({ t: 'start' }); };
 $('swap').onclick = () => { setup = !setup; renderLobby(); };
-$('leave').onclick = $('quit').onclick = () => goHome();
+$('leave').onclick = () => goHome();
+$('quit').onclick = () => { if (mode === 'solo') return goHome(); send({ t: 'leave' }); menu(false); };
 $('rules-open').onclick = () => $('rules').showModal();
-$('resume').onclick = () => send({ t: 'pause', on: false });
-addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && joined && mode === 'solo' && phase === 'play' && $('tale').hidden) { e.preventDefault(); send({ t: 'pause', on: !paused }); } });
+$('resume').onclick = () => mode === 'solo' ? send({ t: 'pause', on: false }) : menu(false);
+addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && joined && phase === 'play' && $('tale').hidden) { e.preventDefault(); if (mode === 'solo') send({ t: 'pause', on: !paused }); else menu($('pause').hidden); } });
 
 // --- Clavier (positions physiques : ZQSD en AZERTY, WASD en QWERTY) ----------
 const keys = new Set(), DIR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
@@ -716,6 +742,7 @@ function effects(dt) {
     }
     if (f[0] === 'c') { g.globalAlpha *= 0.45; g.fillStyle = '#c4ecfa'; g.beginPath(); g.moveTo(f[1], f[2]); g.arc(f[1], f[2], f[4], f[3] - f[5], f[3] + f[5]); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; for (let j = 1; j < 5; j++) { g.beginPath(); g.arc(f[1], f[2], f[4] * j / 5, f[3] - f[5], f[3] + f[5]); g.stroke(); } }
     if (f[0] === 'h') { g.font = '800 18px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = '#6ff0a0'; const y = f[2] - 48 - (0.9 - life) * 30; g.strokeText('+' + f[3], f[1], y); g.fillText('+' + f[3], f[1], y); }
+    if (f[0] === 't') { g.font = '800 20px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = '#ffcf3a'; const y = f[2] - 34 - (0.3 - life) * 40; g.strokeText('×3', f[1], y); g.fillText('×3', f[1], y); }
     if (f[0] === 'm') { g.font = '700 13px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#20262b'; g.fillStyle = '#fff'; const y = f[2] - 34 - (0.3 - life) * 40; g.strokeText('Illisible', f[1], y); g.fillText('Illisible', f[1], y); }
     if (f[0] === 'q') { g.fillStyle = '#b9ffd5'; g.fillRect(f[1] - f[3], f[2] - f[3], f[3] * 2, f[3] * 2); }
   }
@@ -727,6 +754,20 @@ function pointer(x, y, color, eye, ox, oy, vw, vh) {
   if (x > -ox && x < vw - ox && y > -oy && y < vh - oy) return;
   g.save(); g.translate(clamp(x, 34 - ox, vw - ox - 34), clamp(y, 130 - oy, vh - oy - 34)); g.rotate(Math.atan2(y - eye.y, x - eye.x));
   g.fillStyle = color; g.strokeStyle = '#20262b'; g.lineWidth = 3; g.beginPath(); g.moveTo(22, 0); g.lineTo(-14, -17); g.lineTo(-6, 0); g.lineTo(-14, 17); g.closePath(); g.fill(); g.stroke(); g.restore();
+}
+// Avancée du feu entre deux messages de l'hôte.
+const fireNow = (a, b, k) => (a?.[0] === b[0] ? a[7] + (b[7] - a[7]) * k : b[7]);
+// Le feu de l'exercice incendie, vu de dessus.
+function fire2d([, , x, y, r], k, now, left, top, vw, vh) {
+  const s = safeArea(x, y, r, k), step = 46;
+  g.save(); g.beginPath(); g.rect(0, 0, WORLD.w, WORLD.h); g.roundRect(s.l, s.t, s.r - s.l, s.b - s.t, s.c); g.fillStyle = '#c93a0fb8'; g.fill('evenodd');
+  g.strokeStyle = '#ffd24a'; g.lineWidth = 6; g.beginPath(); g.roundRect(s.l, s.t, s.r - s.l, s.b - s.t, s.c); g.stroke();
+  for (let i = Math.max(0, Math.floor(left / step)); i < Math.min(WORLD.w, left + vw) / step; i++) for (let j = Math.max(0, Math.floor(top / step)); j < Math.min(WORLD.h, top + vh + 40) / step; j++) {
+    const q = Math.abs(Math.sin(i * 12.9 + j * 78.2) * 437.5) % 1, u = (i + 0.2 + q * 0.6) * step, v = (j + 0.2 + (q * 7 % 1) * 0.6) * step; if (!inFire(s, u, v)) continue;
+    const w = 9 + q * 6, h = w * (2.3 + Math.sin(now / 110 + q * 40) * 0.5), lean = Math.sin(now / 170 + q * 20) * 5;
+    for (const [m, c] of [[1, '#ff6a1a'], [0.55, '#ffd95a']]) { g.fillStyle = c; g.beginPath(); g.moveTo(u + lean, v - h * m); g.quadraticCurveTo(u + w * m * 1.3, v - h * 0.2 * m, u, v + 3); g.quadraticCurveTo(u - w * m * 1.3, v - h * 0.2 * m, u + lean, v - h * m); g.fill(); }
+  }
+  g.restore();
 }
 // Marquage au sol du point de rassemblement et de la livraison.
 function eventGround([kind, , x, y, r, n, total], now) {
@@ -817,10 +858,11 @@ function frame(now) {
 
   // Son propre personnage bouge tout de suite, puis se recale sur l'hôte.
   if (mine?.alive && phase !== 'over' && !picking && !paused && $('tale').hidden) {
-    for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); moveCircle(mine, dir.x * mine.speed * t, dir.y * mine.speed * t, PLAYER.r, MAPS[map].obstacles); }
+    const solid = isUltimate({ up: snaps.at(-1)?.P.get(me)?.[9] ?? [] }, 'shoes') ? [] : MAPS[map].obstacles; // baskets au maximum : on traverse le mobilier
+    for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); moveCircle(mine, dir.x * mine.speed * t, dir.y * mine.speed * t, PLAYER.r, solid); }
     // La position de l'hôte est prolongée jusqu'à maintenant : sans cela, elle avance par bonds et la caméra tremble.
     const pull = 1 - Math.exp(-real * (dir.x || dir.y ? 2 : 8)), age = clamp((now - lag - mine.seen) / 1000, 0, 0.15), to = { x: mine.sx, y: mine.sy };
-    moveCircle(to, dir.x * mine.speed * age, dir.y * mine.speed * age, PLAYER.r, MAPS[map].obstacles);
+    moveCircle(to, dir.x * mine.speed * age, dir.y * mine.speed * age, PLAYER.r, solid);
     mine.x += (to.x - mine.x) * pull; mine.y += (to.y - mine.y) * pull;
   }
   const at = now - lag - DELAY;
@@ -828,7 +870,7 @@ function frame(now) {
   while (i > 0 && snaps[i - 1].at > at) i--;
   const b = snaps[i], a = snaps[i - 1] ?? b, k = b && b !== a ? clamp((at - a.at) / (b.at - a.at), 0, 1) : 1;
 
-  const told = joined && phase === 'play' && snaps.at(-1)?.intro; if (told) return frameTale(clamp((now - lag) / 1000 - told[0] * TICK, 0, INTRO), W, H, dpr);
+  const told = joined && phase === 'play' && snaps.at(-1)?.intro; if (told) return frameTale(clamp((now - lag) / 1000 - told[0] * TICK, 0, TALES[map].time), W, H, dpr);
 
   // Un joueur à terre suit un collègue encore debout.
   let eye = mine ?? { x: WORLD.w / 2, y: WORLD.h / 2 };
@@ -850,6 +892,8 @@ function frame(now) {
   const list0 = [];
   const devices = b.d.map(d => { const [x, y] = lerpMap(a.D, [0, d], k, d[0]); return [d[0], x, y, ...d.slice(3)]; });
   const ev = b.ev, offline = ev?.[0] === EVENT.wifi;
+  const blaze = ev?.[0] === EVENT.drill && fireNow(a.ev, ev, k);
+  if (blaze) fire2d(ev, blaze, now, -ox, -oy, vw, vh);
   if (ev) eventGround(ev, now);
   for (const d of devices) floorDevice(d, now);
   for (const q of b.w) { // zones dangereuses annoncées
@@ -1005,7 +1049,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
   if ($('gl').hidden) return;
   fx = fx.filter(e => (e.life -= dt) > 0); rings = rings.filter(q => (q.life -= dt) > 0); parts = parts.filter(p => (p.life -= dt) > 0);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; }
-  const at = (m, e) => lerpMap(m, [0, e], k, e[0]), ev = b?.ev, offline = ev?.[0] === EVENT.wifi;
+  const at = (m, e) => lerpMap(m, [0, e], k, e[0]), ev = b?.ev?.[0] === EVENT.drill ? b.ev.with(7, fireNow(a.ev, b.ev, k)) : b?.ev, offline = ev?.[0] === EVENT.wifi;
   const dev = b ? b.d.map(d => [d[0], ...at(a.D, d), ...d.slice(3)]) : [], orbit = !b || picking || paused || b === a || b.orbit < a.orbit ? b?.orbit ?? 0 : a.orbit + (b.orbit - a.orbit) * k;
   const { team, heads } = world.draw({ W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1] }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, fx, rings, parts });
   if (!b) return;
@@ -1039,6 +1083,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
   for (const { f, life } of fx) {
     g.globalAlpha = Math.min(1, life / 0.2);
     if (f[0] === 'h') { const [x, y] = to(f[1], f[2], 2.9 + (0.9 - life)); text('+' + f[3], x, y, 21, '#6ff0a0', 800); }
+    if (f[0] === 't') { const [x, y] = to(f[1], f[2], 2.5 + (0.3 - life) * 2); text('×3', x, y, 20, '#ffcf3a', 800); }
     if (f[0] === 'm') { const [x, y] = to(f[1], f[2], 2.4 + (0.3 - life) * 2); text('Illisible', x, y, 12, '#e6ecf5'); }
   }
   for (const r of rings) if (r.danger === 0) { const [x, y] = to(r.x, r.y, 2.2); g.save(); g.globalAlpha = Math.min(1, r.life / 0.2); g.translate(x, y); g.rotate(-0.16); text('NON CONFORME', 0, 0, 23, '#ff5a70', 800); g.restore(); }
@@ -1057,28 +1102,52 @@ function wrapText(text, width) { const lines = ['']; for (const w of text.split(
 const EXTRAS = [[5, '#7fa8c9'], [2, '#c98a7f'], [3, '#8fb58a'], [4, '#b59ac9']]; // collègues qui complètent la table quand on est peu nombreux
 function frameTale(t, W, H, dpr) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineJoin = 'round';
-  while (cue < CUES.length && t >= CUES[cue][0]) { if (t - CUES[cue][0] < 0.6) hear(CUES[cue][1], { n: 0 }); cue++; }
+  const { cues, speaker, key } = TALES[map];
+  while (cue < cues.length && t >= cues[cue][0]) { if (t - cues[cue][0] < 0.6) hear(cues[cue][1], { n: 0 }); cue++; }
   const crew = [...roster.values()].map(r => ({ job: r.job, color: r.color, name: r.name })), team = [...crew, ...EXTRAS.slice(0, Math.max(0, 4 - crew.length)).map(([job, color]) => ({ job, color }))];
   $('gl').hidden = flat;
-  const { state, heads } = flat ? tale2d(t, W, H, team) : world.intro({ W, H, dpr, t, team }), q = clamp(W / 1100, 0.72, 1.25), font = (n, w = 600) => { g.font = `${w} ${Math.round(n * q)}px "Segoe UI",system-ui,sans-serif`; };
+  const { state, heads } = flat ? (key === 'depot' ? depot2d : tale2d)(t, W, H, team) : world.intro({ W, H, dpr, t, team, map }), q = clamp(W / 1100, 0.72, 1.25), font = (n, w = 600) => { g.font = `${w} ${Math.round(n * q)}px "Segoe UI",system-ui,sans-serif`; };
   g.textAlign = 'center';
   if (state.line) { // bulle de dialogue, gardée dans l'écran
-    const { who, text } = state.line, name = who === 'bruno' ? SPEAKER.bruno(t) : SPEAKER.baker, [hx, hy] = heads[who], loud = text.startsWith('COIN');
+    const { who, text } = state.line, name = speaker(who, t, team[0].name), [hx, hy] = heads[who] ?? [W / 2, H], loud = text.startsWith('COIN');
     font(loud ? 40 : 21, loud ? 800 : 600); const lines = wrapText(text, Math.min(430 * q, W - 60)), lh = (loud ? 46 : 28) * q, w = Math.max(...lines.map(l => g.measureText(l).width), 120 * q) + 40 * q, h = lines.length * lh + 44 * q;
     const x = clamp(hx, w / 2 + 12, W - w / 2 - 12), y = clamp(hy - h - 18 * q, H * 0.06 + 14, H - h - 120), tip = clamp(hx, x - w / 2 + 24, x + w / 2 - 24);
     g.fillStyle = '#fffdf6'; g.strokeStyle = '#161b2c'; g.lineWidth = 4 * q; g.beginPath(); g.roundRect(x - w / 2, y, w, h, 16 * q); g.stroke();
-    g.beginPath(); g.moveTo(tip - 12 * q, y + h - 2); g.lineTo(clamp(hx, tip - 30, tip + 30), y + h + 18 * q); g.lineTo(tip + 12 * q, y + h - 2); g.stroke(); g.fill(); g.beginPath(); g.roundRect(x - w / 2, y, w, h, 16 * q); g.fill();
-    g.fillStyle = '#161b2c'; for (const [i, l] of lines.entries()) g.fillText(l, x, y + 34 * q + (i + 0.78) * lh);
+    if (heads[who]) { g.beginPath(); g.moveTo(tip - 12 * q, y + h - 2); g.lineTo(clamp(hx, tip - 30, tip + 30), y + h + 18 * q); g.lineTo(tip + 12 * q, y + h - 2); g.stroke(); g.fill(); } g.beginPath(); g.roundRect(x - w / 2, y, w, h, 16 * q); g.fill();
+    g.fillStyle = '#161b2c'; for (const [i, l] of lines.entries()) g.fillText(l, x, y + (name ? 34 : 22) * q + (i + 0.78) * lh);
     font(15, 800); g.fillStyle = who === 'bruno' ? (state.zombie && t > 15 ? '#3d8a2a' : '#a56a00') : '#b03a6c'; g.fillText(name, x, y + 26 * q);
   }
   if (state.dark > 0) { g.globalAlpha = Math.min(1, state.dark); g.fillStyle = '#0b0e18'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
-  const words = state.end ? `Bruno s'est échappé, et l'infection gagne ${map ? "l'entrepôt" : "l'open space"}. Survivez !` : '';
+  const words = state.end ? TALES[map].words : '';
   if (words) { font(38, 800); g.fillStyle = '#ffd54f'; for (const [i, l] of wrapText(words, Math.min(760 * q, W - 40)).entries()) g.fillText(l, W / 2, H / 2 - 20 * q + i * 48 * q); }
-  const said = words || (state.line ? `${state.line.who === 'bruno' ? SPEAKER.bruno(t) : SPEAKER.baker} : ${state.line.text}` : ''); if (said && $('tale-text').textContent !== said) $('tale-text').textContent = said;
+  const said = words || (state.line ? [speaker(state.line.who, t, team[0].name), state.line.text].filter(Boolean).join(' : ') : ''); if (said && $('tale-text').textContent !== said) $('tale-text').textContent = said;
 }
 // La même scène vue à plat, pour l'affichage 2D.
+// Introduction de l'entrepôt en 2D : l'intérieur, puis la cour vue de face avec la porte du quai.
+function depot2d(t, W, H, team) {
+  const o = TALES[1].scene(t), z = Math.min(W / 17, H / 12), [cx, cz, low] = o.inside ? [0, -7.6, 0.6] : [0, 3, 0.7], X = x => W / 2 + (x - cx) * z, Y = (d, y = 0) => H * low + (d - cz) * z * 0.8 - y * z, r = z * 0.52;
+  g.fillStyle = '#20262b'; g.fillRect(0, 0, W, H);
+  if (o.inside) {
+    box(g, 0, Y(-11), W, H, 0, '#8d969c'); box(g, 0, 0, W, Y(-11), 0, '#c3ccd6');
+    for (let i = -2; i < 3; i++) { box(g, X(i * 4) - z * 1.8, Y(-11, 3.2), z * 3.6, z * 3.2, 2, '#31507d'); for (let j = 0; j < 6; j++) box(g, X(i * 4) - z * 1.6 + j % 3 * z * 1.1, Y(-11, 2.9 - (j / 3 | 0) * 1.5), z, z * 1.05, 2, ['#b98549', '#c99a5e', '#4d7fc4'][j % 3]); }
+    for (const u of [-5, 5]) box(g, X(u), Y(-11), 5, H, 0, '#f2c21f');
+  } else {
+    box(g, 0, 0, W, Y(-0.5, 4.2), 0, '#a9d3ec'); box(g, 0, Y(0, 5), W, z * 5, 0, '#dfe5ec'); box(g, 0, Y(0, 0.5), W, z * 0.5, 0, '#2f6fd0'); box(g, 0, Y(0), W, H, 0, '#5b6470'); box(g, X(-PORT.w / 2) - 6, Y(0, PORT.h) - 6, PORT.w * z + 12, PORT.h * z + 6, 2, '#f2c21f');
+    g.save(); g.beginPath(); g.rect(X(-PORT.w / 2), Y(0, PORT.h), PORT.w * z, PORT.h * z + (o.horde ? o.horde * z * 1.4 : 0)); g.clip(); g.fillStyle = o.door > 0 ? '#2b3138' : '#7d8894'; g.fillRect(0, 0, W, Y(0));
+    if (o.horde !== null && o.door > 0) for (const [i, e] of [...INVADERS.entries()].sort((a, b) => a[1].z - b[1].z)) { const x = X(e.x), y = Y(Math.min(0.6, e.z * 0.35 + o.horde)) - r, s = r * (e.type === 2 ? 1.4 : 1); e.type > DUCK ? staff2d(x, y, s, [i, 0, 0, e.type, 100, 0, e.n], t * 1000, i % 2 === 0) : person2d(x, y, s, ['#66757c', '#a48c4c', '#4a3f5c'][e.type], '#8fbf6a', '#3d4a33', t * 7 + i, i % 2 === 0); }
+    const shut = (1 - o.door) * PORT.h; for (let i = 0; i < 7; i++) box(g, X(-PORT.w / 2), Y(0, PORT.h) + (shut * i / 7) * z, PORT.w * z, shut / 7 * z - 2, 0, i % 2 ? '#aeb9c5' : '#c2ccd7'); g.restore();
+    g.fillStyle = '#23407c'; g.font = `800 ${Math.round(z * 0.9)}px "Segoe UI",system-ui,sans-serif`; g.textAlign = 'center'; g.fillText('ENTREPÔT', X(0), Y(0, 3.95));
+    for (let i = 0; i < (team.length > 4 ? 2 : 1); i++) { const x = X(o.car.x - i * 7), y = Y(o.car.z), c = ['#4d8fe0', '#d6424e'][i]; box(g, x - z * 1.4, y - z * 1.9, z * 2.6, z, z * 0.3, '#26324a'); box(g, x - z * 3, y - z * 1.2, z * 6, z * 1.1, z * 0.3, c); for (const u of [-1.8, 1.8]) { disc(g, x + u * z, y, z * 0.5, '#171a20'); disc(g, x + u * z, y, z * 0.22, '#c9d1da'); } box(g, x + z * 2.75, y - z * 0.95, z * 0.25, z * 0.3, 2, '#fff3c4'); }
+  }
+  const w = o.worker, wx = X(w.x), wy = Y(w.z);
+  if (o.inside) { if (o.zombie) staff2d(wx, wy, r * 1.3, [1, 0, 0, 4, 100, 0, 0], t * 1000, false); else employee2d(wx, wy, r * 1.3, '#e8ac3a', 0, 0, t < 4.9); }
+  if (o.burst !== null) { g.globalAlpha = 1 - o.burst; disc(g, wx, wy, r * (1 + o.burst * 5), '#b7ee6a'); g.globalAlpha = 1; }
+  if (o.duck.seen) duck(X(o.duck.x), Y(o.duck.z, o.duck.y), r * 0.8, true, true, t * 20);
+  if (!o.inside) for (const [i, p] of team.entries()) { const c = o.crew(i); if (c.seen) employee2d(X(c.x), Y(c.z) - o.scare * Math.abs(Math.sin(t * 9 + i)) * r * 0.5, r, p.color, p.job, c.walk, i % 2 === 0); }
+  const first = o.crew(0); return { state: o, heads: { worker: [wx, wy - r * 2.8], team: first.seen ? [X(first.x), Y(first.z) - r * 2.2] : [X(o.car.x), Y(o.car.z) - z * 2.2] } };
+}
 function tale2d(t, W, H, team) {
-  const o = storyAt(t), z = Math.min(W / 17, H / 13), X = x => W / 2 + (x - 0.4) * z, Y = y => H * 0.56 + y * z, r = z * 0.52;
+  const o = TALES[0].scene(t), z = Math.min(W / 17, H / 13), X = x => W / 2 + (x - 0.4) * z, Y = y => H * 0.56 + y * z, r = z * 0.52;
   g.fillStyle = '#20262b'; g.fillRect(0, 0, W, H); box(g, X(-7.2), Y(-6.6), 15.2 * z, 11.4 * z, 6, '#e8dcc6'); box(g, X(-7), Y(-4.5), 14.8 * z, 9.1 * z, 0, '#b98a5a'); box(g, X(DOOR[0]) - z, Y(-6.6), 2 * z, 2.1 * z, 0, '#53677a');
   box(g, X(-3.4), Y(-6.4), 4.4 * z, 1.7 * z, 4, '#fff'); for (let i = 0; i < 6; i++) box(g, X(-3 + i * 0.6), Y(-4.9 - i * 0.2), z * 0.4, z * i * 0.2 + 4, 1, ['#4d8fe0', '#3aa983', '#e8ac3a'][i % 3]);
   const seat = s => { for (const [i, p] of team.entries()) { const [x, y] = SEATS[i]; if (y > 0 === s) employee2d(X(x), Y(y) - Math.abs(Math.sin(t * 9 + i)) * o.scare * r * 0.6, r, p.color, p.job, 0, i % 2 === 0); } };

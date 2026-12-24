@@ -2,7 +2,7 @@
 import { WORLD, PLAYER, ZOMBIES, ORBIT, DUCK, PALLET, DEADZONE, FIVES, FIRST_BOSS, moveCircle, clamp } from './shared.js';
 import { BOSSES, BOSS_EVERY } from './bosses.js';
 import { fire, moveDevices, moveBullets, deviceView } from './weapons.js';
-import { UPGRADES, UP, MAX_WEAPONS } from './upgrades.js';
+import { UPGRADES, UP, MAX_WEAPONS, isUltimate } from './upgrades.js';
 import { JOBS, AURA } from './jobs.js';
 import { MAPS } from './maps.js';
 import { STATS, noStats } from './awards.js';
@@ -23,6 +23,8 @@ const HARM = [0.55, 0.63, 0.75, 0.85, 0.95, 1, 1, 1];
 const LATE = { zombie: 0.038, boss: 0.16 };
 // Colis piégés de la Palette vivante : un joueur trop près déclenche une explosion annoncée au sol.
 const TRAP = { every: 4.5, max: 24, life: 14, near: 42, r: 80, dmg: 16, fuse: 0.6 };
+// Pouvoirs des bonus passifs au maximum : élan après un coup, part de vie rendue par seconde, coup triplé, aimant.
+const RUSH = { time: 3, speed: 1.3 }, REGEN = 0.01, CRIT = { chance: 0.1, times: 3 }, MAGNET = 30;
 const LINE = 6; // écart entre deux 5S, en points de la trace laissée par le premier
 const PICK_TIME = 15, MAX_GEMS = 200;
 export const REVIVE = { range: 65, time: 2.5 };
@@ -89,7 +91,7 @@ export class Game {
 
   reset(p) {
     p.up = new Array(UPGRADES.length).fill(0); p.up[UP[JOBS[p.job].weapon]] = JOBS[p.job].level ?? 1;
-    p.cd = {}; p.beams = []; p.boost = 1; p.jam = false; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
+    p.cd = {}; p.again = {}; p.beams = []; p.rush = p.magnet = p.deep = 0; p.fast = false; p.boost = 1; p.jam = false; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
     this.place(p);
   }
 
@@ -136,7 +138,10 @@ export class Game {
     if (this.choice) return this.stepChoice(dt);
     const alive = [];
     for (const p of this.players.values()) if (p.alive) {
-      this.move(p, p.mx * speedOf(p) * dt, p.my * speedOf(p) * dt, PLAYER.r);
+      p.fast = p.rush > this.time;
+      const ghost = isUltimate(p, 'shoes'), speed = speedOf(p) * dt;
+      moveCircle(p, p.mx * speed, p.my * speed, PLAYER.r, ghost ? [] : this.obstacles);
+      p.deep = ghost ? depth(p, this.obstacles) : 0;
       alive.push(p);
     }
     if (this.phase !== 'play') return;
@@ -159,11 +164,12 @@ export class Game {
     if (this.boss) {
       // La vague dure tant que le boss est debout, avec des renforts réguliers.
       if (this.waveLeft <= 0) { this.waveLeft = 8; this.toSpawn = Math.round(2 + 1.4 * this.team); this.spawnGap = 0.5; this.spawnIn = 0; }
-    } else if (!rest && (this.waveLeft <= 0 || (!this.toSpawn && !this.zombies.length))) this.nextWave();
+    } else if (!rest && !running(this, EVENT.drill) && (this.waveLeft <= 0 || (!this.toSpawn && !this.zombies.length))) this.nextWave();
 
     this.flowIn -= dt;
     if (this.flowIn <= 0) { this.flowIn = 0.2; this.flow(alive); }
     this.motivate(alive);
+    this.perks(alive, dt);
     fire(this, alive, dt);
     this.moveZombies(alive, dt);
     moveBullets(this, dt);
@@ -175,6 +181,17 @@ export class Game {
     this.collect(alive, dt);
     this.rescue(dt);
     if (this.pending > 0) this.openChoice();
+  }
+
+  // Bonus passifs au maximum qui agissent tout seuls : la Mutuelle soigne, le Badge attire les post-it.
+  perks(alive, dt) {
+    for (const p of alive) {
+      if (!p.alive) continue;
+      if (isUltimate(p, 'health')) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * REGEN * dt);
+      if (!isUltimate(p, 'badge') || (p.magnet = (p.magnet ?? 0) - dt) > 0) continue;
+      p.magnet = MAGNET;
+      for (const g of this.gems) if (!g.count) g.fly = true;
+    }
   }
 
   // Le manager motive ses collègues proches. S'il ne reste que lui, il se motive tout seul.
@@ -280,11 +297,16 @@ export class Game {
   }
 
   hurt(p, dmg) {
+    if (p.safe <= this.time && isUltimate(p, 'shoes')) p.rush = this.time + RUSH.time;
+    this.lose(p, dmg * HARM[this.team - 1] * (MAPS[this.map].harm ?? 1));
+  }
+
+  // Retire de la vie telle quelle, sans tenir compte de la difficulté.
+  lose(p, loss) {
     if (p.safe > this.time) return;
-    const loss = dmg * HARM[this.team - 1] * (MAPS[this.map].harm ?? 1);
     p.stats.taken += Math.min(p.hp, loss);
     p.hp -= loss;
-    if (p.hp <= 0) { p.stats.downs++; p.hp = 0; p.alive = false; p.down = DOWN_TIME; p.revive = 0; }
+    if (p.hp <= 0) { p.stats.downs++; p.hp = 0; p.alive = false; p.down = DOWN_TIME; p.revive = 0; p.deep = 0; this.move(p, 0, 0, PLAYER.r); } // tombé dans un meuble : on le remet à côté, pour qu'on puisse le relever
   }
 
   // Projectiles des boss, colis piégés et zones annoncées au sol.
@@ -314,7 +336,16 @@ export class Game {
   // Distance de chaque case au joueur le plus proche, pour contourner les bureaux.
   flow(alive) {
     const d = this.dist.fill(65535), blocked = BLOCKED[this.map], queue = [];
-    for (const p of alive) { const c = cellOf(p); d[c] = 0; queue.push(c); }
+    for (const p of alive) {
+      const c = cellOf(p); d[c] = 0;
+      if (!blocked[c]) { queue.push(c); continue; }
+      // Joueur dans un meuble : les zombies visent les cases libres les plus proches de lui.
+      const px = c % GW, py = (c / GW) | 0;
+      for (let r = 1, found = false; r < 8 && !found; r++) for (let y = Math.max(0, py - r); y <= Math.min(GH - 1, py + r); y++) for (let x = Math.max(0, px - r); x <= Math.min(GW - 1, px + r); x++) {
+        const k = y * GW + x;
+        if (Math.max(Math.abs(x - px), Math.abs(y - py)) === r && !blocked[k]) { d[k] = Math.min(d[k], 1); queue.push(k); found = true; }
+      }
+    }
     for (let i = 0; i < queue.length; i++) {
       const c = queue[i], x = c % GW, y = (c / GW) | 0, n = d[c] + 1;
       if (x > 0) visit(c - 1); if (x < GW - 1) visit(c + 1);
@@ -428,7 +459,9 @@ export class Game {
       if (!(z.missAt > this.time)) { z.missAt = this.time + 0.5; this.fx.push(['m', Math.round(z.x), Math.round(z.y)]); }
       return;
     }
-    const loss = dmg * (1 + 0.12 * p.up[UP.overtime]) * (JOBS[p.job].damage ?? 1) * p.boost, real = Math.min(z.hp, loss);
+    const crit = isUltimate(p, 'overtime') && this.random() < CRIT.chance ? CRIT.times : 1;
+    if (crit > 1 && !(z.critAt > this.time)) { z.critAt = this.time + 0.5; this.fx.push(['t', Math.round(z.x), Math.round(z.y)]); }
+    const loss = dmg * (1 + 0.12 * p.up[UP.overtime]) * (JOBS[p.job].damage ?? 1) * p.boost * crit, real = Math.min(z.hp, loss);
     p.stats.damage += real; if (type.boss) p.stats.boss += real;
     z.hp -= loss;
     if (z.hp > 0) return;
@@ -494,7 +527,7 @@ export class Game {
 
   bite(z, p, gap) {
     const t = ZOMBIES[z.type];
-    if (gap >= t.r + PLAYER.r + 4 || z.cool > 0 || !p.alive) return;
+    if (gap >= t.r + PLAYER.r + 4 + p.deep || z.cool > 0 || !p.alive) return;
     z.cool = 0.8;
     this.hurt(p, t.dmg * (t.boss ? 1 : 1 + 0.05 * (this.wave - 1)));
   }
@@ -564,7 +597,14 @@ export class Game {
   }
 }
 
-function speedOf(p) { return PLAYER.speed * (1 + 0.08 * p.up[UP.shoes]) * (JOBS[p.job].speed ?? 1); }
+function speedOf(p) { return PLAYER.speed * (1 + 0.08 * p.up[UP.shoes]) * (JOBS[p.job].speed ?? 1) * (p.fast ? RUSH.speed : 1); }
+
+// De combien un joueur est enfoncé dans un meuble : les zombies l'atteignent par-dessus, on ne peut pas s'y cacher.
+function depth(p, obstacles) {
+  let most = 0;
+  for (const f of obstacles) most = Math.max(most, Math.min(p.x - f.x, f.x + f.w - p.x, p.y - f.y, f.y + f.h - p.y) + PLAYER.r);
+  return most;
+}
 
 export function nearest(o, list, max) {
   let best = null, bd = max * max;

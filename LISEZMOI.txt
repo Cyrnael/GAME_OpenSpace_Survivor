@@ -4,8 +4,9 @@ POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
 2. Windows peut afficher « Windows a protégé votre ordinateur », car le
    programme n'est pas signé : Informations complémentaires > Exécuter quand même.
-3. Si le pare-feu pose la question, autorise l'accès au réseau privé.
-4. Le jeu s'ouvre dans ton navigateur. Choisis « Jouer en solo » ou « Multijoueur ».
+3. Le jeu s'ouvre dans ton navigateur. Choisis « Jouer en solo » ou « Multijoueur ».
+4. Le réseau ne s'ouvre qu'en choisissant « Multijoueur ». Si le pare-feu pose la
+   question à ce moment-là, autorise l'accès au réseau privé.
    En multijoueur, donne à tes collègues l'adresse affichée. Quand tout le monde
    a coché « Prêt », n'importe qui peut lancer la partie.
 5. Garde la fenêtre noire ouverte pendant la partie.
@@ -19,11 +20,13 @@ Une courte scène raconte le début de l'histoire. Bouton « Passer », Espace o
 Échap pour la passer ; à plusieurs, il faut que tout le monde la passe.
 
 COMMANDES
-ZQSD ou flèches pour bouger. Échap met en pause, en solo seulement. Les armes attaquent toutes seules.
+ZQSD ou flèches pour bouger. Échap ouvre le menu : en solo la
+partie se met en pause ; à plusieurs elle continue, et l'équipe vote pour revenir
+au menu. Les armes attaquent toutes seules.
 Ramassez les post-it pour faire monter l'équipe de niveau. À chaque niveau, le
 jeu se met en pause et chacun choisit une amélioration (clic, ou touches 1 à 3).
 Il y a 15 armes, et chacun peut en porter 4 : essayez d'être complémentaires.
-À son dernier niveau (carte dorée), chaque arme débloque un pouvoir ultime.
+À son dernier niveau (carte dorée), chaque arme et chaque bonus passif débloque un pouvoir.
 Les donuts lâchés par les zombies rendent 30 points de santé et restent 1 minute.
 Pour relever un collègue à terre, restez 2 à 3 secondes à côté de lui.
 Au bout d'une minute à terre, un joueur meurt pour le reste de la partie. Chaque
@@ -60,7 +63,9 @@ d'un boss.
 - Coupure de courant : on ne voit plus qu'autour de soi.
 - Inventaire surprise : ramassez tous les post-it bleus pour gagner des donuts.
 - Livraison express : éliminez les gardiens du colis pour gagner un niveau.
-- Exercice incendie : toute l'équipe au point de rassemblement est soignée.
+- Exercice incendie : le feu part des murs et se referme sur le point de
+  rassemblement. Cinq secondes dans les flammes et tu tombes. Si toute l'équipe
+  est au point à la fin, tout le monde est soigné.
 - Pause café : 10 secondes sans nouveau zombie.
 
 MÉTIERS

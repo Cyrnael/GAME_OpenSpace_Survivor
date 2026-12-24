@@ -75,6 +75,7 @@ export function createSound(ctx) {
     event2: [1, (o, t) => tune(o, t, [79, 83, 86, 0, 86, 83, 86], 0.09, { g: 0.2 })],
     event3: [1, (o, t) => { tone(o, t, { type: 'sawtooth', f: 311, dur: 0.22, g: 0.12, cut: 1600 }); tone(o, t, { type: 'sawtooth', f: 392, dur: 0.22, g: 0.12, cut: 1600 }); tone(o, t + 0.3, { type: 'sawtooth', f: 311, dur: 0.4, g: 0.12, cut: 1600 }); tone(o, t + 0.3, { type: 'sawtooth', f: 392, dur: 0.4, g: 0.12, cut: 1600 }); }],
     event4: [1, (o, t) => { for (let i = 0; i < 3; i++) { tone(o, t + i * 0.4, { f: 660, end: 990, dur: 0.18, g: 0.1, cut: 3000 }); tone(o, t + 0.2 + i * 0.4, { f: 990, end: 660, dur: 0.18, g: 0.1, cut: 3000 }); } }],
+    burn: [2, (o, t) => { noise(o, t, { f: 1800, q: 0.7, dur: 0.3, g: 0.16 }); noise(o, t + 0.08, { f: 4200, q: 2, dur: 0.1, g: 0.1 }); }],
     event5: [1, (o, t) => { for (let i = 0; i < 5; i++) tone(o, t + i * 0.11, { type: 'sine', f: 240 + i * 45, end: 380 + i * 50, dur: 0.09, g: 0.18 }); tune(o, t + 0.6, [72, 76, 79], 0.12, { g: 0.16 }); }],
     eventWin: [1, (o, t) => tune(o, t, [72, 76, 79, 84, 0, 84, 88], 0.09, { g: 0.22 })],
     eventLose: [1, (o, t) => tune(o, t, [64, 62, 59], 0.18, { g: 0.16 })],

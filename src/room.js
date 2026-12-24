@@ -5,11 +5,11 @@ import { Game } from './sim.js';
 import { MAX_PLAYERS, COLORS, TICK, VERSION } from './shared.js';
 import { validJob } from './jobs.js';
 import { validMap } from './maps.js';
-import { INTRO } from './story.js';
+import { TALES } from './story.js';
 
 // Accueil : dirige chaque connexion vers la partie commune, ou vers une partie solo rien que pour elle.
 export class Hall {
-  constructor() { this.multi = new Room(false, true); }
+  constructor() { this.multi = new Room(false, true); this.onMulti = null; } // onMulti : appelé quand quelqu'un choisit de jouer à plusieurs
 
   connect(send) { return { send, room: null, member: null }; }
 
@@ -19,6 +19,7 @@ export class Hall {
     if (!msg || typeof msg !== 'object') return;
     if (!c.room) {
       if (msg.t !== 'join') return;
+      if (msg.mode !== 'solo') this.onMulti?.();
       c.room = msg.mode === 'solo' ? new Room(true, true) : this.multi;
       c.member = c.room.connect(c.send);
     }
@@ -32,6 +33,9 @@ export class Hall {
   }
 }
 
+// Vote pour arrêter une partie à plusieurs : durée, et attente après un refus avant de pouvoir redemander.
+const VOTE = { time: 20, wait: 20 };
+
 export class Room {
   constructor(solo = false, story = false) {
     this.solo = solo;
@@ -43,7 +47,10 @@ export class Room {
     this.nextId = 1;
     this.last = performance.now();
     this.acc = 0;
+    this.told = new Set(); // cartes dont l'introduction a déjà été montrée
     this.intro = null; // scène d'introduction : { from: instant de départ, skip: joueurs qui l'ont passée }
+    this.vote = null; // retour au menu à plusieurs : { by, end, yes, no }
+    this.voteAt = 0;
     this.ticks = 0; // horloge du jeu, envoyée aux joueurs pour un affichage régulier
     this.timer = setInterval(() => this.update(), 1000 / 60);
   }
@@ -53,7 +60,7 @@ export class Room {
   connect(send) { const m = { id: this.nextId++, send, joined: false, ready: false }; this.members.set(m.id, m); return m; }
 
   disconnect(m) {
-    this.members.delete(m.id); this.intro?.skip.delete(m.id);
+    this.members.delete(m.id); this.intro?.skip.delete(m.id); this.vote?.yes.delete(m.id); this.vote?.no.delete(m.id);
     if (m.joined) { this.game.removePlayer(m.id); this.roster(); }
   }
 
@@ -78,6 +85,8 @@ export class Room {
     else if (msg.t === 'map' && this.game.phase !== 'play') { this.game.map = validMap(msg.map); this.roster(); }
     else if (msg.t === 'start') this.start();
     else if (msg.t === 'skip') this.intro?.skip.add(m.id);
+    else if (msg.t === 'leave') this.askLeave(m);
+    else if (msg.t === 'vote') this.cast(m, msg.yes === true);
     else if (msg.t === 'pause' && this.solo) this.paused = msg.on === true && this.game.phase === 'play' && !this.intro;
   }
 
@@ -87,9 +96,39 @@ export class Room {
     if (this.game.phase === 'play' || (!this.solo && !joined.every(m => m.ready))) return;
     for (const m of joined) m.ready = false;
     this.game.start();
-    if (this.story && !this.told) this.intro = { from: this.ticks, skip: new Set() };
-    this.told = true; // une seule fois par salle : « Rejouer » repart directement
+    if (this.story && !this.told.has(this.game.map)) this.intro = { from: this.ticks, skip: new Set() };
+    this.told.add(this.game.map); // une seule fois par carte : « Rejouer » repart directement
     this.roster();
+  }
+
+  // Retour au menu à plusieurs : la majorité des joueurs présents doit dire oui avant la fin du temps.
+  askLeave(m) {
+    if (this.solo || this.vote || this.game.phase !== 'play' || this.intro || this.ticks < this.voteAt) return;
+    this.vote = { by: m.id, end: this.ticks + VOTE.time / TICK, yes: new Set([m.id]), no: new Set() };
+    this.count();
+  }
+
+  cast(m, yes) {
+    if (!this.vote) return;
+    this.vote.yes.delete(m.id); this.vote.no.delete(m.id);
+    (yes ? this.vote.yes : this.vote.no).add(m.id);
+    this.count();
+  }
+
+  count() {
+    const v = this.vote, all = this.joined().length;
+    if (!v) return;
+    if (this.game.phase !== 'play') { this.vote = null; return; }
+    if (v.yes.size > all / 2) return this.disband();
+    if (v.no.size < all / 2 && this.ticks < v.end) return;
+    this.vote = null; this.voteAt = this.ticks + VOTE.wait / TICK;
+    this.broadcast({ t: 'stay' });
+  }
+
+  // Tout le monde rentre au menu ; la salle redevient libre pour une nouvelle partie.
+  disband() {
+    this.vote = null; this.broadcast({ t: 'menu' });
+    for (const m of this.joined()) { m.joined = m.ready = false; this.game.removePlayer(m.id); }
   }
 
   joined() { return [...this.members.values()].filter(m => m.joined); }
@@ -97,7 +136,7 @@ export class Room {
   // L'introduction dure jusqu'au bout, ou jusqu'à ce que tous les joueurs l'aient passée.
   telling() {
     if (!this.intro) return false;
-    if ((this.ticks - this.intro.from) * TICK < INTRO && !this.joined().every(m => this.intro.skip.has(m.id))) return true;
+    if ((this.ticks - this.intro.from) * TICK < TALES[this.game.map].time && !this.joined().every(m => this.intro.skip.has(m.id))) return true;
     this.intro = null; return false;
   }
 
@@ -116,6 +155,8 @@ export class Room {
     this.last = now;
     let stepped = false;
     while (this.acc >= TICK) { if (!this.paused && !this.telling()) this.game.step(TICK); this.acc -= TICK; this.ticks++; stepped = true; }
-    if (stepped && this.game.players.size) this.broadcast({ ...this.game.snapshot(), n: this.ticks, intro: this.intro ? [this.intro.from, this.intro.skip.size, this.joined().length, [...this.intro.skip]] : undefined, paused: this.paused });
+    if (stepped) this.count();
+    const v = this.vote;
+    if (stepped && this.game.players.size) this.broadcast({ ...this.game.snapshot(), n: this.ticks, intro: this.intro ? [this.intro.from, this.intro.skip.size, this.joined().length, [...this.intro.skip]] : undefined, paused: this.paused, vote: v ? [v.by, Math.ceil((v.end - this.ticks) * TICK), [...v.yes], [...v.no], this.joined().length] : undefined });
   }
 }

@@ -14,30 +14,41 @@ export function lanAddresses() {
   return (real.length ? real : found).map(a => a.ip);
 }
 
-export function serve(port, tries = 10) {
-  const hall = new Hall(), room = hall.multi;
-  for (let i = 0; ; i++) {
-    try {
-      const server = Bun.serve({
-        port: port + i, hostname: '0.0.0.0', development: false,
-        routes: { '/': page },
-        fetch(req, srv) {
-          if (new URL(req.url).pathname === '/ws' && srv.upgrade(req, { data: {} })) return;
-          return new Response('Introuvable', { status: 404 });
-        },
-        websocket: {
-          maxPayloadLength: 1024, idleTimeout: 30,
-          open(ws) { ws.data.link = hall.connect(s => ws.send(s)); },
-          message(ws, m) { hall.receive(ws.data.link, String(m)); },
-          close(ws) { hall.disconnect(ws.data.link); },
-        },
-      });
-      room.urls = lanAddresses().map(ip => `http://${ip}:${server.port}`);
-      return { server, room };
-    } catch (e) {
-      if (e?.code !== 'EADDRINUSE' || i + 1 >= tries) { room.close(); throw e; }
+// Au lancement, le jeu n'écoute que sur ce PC. Le réseau s'ouvre au premier clic sur « Multijoueur »
+// depuis ce PC : c'est seulement là que Windows peut demander l'autorisation du pare-feu.
+export function serve(port, tries = 10, addresses = lanAddresses) {
+  const hall = new Hall(), room = hall.multi, open = new Map(); // adresse du réseau -> serveur ouvert
+  const listen = (hostname, from) => {
+    for (let i = 0; ; i++) {
+      try {
+        return Bun.serve({
+          port: from + i, hostname, development: false,
+          routes: { '/': page },
+          fetch(req, srv) {
+            if (new URL(req.url).pathname === '/ws' && srv.upgrade(req, { data: {} })) return;
+            return new Response('Introuvable', { status: 404 });
+          },
+          websocket: {
+            maxPayloadLength: 1024, idleTimeout: 30,
+            open(ws) { ws.data.link = hall.connect(s => ws.send(s)); },
+            message(ws, m) { hall.receive(ws.data.link, String(m)); },
+            close(ws) { hall.disconnect(ws.data.link); },
+          },
+        });
+      } catch (e) {
+        if (e?.code !== 'EADDRINUSE' || i + 1 >= tries) throw e;
+      }
     }
-  }
+  };
+  let server;
+  try { server = listen('127.0.0.1', port); } catch (e) { room.close(); throw e; }
+  hall.onMulti = () => {
+    const now = addresses(), added = now.filter(ip => !open.has(ip));
+    for (const ip of added) try { open.set(ip, listen(ip, server.port)); } catch (e) { console.error(`  Adresse ${ip} impossible à ouvrir :`, e.message); }
+    room.urls = now.filter(ip => open.has(ip)).map(ip => `http://${ip}:${open.get(ip).port}`);
+    return added.length > 0;
+  };
+  return { server, room, hall, stop() { for (const s of [server, ...open.values()]) s.stop(true); room.close(); } };
 }
 
 function openBrowser(url) {
@@ -47,12 +58,17 @@ function openBrowser(url) {
 
 if (import.meta.main) {
   try {
-    const { server, room } = serve(Number(process.env.PORT) || 3000);
+    const { server, room, hall } = serve(Number(process.env.PORT) || 3000);
     const local = `http://localhost:${server.port}`;
     console.log('\n  OPEN SPACE SURVIVOR\n');
     console.log(`  Sur ce PC       : ${local}`);
-    if (room.urls.length) for (const u of room.urls) console.log(`  Pour les autres : ${u}`);
-    else console.log("  Aucun réseau détecté : les autres ne pourront pas rejoindre.");
+    console.log('  Pour les autres : clique sur « Multijoueur », leur adresse apparaîtra.');
+    const open = hall.onMulti;
+    hall.onMulti = () => {
+      if (!open()) return;
+      for (const u of room.urls) console.log(`  Pour les autres : ${u}`);
+      if (!room.urls.length) console.log('  Aucun réseau détecté : les autres ne pourront pas rejoindre.');
+    };
     console.log('\n  Garde cette fenêtre ouverte pendant la partie. Ferme-la pour tout arrêter.\n');
     if (!process.env.NO_OPEN) openBrowser(local);
   } catch (e) {

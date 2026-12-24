@@ -7,13 +7,23 @@ export const EVENTS = [
   { name: 'Coupure de courant', time: 16, text: "On ne voit plus qu'autour de soi. Restez groupés !" },
   { name: 'Inventaire surprise', time: 25, text: 'Ramassez tous les post-it bleus avant la fin.', win: 'Inventaire complet ! Un donut pour chacun.', lose: 'Inventaire incomplet.' },
   { name: 'Livraison express', time: 45, text: 'Éliminez les gardiens, puis touchez le colis.', win: "Colis ouvert : un niveau de plus pour l'équipe !", lose: 'Le colis est reparti au dépôt.' },
-  { name: 'Exercice incendie', time: 25, text: 'Tous ensemble au point de rassemblement !', win: 'Équipe au complet : tout le monde est soigné !', lose: 'Rassemblement manqué.' },
+  { name: 'Exercice incendie', time: 25, text: 'Le feu se referme ! Tous au point de rassemblement.', win: 'Feu éteint, équipe au complet : tout le monde est soigné !', lose: 'Rassemblement manqué.' },
   { name: 'Pause café', time: 10, text: 'Aucun nouveau zombie. Soufflez un peu.' },
 ];
 export const RFID = ['chip', 'gate', 'drone']; // armes coupées par la panne de Wi-Fi
 export const SIGHT = 250; // ce qu'un joueur voit autour de lui pendant la coupure de courant
 const FIRST = 40, REST = [32, 24]; // délai avant le premier, puis entre deux : base et part de hasard
-const DRILL = { r: 120, hold: 1 }, GUARDED = 270;
+const GUARDED = 270;
+// Exercice incendie : rayon du point de rassemblement, secondes avant que le feu n'avance, secondes pour se refermer,
+// et temps passé dans les flammes qui suffit à vider toute la vie d'un joueur.
+export const DRILL = { r: 120, wait: 2, close: 18, hold: 1, burn: 5 };
+
+// Zone encore épargnée par le feu : toute la salle au départ (k = 0), le cercle de rassemblement à la fin (k = 1).
+export function safeArea(x, y, r, k) {
+  const mix = (a, b) => a + (b - a) * k;
+  return { l: mix(0, x - r), t: mix(0, y - r), r: mix(WORLD.w, x + r), b: mix(WORLD.h, y + r), c: r * k }; // c : arrondi des coins
+}
+export const inFire = (s, x, y) => Math.hypot(x - clamp(x, s.l + s.c, s.r - s.c), y - clamp(y, s.t + s.c, s.b - s.c)) > s.c + 1e-6;
 
 export const running = (g, kind) => g.event?.kind === kind;
 export const firstDelay = () => FIRST;
@@ -46,7 +56,7 @@ const START = {
     }
     e.total = e.guards.length;
   },
-  [EVENT.drill](g, e, alive) { Object.assign(e, spot(g, alive, 260, 460, 70)); e.r = DRILL.r; e.held = 0; },
+  [EVENT.drill](g, e, alive) { Object.assign(e, spot(g, alive, 350, 650, 70)); e.r = DRILL.r; e.held = 0; e.k = 0; },
 };
 
 // Chaque suite renvoie true quand l'équipe a réussi.
@@ -57,9 +67,12 @@ const STEP = {
     return e.n >= e.total && alive.some(p => p.alive && Math.hypot(p.x - e.x, p.y - e.y) < PLAYER.r + 34);
   },
   [EVENT.drill](g, e, alive, dt) {
+    e.k = clamp((EVENTS[EVENT.drill].time - e.left - DRILL.wait) / DRILL.close, 0, 1);
+    const area = safeArea(e.x, e.y, e.r, e.k);
+    for (const p of alive) if (p.alive && inFire(area, p.x, p.y)) g.lose(p, p.maxHp / DRILL.burn * dt);
     const up = alive.filter(p => p.alive);
-    e.n = up.filter(p => Math.hypot(p.x - e.x, p.y - e.y) < e.r).length; e.total = up.length;
-    e.held = e.n === e.total && e.n ? e.held + dt : 0;
+    e.n = up.filter(p => Math.hypot(p.x - e.x, p.y - e.y) <= e.r).length; e.total = up.length;
+    e.held = e.k === 1 && e.n === e.total && e.n ? e.held + dt : 0;
     return e.held >= DRILL.hold;
   },
 };
@@ -104,4 +117,4 @@ export function onGuard(z, gap) {
   return true;
 }
 
-export const eventView = e => e && [e.kind, Math.ceil(e.left), Math.round(e.x ?? 0), Math.round(e.y ?? 0), e.r ?? 0, e.n ?? 0, e.total ?? 0];
+export const eventView = e => e && [e.kind, Math.ceil(e.left), Math.round(e.x ?? 0), Math.round(e.y ?? 0), e.r ?? 0, e.n ?? 0, e.total ?? 0, Math.round((e.k ?? 0) * 1000) / 1000];
