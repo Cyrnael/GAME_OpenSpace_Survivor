@@ -6,7 +6,7 @@
 
 ## Jouer
 
-**[Télécharger la version Windows (v0.4.2)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.4.2.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
+**[Télécharger la version Windows (v0.4.3)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.4.3.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
 
 Un joueur lance le programme sur son PC. Les autres ouvrent dans leur navigateur l'adresse affichée, sans rien installer. Le détail est dans [LISEZMOI.txt](LISEZMOI.txt).
 
@@ -45,6 +45,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.4.3 :** le premier boss s'appelle maintenant Bruno COIN-COIN.
 - **0.4.2 :** donut qui soigne, bonnet de Samuel corrigé, barbe et lunettes.
 - **0.4.1 :** une icône pour chaque arme et chaque bonus.
 - **0.4 :** les 15 armes.

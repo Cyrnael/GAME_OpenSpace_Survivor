@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.4.2 (les armes Timcod)
+OPEN SPACE SURVIVOR : version 0.4.3 (les armes Timcod)
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.

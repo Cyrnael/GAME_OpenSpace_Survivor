@@ -1,7 +1,7 @@
 // Les boss, dans l'ordre : un toutes les 3 vagues. Battre le dernier termine la partie.
 export const BOSS_EVERY = 3;
 export const BOSSES = [
-  { name: 'Bruno BOURRE-COIN-COIN', title: 'Responsable Technique', line: 'Coin coin ! Ton ticket est en bas de la mare.',
+  { name: 'Bruno COIN-COIN', title: 'Responsable Technique', line: 'Coin coin ! Ton ticket est en bas de la mare.',
     r: 36, speed: 72, hp: 360, dmg: 14, color: '#e8b820', shot: 0, attacks: [['fan', 2], ['ducks', 2.6], ['fan', 2]] },
   { name: 'Effrédéric MORTIN', title: "Directeur d'Agence", line: 'On se fait un petit point rapide ?',
     r: 37, speed: 80, hp: 950, dmg: 16, color: '#3b5fa8', shot: 1, attacks: [['dash', 2.4], ['dash', 1.8], ['fan', 2.2]] },
