@@ -7,6 +7,8 @@ import { UPGRADES, UP, describe, isUltimate } from '../src/upgrades.js';
 import { JOBS, AURA, validJob } from '../src/jobs.js';
 import { MAPS, validMap } from '../src/maps.js';
 import { STATS, award } from '../src/awards.js';
+import { RIDE, RIDES } from '../src/traffic.js';
+import { GAG, GAGS } from '../src/gags.js';
 import { EVENT, EVENTS, SIGHT, safeArea, inFire } from '../src/events.js';
 import { createWorld } from './3d/world.js';
 import { TALES, SEATS, DOOR } from '../src/story.js';
@@ -68,6 +70,8 @@ function receive(m) {
   }
   if (m.phase !== 'play') met.clear();
   else for (const z of m.z) if (ZOMBIES[z[3]].hint && !met.has(z[3])) { met.add(z[3]); announce(`${ZOMBIES[z[3]].name} : ${ZOMBIES[z[3]].hint}`); }
+  if (m.phase === 'play' && m.v && !snaps.at(-2)?.v) announce(map ? 'Attention, un transpalette arrive ! Quitte son allée.' : 'Course de chaises à roulettes ! Quitte leur allée.');
+  if (m.phase === 'play' && m.gag && !snaps.at(-2)?.gag) announce(m.gag[0] ? 'La machine à café va exploser !' : 'Le photocopieur devient fou !');
   picking = !!m.c;
   if (paused !== m.paused) { paused = m.paused; menu(paused); }
   if (mode !== 'solo' && (phase !== 'play' || s.vote) && !$('pause').hidden) menu(false);
@@ -495,22 +499,67 @@ function splat(x, y, r) {
   if (parts.length > 400) return;
   for (let i = 0; i < 9; i++) { const a = Math.random() * 7, v = 40 + Math.random() * 130; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: r * (0.15 + Math.random() * 0.25), life: 0.5 }); }
 }
-function person2d(x, y, r, body, skin, hair, walk, right) {
+// work : tenue de magasinier, sans chemise ni cravate. [gilet, bande, coiffe]
+function person2d(x, y, r, body, skin, hair, walk, right, work) {
   g.save(); g.translate(x, y);
   g.fillStyle = '#0003'; g.beginPath(); g.ellipse(0, r * 0.95, r * 0.95, r * 0.4, 0, 0, 7); g.fill();
   const s = Math.sin(walk) * r * 0.28;
   box(g, -r * 0.5, r * 0.4 + Math.max(0, s), r * 0.4, r * 0.55, 2, '#2b3338'); box(g, r * 0.1, r * 0.4 + Math.max(0, -s), r * 0.4, r * 0.55, 2, '#2b3338');
   g.scale(right ? 1 : -1, 1);
   box(g, -r * 0.7, -r * 0.3, r * 1.4, r * 1.05, r * 0.3, body);
-  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-r * 0.2, -r * 0.3); g.lineTo(r * 0.3, -r * 0.3); g.lineTo(r * 0.05, r * 0.2); g.fill();
-  box(g, -r * 0.02, -r * 0.25, r * 0.15, r * 0.6, 1, '#a52d20');
+  if (work) { if (work[0]) { box(g, -r * 0.6, -r * 0.3, r * 1.2, r * 0.95, 3, work[0]); box(g, -r * 0.6, r * 0.18, r * 1.2, r * 0.18, 0, work[1]); box(g, r * 0.02, -r * 0.3, r * 0.06, r * 0.95, 0, '#20262b'); } }
+  else {
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-r * 0.2, -r * 0.3); g.lineTo(r * 0.3, -r * 0.3); g.lineTo(r * 0.05, r * 0.2); g.fill();
+    box(g, -r * 0.02, -r * 0.25, r * 0.15, r * 0.6, 1, '#a52d20');
+  }
   disc(g, 0, -r * 0.75, r * 0.58, skin);
   if (hair) { g.fillStyle = hair; g.beginPath(); g.arc(0, -r * 0.8, r * 0.6, Math.PI * 0.95, Math.PI * 1.95); g.fill(); }
+  if (work?.[2]) { g.fillStyle = work[2]; g.beginPath(); g.arc(0, -r * 0.85, r * 0.64, Math.PI, 0); g.fill(); box(g, -r * 0.6, -r * 0.92, r * 1.5, r * 0.15, 2, work[2]); }
   disc(g, r * 0.12, -r * 0.7, r * 0.09, '#1c2226'); disc(g, r * 0.4, -r * 0.7, r * 0.09, '#1c2226');
   g.restore();
 }
 
 // Un employé dans la tenue de son métier. La couleur du haut reste celle du joueur.
+// Les trois zombies ordinaires, en tenue de bureau ou de magasinier selon la carte.
+const CREW = [['#2f62ad', '#e9f03a', '#dfe6ea', '#2f62ad'], ['#3f8f5a', '#7a5a38', '#5f4529', '#d6342a'], ['#33405a', '#ff8a1c', '#fff6c8', '#f4f6f8']];
+function common2d(x, y, r, type, walk, right) {
+  if (map !== 1) return person2d(x, y, r, ['#66757c', '#a48c4c', '#4a3f5c'][type], '#8fbf6a', '#3d4a33', walk, right);
+  const [body, ...work] = CREW[type]; person2d(x, y, r, body, '#8fbf6a', null, walk, right, work);
+}
+// Ce qui traverse la salle (chaises ou transpalette) et son allée qui clignote.
+function ride2d([axis, lane, u, dir, state], now) {
+  const size = axis ? WORLD.h : WORLD.w, chairs = map === 0; g.save(); g.beginPath(); g.rect(0, 0, WORLD.w, WORLD.h); g.clip();
+  g.translate(axis ? lane : 0, axis ? 0 : lane); if (axis) g.transform(0, 1, 1, 0, 0, 0); // l'allée suit maintenant l'axe horizontal
+  if (state < RIDE.stop) for (let d = 60; d < size; d += 90) { const q = dir > 0 ? d : size - d; if (state && (q - u) * dir < 0) continue; g.globalAlpha = state ? 0.35 : 0.4 + 0.35 * Math.sin(now / 110 - d / 120); g.strokeStyle = chairs ? '#1f9fd6' : '#ffb21a'; g.lineWidth = 11; g.beginPath(); g.moveTo(q - 12 * dir, -28); g.lineTo(q + 12 * dir, 0); g.lineTo(q - 12 * dir, 28); g.stroke(); }
+  g.globalAlpha = 1; g.translate(u, 0);
+  if (chairs) RIDES[0].seats.forEach((seat, j) => {
+    g.save(); g.translate(0, seat); g.scale(dir, 1); g.rotate(state === RIDE.stop ? now / 160 + j : Math.sin(now / (state ? 90 : 35) + j) * 0.1);
+    if (state === RIDE.go) for (let n = -1; n < 2; n++) box(g, -54, n * 11 - 1, 26, 2, 1, '#8fa3ad');
+    box(g, -17, -16, 36, 36, 9, '#0003'); box(g, -16, -17, 34, 34, 8, ['#e8584a', '#f2c21f', '#2fa8dc'][j]); box(g, -21, -17, 9, 34, 4, '#39434a'); box(g, -8, -20, 20, 5, 2, '#20262b'); box(g, -8, 15, 20, 5, 2, '#20262b'); g.restore();
+  });
+  else {
+    g.scale(dir, 1); const { half: h, side: w } = RIDES[1];
+    box(g, -h + 3, -w + 5, h * 2, w * 2, 6, '#0004'); box(g, -6, -w, h + 6, w * 2, 2, '#c69a62'); for (const [v, l, y, z, k] of [[-2, 30, -w + 2, 32, '#b98549'], [30, 30, -w + 2, 32, '#c99a5e'], [-2, 34, 2, 30, '#c99a5e'], [34, 26, 2, 30, '#b98549']]) { box(g, v, y, l, z, 2, k); box(g, v + l / 2 - 2, y, 4, z, 0, '#e2c48d'); }
+    box(g, -h, -w + 3, 52, w * 2 - 6, 7, '#ffc917'); for (let i = 0; i < 5; i++) for (const y of [-w + 3, w - 10]) box(g, -h + 4 + i * 10, y, 5, 7, 0, '#20262b'); box(g, -h + 12, -16, 26, 32, 4, '#20262b'); disc(g, -h + 25, 0, 8 + Math.sin(now / 90) * 2, '#ff2a1a');
+  }
+  g.restore();
+}
+// Les surprises rares du bureau.
+function gag2d([kind, x, y, r, on, left], now) {
+  const fade = on ? Math.min(1, left / 1.5) : 1, page = (px, py, turn, k) => { g.save(); g.translate(px, py); g.rotate(turn); box(g, -8 * k, -11 * k, 16 * k, 22 * k, 1, '#fff'); for (let i = 0; i < 3; i++) box(g, -5 * k, (-6 + i * 5) * k, 10 * k, 2 * k, 0, '#8fa3ad'); g.restore(); };
+  g.save(); g.globalAlpha = fade;
+  if (kind === GAG.copier) {
+    if (on) { disc(g, x, y, r, '#ffffff55'); for (let j = 0; j < 90; j++) { const q = j * 2.39996, d = Math.sqrt((j + 0.5) / 90) * r * 0.97; page(x + Math.cos(q) * d, y + Math.sin(q) * d, j * 1.7, 1); } }
+    for (let j = 0, n = on ? 40 : 8; j < n; j++) { const f = (now / 1100 + j * 0.618) % 1, q = j * 2.39996 + Math.floor(now / 1100 + j * 0.618), d = f * (on ? Math.max(r, 60) * 0.7 : 45); page(x + Math.cos(q) * d, y + Math.sin(q) * d - Math.sin(f * Math.PI) * 60, now / 200 + j, 1.2); }
+  } else if (!on) {
+    const k = GAGS[kind]; disc(g, x, y, k.blast * (1 - left / k.warn), '#ff2a2055'); g.strokeStyle = '#ff5a4a'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, k.blast, 0, 7); g.stroke();
+  } else {
+    disc(g, x, y, r, '#ff8a3caa'); for (let j = 0; j < 9; j++) disc(g, x + Math.cos(j * 0.7) * r * 0.62, y + Math.sin(j * 0.7) * r * 0.62, r * (0.28 + j % 3 * 0.04), '#5a2d14'); disc(g, x, y, r * 0.72, '#5a2d14');
+    for (let j = 0; j < 16; j++) { const f = (now / 1300 + j * 0.618) % 1, q = j * 2.39996, d = Math.sqrt((j + 0.5) / 16) * r; g.globalAlpha = 0.45 * Math.sin(f * Math.PI) * fade; disc(g, x + Math.cos(q) * d, y + Math.sin(q) * d - f * 30, 9, '#fff'); }
+  }
+  if (kind === GAG.coffee) for (let j = 0; j < 8; j++) { const f = (now / 900 + j / 8) % 1; g.globalAlpha = 0.6 * (1 - f); disc(g, x + Math.sin(j * 5 + now / 400) * 18 * f, y - 20 - f * 60, 8 + f * 10, '#fff'); }
+  g.restore();
+}
 function employee2d(x, y, r, color, job, walk, right) {
   person2d(x, y, r, color, '#e8b98f', ['#4b3426', '#4b3426', '#6b3f22', '#1f1a18', '#2c2622', '#8d8f94'][job], walk, right);
   g.save(); g.translate(x, y); g.scale(right ? 1 : -1, 1);
@@ -563,10 +612,10 @@ function staff2d(x, y, r, [id, , , type, , state, s], now, right) {
   }
   if (type === TERMINAL && state === 4) { // éteint au sol : l'écran redémarre
     g.save(); g.translate(x, y + r * 0.4); g.fillStyle = '#0003'; g.beginPath(); g.ellipse(0, r * 0.35, r * 1.5, r * 0.4, 0, 0, 7); g.fill();
-    g.rotate(1.5); person2d(0, 0, r, '#3c6a78', skin, null, 0, true); box(g, -r * 0.62, -r * 1.75, r * 1.24, r * 1.6, 4, '#20262b'); box(g, -r * 0.46, -r * 1.58, r * 0.92, r * 0.9, 2, now % 400 < 200 ? '#39d98a' : '#12331f'); g.restore();
+    g.rotate(1.5); person2d(0, 0, r, '#3c6a78', skin, null, 0, true, map === 1 ? [] : undefined); box(g, -r * 0.62, -r * 1.75, r * 1.24, r * 1.6, 4, '#20262b'); box(g, -r * 0.46, -r * 1.58, r * 0.92, r * 0.9, 2, now % 400 < 200 ? '#39d98a' : '#12331f'); g.restore();
     return;
   }
-  person2d(x, y, r, { [TEMP]: '#5e6b73', [BARCODE]: '#f2f0e6', [DEADZONE]: '#59646b', [TERMINAL]: '#3c6a78', [FIVES]: '#f4f7f8' }[type], type === BARCODE ? '#dfe3d2' : skin, type === FIVES ? '#2b2622' : type === DEADZONE ? '#4b5257' : null, walk, right);
+  person2d(x, y, r, { [TEMP]: '#5e6b73', [BARCODE]: '#f2f0e6', [DEADZONE]: '#59646b', [TERMINAL]: '#3c6a78', [FIVES]: '#f4f7f8' }[type], type === BARCODE ? '#dfe3d2' : skin, type === FIVES ? '#2b2622' : type === DEADZONE ? '#4b5257' : null, walk, right, map === 1 && type !== TEMP ? [] : undefined);
   g.save(); g.translate(x, y); g.scale(f, 1);
   if (type === TEMP) { // gilet trop grand, casque de travers, bras en avant
     box(g, -r * 0.95, -r * 0.35, r * 1.9, r * 1.25, 4, '#f07a1c'); box(g, -r * 0.95, r * 0.2, r * 1.9, r * 0.2, 0, '#ffe9a8'); g.fillStyle = '#5e6b73'; g.beginPath(); g.moveTo(-r * 0.2, -r * 0.35); g.lineTo(r * 0.3, -r * 0.35); g.lineTo(r * 0.05, r * 0.15); g.fill();
@@ -756,6 +805,7 @@ function pointer(x, y, color, eye, ox, oy, vw, vh) {
   g.fillStyle = color; g.strokeStyle = '#20262b'; g.lineWidth = 3; g.beginPath(); g.moveTo(22, 0); g.lineTo(-14, -17); g.lineTo(-6, 0); g.lineTo(-14, 17); g.closePath(); g.fill(); g.stroke(); g.restore();
 }
 // Avancée du feu entre deux messages de l'hôte.
+const rideNow = (a, b, k) => a && b && a[4] === b[4] ? b.with(2, a[2] + (b[2] - a[2]) * k) : b;
 const fireNow = (a, b, k) => (a?.[0] === b[0] ? a[7] + (b[7] - a[7]) * k : b[7]);
 // Le feu de l'exercice incendie, vu de dessus.
 function fire2d([, , x, y, r], k, now, left, top, vw, vh) {
@@ -859,10 +909,11 @@ function frame(now) {
   // Son propre personnage bouge tout de suite, puis se recale sur l'hôte.
   if (mine?.alive && phase !== 'over' && !picking && !paused && $('tale').hidden) {
     const solid = isUltimate({ up: snaps.at(-1)?.P.get(me)?.[9] ?? [] }, 'shoes') ? [] : MAPS[map].obstacles; // baskets au maximum : on traverse le mobilier
-    for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); moveCircle(mine, dir.x * mine.speed * t, dir.y * mine.speed * t, PLAYER.r, solid); }
+    const loose = snaps.at(-1)?.P.get(me)?.[13], go = loose ? { x: 0, y: 0 } : dir; // emporté ou en glissade : on suit l'hôte de près
+    for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); moveCircle(mine, go.x * mine.speed * t, go.y * mine.speed * t, PLAYER.r, solid); }
     // La position de l'hôte est prolongée jusqu'à maintenant : sans cela, elle avance par bonds et la caméra tremble.
-    const pull = 1 - Math.exp(-real * (dir.x || dir.y ? 2 : 8)), age = clamp((now - lag - mine.seen) / 1000, 0, 0.15), to = { x: mine.sx, y: mine.sy };
-    moveCircle(to, dir.x * mine.speed * age, dir.y * mine.speed * age, PLAYER.r, solid);
+    const pull = 1 - Math.exp(-real * (loose ? 14 : dir.x || dir.y ? 2 : 8)), age = clamp((now - lag - mine.seen) / 1000, 0, 0.15), to = { x: mine.sx, y: mine.sy };
+    moveCircle(to, go.x * mine.speed * age, go.y * mine.speed * age, PLAYER.r, solid);
     mine.x += (to.x - mine.x) * pull; mine.y += (to.y - mine.y) * pull;
   }
   const at = now - lag - DELAY;
@@ -895,6 +946,8 @@ function frame(now) {
   const blaze = ev?.[0] === EVENT.drill && fireNow(a.ev, ev, k);
   if (blaze) fire2d(ev, blaze, now, -ox, -oy, vw, vh);
   if (ev) eventGround(ev, now);
+  const ride = rideNow(a.v, b.v, k); if (ride) ride2d(ride, now);
+  if (b.gag) gag2d(b.gag, now);
   for (const d of devices) floorDevice(d, now);
   for (const q of b.w) { // zones dangereuses annoncées
     const f = clamp(1 - q[4] / 1.6, 0, 1);
@@ -936,7 +989,7 @@ function frame(now) {
       if (e[3] >= FIRST_BOSS) return boss2d(x, y, e[3] - FIRST_BOSS, now, target > x, e[5] === 1);
       if (e[3] === DUCK) return duck(x, y, r, target > x, true, now / 70 + e[0]);
       if (e[3] > DUCK) staff2d(x, y, r, e, now, target > x); else
-      person2d(x, y, r, ['#66757c', '#a48c4c', '#4a3f5c'][e[3]], '#8fbf6a', '#3d4a33', now / 130 + e[0], target > x);
+      common2d(x, y, r, e[3], now / 130 + e[0], target > x);
       if (e[5] === 2 || e[5] === 3) wrap(x, y, r, e[5] === 2);
       if (e[4] < 100) { box(g, x - r, y - r * 1.8, r * 2, 4, 1, '#0008'); box(g, x - r, y - r * 1.8, r * 2 * e[4] / 100, 4, 1, '#ff6b57'); }
     }]);
@@ -1051,7 +1104,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; }
   const at = (m, e) => lerpMap(m, [0, e], k, e[0]), ev = b?.ev?.[0] === EVENT.drill ? b.ev.with(7, fireNow(a.ev, b.ev, k)) : b?.ev, offline = ev?.[0] === EVENT.wifi;
   const dev = b ? b.d.map(d => [d[0], ...at(a.D, d), ...d.slice(3)]) : [], orbit = !b || picking || paused || b === a || b.orbit < a.orbit ? b?.orbit ?? 0 : a.orbit + (b.orbit - a.orbit) * k;
-  const { team, heads } = world.draw({ W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1] }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, fx, rings, parts });
+  const { team, heads } = world.draw({ W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1] }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, ride: rideNow(a?.v, b?.v, k), gag: b?.gag, fx, rings, parts });
   if (!b) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineJoin = 'round';
   const to = world.project, u = world.unit, q = clamp(u / 34, 0.72, 1.35); // u : pixels par unité 3D
@@ -1134,13 +1187,13 @@ function depot2d(t, W, H, team) {
   } else {
     box(g, 0, 0, W, Y(-0.5, 4.2), 0, '#a9d3ec'); box(g, 0, Y(0, 5), W, z * 5, 0, '#dfe5ec'); box(g, 0, Y(0, 0.5), W, z * 0.5, 0, '#2f6fd0'); box(g, 0, Y(0), W, H, 0, '#5b6470'); box(g, X(-PORT.w / 2) - 6, Y(0, PORT.h) - 6, PORT.w * z + 12, PORT.h * z + 6, 2, '#f2c21f');
     g.save(); g.beginPath(); g.rect(X(-PORT.w / 2), Y(0, PORT.h), PORT.w * z, PORT.h * z + (o.horde ? o.horde * z * 1.4 : 0)); g.clip(); g.fillStyle = o.door > 0 ? '#2b3138' : '#7d8894'; g.fillRect(0, 0, W, Y(0));
-    if (o.horde !== null && o.door > 0) for (const [i, e] of [...INVADERS.entries()].sort((a, b) => a[1].z - b[1].z)) { const x = X(e.x), y = Y(Math.min(0.6, e.z * 0.35 + o.horde)) - r, s = r * (e.type === 2 ? 1.4 : 1); e.type > DUCK ? staff2d(x, y, s, [i, 0, 0, e.type, 100, 0, e.n], t * 1000, i % 2 === 0) : person2d(x, y, s, ['#66757c', '#a48c4c', '#4a3f5c'][e.type], '#8fbf6a', '#3d4a33', t * 7 + i, i % 2 === 0); }
+    if (o.horde !== null && o.door > 0) for (const [i, e] of [...INVADERS.entries()].sort((a, b) => a[1].z - b[1].z)) { const x = X(e.x), y = Y(Math.min(0.6, e.z * 0.35 + o.horde)) - r, s = r * (e.type === 2 ? 1.4 : 1); e.type > DUCK ? staff2d(x, y, s, [i, 0, 0, e.type, 100, 0, e.n], t * 1000, i % 2 === 0) : common2d(x, y, s, e.type, t * 7 + i, i % 2 === 0); }
     const shut = (1 - o.door) * PORT.h; for (let i = 0; i < 7; i++) box(g, X(-PORT.w / 2), Y(0, PORT.h) + (shut * i / 7) * z, PORT.w * z, shut / 7 * z - 2, 0, i % 2 ? '#aeb9c5' : '#c2ccd7'); g.restore();
     g.fillStyle = '#23407c'; g.font = `800 ${Math.round(z * 0.9)}px "Segoe UI",system-ui,sans-serif`; g.textAlign = 'center'; g.fillText('ENTREPÔT', X(0), Y(0, 3.95));
     for (let i = 0; i < (team.length > 4 ? 2 : 1); i++) { const x = X(o.car.x - i * 7), y = Y(o.car.z), c = ['#4d8fe0', '#d6424e'][i]; box(g, x - z * 1.4, y - z * 1.9, z * 2.6, z, z * 0.3, '#26324a'); box(g, x - z * 3, y - z * 1.2, z * 6, z * 1.1, z * 0.3, c); for (const u of [-1.8, 1.8]) { disc(g, x + u * z, y, z * 0.5, '#171a20'); disc(g, x + u * z, y, z * 0.22, '#c9d1da'); } box(g, x + z * 2.75, y - z * 0.95, z * 0.25, z * 0.3, 2, '#fff3c4'); }
   }
   const w = o.worker, wx = X(w.x), wy = Y(w.z);
-  if (o.inside) { if (o.zombie) staff2d(wx, wy, r * 1.3, [1, 0, 0, 4, 100, 0, 0], t * 1000, false); else employee2d(wx, wy, r * 1.3, '#e8ac3a', 0, 0, t < 4.9); }
+  if (o.inside) { if (o.zombie) common2d(wx, wy, r * 1.3, 0, 0, false); else employee2d(wx, wy, r * 1.3, '#e8ac3a', 0, 0, t < 4.9); }
   if (o.burst !== null) { g.globalAlpha = 1 - o.burst; disc(g, wx, wy, r * (1 + o.burst * 5), '#b7ee6a'); g.globalAlpha = 1; }
   if (o.duck.seen) duck(X(o.duck.x), Y(o.duck.z, o.duck.y), r * 0.8, true, true, t * 20);
   if (!o.inside) for (const [i, p] of team.entries()) { const c = o.crew(i); if (c.seen) employee2d(X(c.x), Y(c.z) - o.scare * Math.abs(Math.sin(t * 9 + i)) * r * 0.5, r, p.color, p.job, c.walk, i % 2 === 0); }

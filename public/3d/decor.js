@@ -1,4 +1,5 @@
 // Les deux cartes en relief : murs, meubles et objets, fondus en une seule géométrie par carte.
+import { LANES } from '../../src/maps.js';
 import { PORT } from '../../src/story-depot.js';
 import * as T from 'three';
 import { Kit } from './kit.js';
@@ -113,6 +114,9 @@ function walls(k, office) {
   } else {
     for (let i = 0; i < 9; i++) k.box(0.3, 3.4, 0.3, '#7f8b92', 3 + i * 7, 1.7, 0.1);
     for (let i = 0; i < 8; i++) k.box(3.4, 0.7, 0.06, i % 2 ? '#f2c21f' : '#d23b2d', 6.5 + i * 7, 2.4, 0.05).box(3, 0.1, 0.03, '#ffffff', 6.5 + i * 7, 2.4, 0.1);
+    for (const { axis, at } of LANES) for (const end of [0, 1]) { // passages du transpalette : rideau sombre et poteaux rayés
+      const u = at / U, tall = axis === 'y' ? (end ? 0.62 : 2.9) : 2.12; k.at(axis === 'y' ? u : end * W, 0, axis === 'y' ? end * H : u, g => { g.box(2.3, tall, 0.66, '#23292f', 0, tall / 2, end ? 0.27 : -0.27); for (let i = 0; i < 5; i++) g.box(0.03, tall, 0.68, '#59656c', -0.84 + i * 0.42, tall / 2, end ? 0.27 : -0.27); for (const s of [-1, 1]) for (let j = 0; j < Math.ceil(tall / 0.3); j++) g.box(0.18, 0.3, 0.74, j % 2 ? '#20262b' : '#f2c21f', s * 1.24, 0.15 + j * 0.3, end ? 0.27 : -0.27); }, [0, axis === 'y' ? 0 : Math.PI / 2, 0]);
+    }
     for (const x of [240, 640, 1040, 1440]) { const u = x / U; k.box(5.4, 0.9, 0.3, '#2f373c', u, 0.45, H + 0.1); for (const s of [-1, 1]) for (let j = 0; j < 4; j++) k.box(0.4, 0.24, 0.42, j % 2 ? '#20262b' : '#f2c21f', u + s * 2.8, 0.12 + j * 0.24, H - 0.05); }
   }
 }

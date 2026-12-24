@@ -1,9 +1,12 @@
 // Les deux cartes. Même taille, mêmes vagues et mêmes boss : seuls les obstacles et le décor changent.
 // harm : dégâts reçus, un peu réduits dans l'entrepôt où les allées laissent moins de place pour fuir.
 // Les obstacles arrêtent les personnages, mais on tire par-dessus.
+// Allées sans obstacle, pour les chaises à roulettes et le transpalette (traffic.js) : axe suivi, et position sur l'autre axe.
+const AISLES = [{ axis: 'x', at: 60 }, { axis: 'x', at: 1540 }, { axis: 'y', at: 230 }, { axis: 'y', at: 550 }, { axis: 'y', at: 1850 }, { axis: 'y', at: 2170 }];
+export const LANES = [{ axis: 'x', at: 112 }, { axis: 'x', at: 895 }, { axis: 'y', at: 80 }, { axis: 'y', at: 780 }, { axis: 'y', at: 1300 }];
 export const MAPS = [
-  { key: 'bureau', name: 'Open space', saved: 'le bureau est sauvé', obstacles: office() },
-  { key: 'entrepot', name: 'Entrepôt', saved: "l'entrepôt est sauvé", harm: 0.88, obstacles: warehouse() },
+  { key: 'bureau', name: 'Open space', saved: 'le bureau est sauvé', obstacles: office(), lanes: AISLES },
+  { key: 'entrepot', name: 'Entrepôt', saved: "l'entrepôt est sauvé", harm: 0.88, obstacles: warehouse(), lanes: LANES },
 ];
 export const validMap = n => Number.isInteger(n) && n >= 0 && n < MAPS.length ? n : 0;
 

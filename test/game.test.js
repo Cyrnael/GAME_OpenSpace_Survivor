@@ -11,6 +11,8 @@ import { createSound } from '../public/sound.js';
 import { EVENT, EVENTS, DRILL, startEvent, eventView } from '../src/events.js';
 import { award, STATS, TITLES } from '../src/awards.js';
 import { DEVICE } from '../src/devices.js';
+import { RIDE, RIDES, starting } from '../src/traffic.js';
+import { GAG, GAGS, planGags } from '../src/gags.js';
 
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
 // Joueur simulé : fuit les zombies proches et revient vers le centre.
@@ -470,4 +472,40 @@ test("le réseau ne s'ouvre qu'en choisissant Multijoueur", async () => {
   const [solo, a] = await join('solo'); expect(a.urls).toEqual([]); expect(await reachable()).toBe(false);
   const [multi, b] = await join('multi'); expect(b.urls).toEqual([lan.slice(0, -1)]); expect(await reachable()).toBe(true);
   solo.close(); multi.close(); host.stop();
+});
+
+// Lance tout de suite un passage dans une allée choisie.
+function launch(g, lane, dir) { g.rides = [0]; g.step(1 / 30); Object.assign(g.ride, { lane, dir, u: starting(g.map, lane, dir) }); }
+const until = (g, done, n = 900) => { while (n-- > 0 && !done()) g.step(1 / 30); return n > 0; };
+
+test('chaises à roulettes et transpalette : ils préviennent, emportent joueurs et zombies contre le mur, puis disparaissent', () => {
+  for (const m of [0, 1]) {
+    const { lanes, obstacles } = MAPS[m], { side, hurt } = RIDES[m];
+    for (const l of lanes) for (const f of obstacles) { const [a, b] = l.axis === 'x' ? [f.y, f.y + f.h] : [f.x, f.x + f.w]; expect(l.at + side <= a || l.at - side >= b).toBe(true); } // aucune allée ne traverse un meuble
+    for (const lane of lanes) for (const dir of [1, -1]) {
+      const [g, a, b] = calm(); g.map = m; const size = lane.axis === 'x' ? WORLD.w : WORLD.h, other = lane.axis === 'x' ? 'y' : 'x', spot = f => ({ [lane.axis]: dir > 0 ? size * f : size * (1 - f), [other]: lane.at });
+      Object.assign(a, spot(0.5)); Object.assign(b, { x: 1200, y: 640 }); g.zombies = []; const z = g.add(0, spot(0.6)); z.hp = z.max = 1000; z.cool = 1e9; z.stun = 1e9;
+      launch(g, lane, dir); const was = a[lane.axis]; for (let i = 0; i < 60; i++) g.step(1 / 30); expect(a[lane.axis]).toBe(was); // deux secondes pour partir
+      let flag = 0; expect(until(g, () => { flag = Math.max(flag, g.snapshot().p[0][13]); return g.ride.state === RIDE.stop; })).toBe(true);
+      expect(flag).toBe(m ? 1 : 2); for (const o of [a, z]) expect(Math.abs(o[lane.axis] - (dir > 0 ? size : 0))).toBeLessThan(70);
+      expect(a.hp).toBeCloseTo(100 - hurt * 100, 0); expect(z.hp).toBeCloseTo(400, 0); expect(b.hp).toBe(100);
+      expect(until(g, () => !g.ride)).toBe(true);
+    }
+    // Presque plus de vie : le choc ne tue pas.
+    const [g, a] = calm(); g.map = m; a.hp = 5; Object.assign(a, { x: 1200, y: lanes[0].at }); launch(g, lanes[0], 1); until(g, () => g.ride.state === RIDE.stop); expect(a.alive).toBe(true); expect(a.hp).toBeCloseTo(1, 0);
+  }
+  // Un ou deux passages par partie.
+  for (let i = 1; i < 60; i++) { const n = new Game(rng(i)).rides.length; expect(n === 1 || n === 2).toBe(true); }
+});
+
+test('surprises rares du bureau : on glisse près du photocopieur, la machine à café explose et brûle', () => {
+  const r = rng(5); let n = 0; for (let i = 0; i < 6000; i++) n += planGags(r).length; expect(n / 12000).toBeGreaterThan(0.14); expect(n / 12000).toBeLessThan(0.19);
+  { const [g, a, b] = calm(); Object.assign(a, { x: 760, y: 900 }); Object.assign(b, { x: 1500, y: 900 }); g.gags = [{ kind: GAG.copier, at: 0 }]; g.zombies = [];
+    until(g, () => g.gag?.r > 400); g.setInput(1, 1, 0); g.setInput(2, 1, 0); for (let i = 0; i < 15; i++) g.step(1 / 30); g.setInput(1, 0, 0); g.setInput(2, 0, 0); g.step(1 / 30);
+    const [ax, bx] = [a.x, b.x]; for (let i = 0; i < 10; i++) g.step(1 / 30); expect(a.x - ax).toBeGreaterThan(10); expect(b.x).toBe(bx); expect(g.snapshot().p.map(p => p[13])).toEqual([1, 0]);
+    expect(until(g, () => !g.gag)).toBe(true); const x = a.x; g.step(1 / 30); expect(a.x).toBe(x); }
+  { const [g, a, b] = calm(); Object.assign(a, { x: 1700, y: 880 }); Object.assign(b, { x: 1000, y: 640 }); g.gags = [{ kind: GAG.coffee, at: 0 }]; g.zombies = []; g.add(0, { x: 100, y: 200 }).stun = 1e9; const z = g.add(0, { x: 1745, y: 890 }); z.hp = z.max = 1000; z.stun = 1e9;
+    g.step(1 / 30); expect(a.hp).toBe(100); until(g, () => g.gag.on); expect(a.hp).toBeCloseTo(75, 0); expect(z.hp).toBeLessThan(410); for (let i = 0; i < 60; i++) g.step(1 / 30); expect(a.hp).toBeGreaterThan(50); expect(a.hp).toBeLessThan(60); expect(b.hp).toBe(100);
+    a.x = 1300; expect(until(g, () => !g.gag)).toBe(true); }
+  const [g] = calm(); g.map = 1; g.gags = [{ kind: GAG.copier, at: 0 }]; g.step(1 / 30); expect(g.gag).toBe(null); expect(GAGS.length).toBe(2); // rien de tout cela à l'entrepôt
 });

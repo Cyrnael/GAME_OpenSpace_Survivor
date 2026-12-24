@@ -29,9 +29,10 @@ function figure({ body, skin, hair, zombie, pants = zombie ? '#3f4450' : '#2b3a5
   return f;
 }
 const helmet = (h, c, brim, tilt = 0) => h.at(0, 0, 0, k => k.dome(0.47, c, 0, 0.09, 0, 1.5).tube(0.53, 0.53, 0.045, brim, 0, 0.12, 0.05).soft(0.13, 0.12, 0.72, brim, 0, 0.53, 0, 0.05), [0, 0, tilt]);
-function vest(b, c, strip) {
+function vest(b, c, strip, tie = true) {
   b.tube(0.35, 0.375, 0.46, c, 0, 0.84, 0, { scale: [1, 1, 0.82] }).tube(0.378, 0.382, 0.08, strip, 0, 0.76, 0, { scale: [1, 1, 0.83] });
-  b.soft(0.17, 0.4, 0.05, '#ffffff', 0, 0.9, 0.29, 0.02).soft(0.085, 0.36, 0.05, '#d23b2d', 0, 0.9, 0.31, 0.02);
+  if (tie) b.soft(0.17, 0.4, 0.05, '#ffffff', 0, 0.9, 0.29, 0.02).soft(0.085, 0.36, 0.05, '#d23b2d', 0, 0.9, 0.31, 0.02);
+  else b.box(0.03, 0.46, 0.03, '#20262b', 0, 0.84, 0.3).box(0.15, 0.11, 0.03, '#ffffff', 0.15, 0.95, 0.285); // fermeture et badge
 }
 const mug = (k, x, y, z, c, s = 1) => k.at(x, y, z, m => m.tube(0.085, 0.075, 0.17, c, 0, 0.085, 0).tube(0.07, 0.07, 0.01, '#4a2916', 0, 0.17, 0).ring(0.05, 0.016, c, 0.095, 0.09, 0), undefined, s);
 export { mug };
@@ -67,7 +68,27 @@ export function duck(color, zombie) {
   return f;
 }
 
-export function zombie(type, s = 0) {
+// Les zombies ordinaires de l'entrepôt : magasinier en bleu de travail, préparateur de commandes, chef d'équipe.
+function worker(type, skin) {
+  const cloth = ['#2f62ad', '#3f8f5a', '#33405a'][type], glove = ['#e8872a', '#d9dde0', '#20262b'][type];
+  const f = figure({ zombie: true, tie: false, skin, body: cloth, pants: ['#254d8a', '#5a5142', '#2a3040'][type], hair: type === 1 ? '#5b3a26' : null }), b = f.body;
+  for (const k of [f.armL, f.armR]) k.ball(0.125, glove, 0, -0.45, 0).tube(0.115, 0.115, 0.08, glove, 0, -0.36, 0);
+  if (type === 0) { // bleu de travail à bretelles, gilet jaune et casquette
+    vest(b, '#e9f03a', '#dfe6ea', false);
+    f.head(h => h.dome(0.46, '#2f62ad', 0, 0.06, -0.01, 1.42).soft(0.52, 0.05, 0.42, '#1f447c', 0, 0.14, 0.42, 0.02).box(0.2, 0.12, 0.03, '#ffffff', 0, 0.3, 0.4, { rot: [-0.5, 0, 0] }));
+  }
+  if (type === 1) { // tablier, casque antibruit
+    b.soft(0.46, 0.62, 0.06, '#7a5a38', 0, 0.76, 0.25, 0.03).box(0.26, 0.16, 0.03, '#5f4529', 0, 0.68, 0.29).box(0.05, 0.14, 0.03, '#ffd21f', 0.06, 0.76, 0.3).box(0.05, 0.12, 0.03, '#d6342a', -0.03, 0.75, 0.3); for (const u of [-1, 1]) b.box(0.05, 0.24, 0.04, '#7a5a38', u * 0.17, 1.08, 0.2, { rot: [-0.35, 0, 0] });
+    f.head(h => { h.ring(0.47, 0.045, '#20262b', 0, 0.02, 0, { arc: Math.PI }); for (const u of [-1, 1]) h.tube(0.16, 0.16, 0.13, '#d6342a', u * 0.47, -0.02, 0, { rot: [0, 0, 1.57] }); });
+  }
+  if (type === 2) { // gilet orange, casque blanc, bloc-notes
+    vest(b, '#ff8a1c', '#fff6c8', false); f.head(h => helmet(h, '#f4f6f8', '#cfd6dc', -0.16));
+    f.armL.soft(0.05, 0.44, 0.34, '#8a5a33', -0.04, -0.6, 0.12, 0.02).box(0.02, 0.34, 0.26, '#ffffff', -0.075, -0.6, 0.12);
+  }
+  return f;
+}
+// depot : tenue de magasinier, pour l'entrepôt.
+export function zombie(type, s = 0, depot = false) {
   if (type === DUCK) return duck('#c9cf6a', true);
   const skin = type === 2 ? '#86ad63' : '#93cc6b';
   if (type === PALLET) {
@@ -79,8 +100,9 @@ export function zombie(type, s = 0) {
     b.box(0.55, 0.5, 0.6, '#b98549', -0.25, 1.45, 0).box(0.09, 0.505, 0.605, '#e8cf9c', -0.25, 1.45, 0).box(0.45, 0.35, 0.55, '#c99a5e', 0.28, 1.37, 0).box(0.08, 0.355, 0.555, '#e8cf9c', 0.28, 1.37, 0).box(0.2, 0.14, 0.02, '#ffffff', -0.1, 1.38, 0.305);
     return f;
   }
-  const f = figure({ zombie: true, tie: type !== BARCODE && type !== FIVES, torn: type !== BARCODE && type !== FIVES, skin: type === BARCODE ? '#dfe3d2' : skin, body: { 0: '#5f7f95', 1: '#c9a045', 2: '#6d4f94', [TEMP]: '#5e6b73', [BARCODE]: '#f2f0e6', [DEADZONE]: '#59646b', [TERMINAL]: '#3c6a78', [FIVES]: '#f4f7f8' }[type], hair: { 0: '#3d4a33', 1: '#5b3a26', [FIVES]: '#2b2622' }[type] }), b = f.body;
-  if (type === TEMP) { vest(b, '#ff7a1c', '#fff0b0'); f.head(h => helmet(h, '#ffd21f', '#e0a008', 0.22)); }
+  if (depot && type < DUCK) return worker(type, skin);
+  const f = figure({ zombie: true, tie: !depot && type !== BARCODE && type !== FIVES, torn: type !== BARCODE && type !== FIVES, skin: type === BARCODE ? '#dfe3d2' : skin, body: { 0: '#5f7f95', 1: '#c9a045', 2: '#6d4f94', [TEMP]: '#5e6b73', [BARCODE]: '#f2f0e6', [DEADZONE]: '#59646b', [TERMINAL]: '#3c6a78', [FIVES]: '#f4f7f8' }[type], hair: { 0: '#3d4a33', 1: '#5b3a26', [FIVES]: '#2b2622' }[type] }), b = f.body;
+  if (type === TEMP) { vest(b, '#ff7a1c', '#fff0b0', !depot); f.head(h => helmet(h, '#ffd21f', '#e0a008', 0.22)); }
   if (type === BARCODE) for (const side of [0, Math.PI]) b.at(0, 0.86, 0, k => { // un grand code-barres devant et derrière
     k.soft(0.6, 0.46, 0.16, '#ffffff', 0, 0, 0.21, 0.04);
     let x = -0.25; for (const w of [0.065, 0.025, 0.045, 0.08, 0.025, 0.06, 0.04]) { k.box(w, 0.3, 0.02, '#0c0f11', x + w / 2, 0.05, 0.29); x += w + 0.0265; }

@@ -9,7 +9,7 @@ const triangles = parts => Object.entries(parts).filter(([, k]) => k.build).redu
 
 test('chaque métier, zombie et boss a sa figurine, et elle reste légère', () => {
   const all = [...JOBS.keys()].map(j => employee(j, '#3b82f6'));
-  for (let t = 0; t < FIRST_BOSS; t++) all.push(zombie(t, 0), zombie(t, 1));
+  for (let t = 0; t < FIRST_BOSS; t++) all.push(zombie(t, 0), zombie(t, 1), zombie(t, 0, true));
   for (const f of all) { expect(triangles(f)).toBeGreaterThan(100); expect(triangles(f)).toBeLessThan(2500); }
   for (let n = 0; n < ZOMBIES.length - FIRST_BOSS; n++) { const f = boss(n); expect(Object.keys(JOINTS).every(k => f[k])).toBe(true); expect(triangles(f)).toBeLessThan(4000); }
 });

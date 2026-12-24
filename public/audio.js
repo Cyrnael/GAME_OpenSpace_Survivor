@@ -70,6 +70,14 @@ export function listen(s, prev, me) {
   for (const z of s.z) if (z[5] === 4 && prev.Z.get(z[0])?.[5] !== 4) at('reboot', z[1], z[2]);
   if (s.z.length && Math.random() < 0.02) { const z = s.z[Math.random() * s.z.length | 0]; at(z[3] === DUCK ? 'quack' : 'groan', z[1], z[2]); }
   if (s.ev && !prev.ev) sound.play('event' + s.ev[0]);
+  if (s.v) { // chaises à roulettes ou transpalette
+    const [axis, lane, u, , state] = s.v, x = axis ? lane : u, y = axis ? u : lane, truck = s.map === 1;
+    if (!prev.v) sound.play('horn', { vol: truck ? 0.8 : 0.5 });
+    else if (state === 1 && prev.v[4] === 0) at(truck ? 'truck' : 'wheels', x, y);
+    else if (state === 2 && prev.v[4] === 1) at('crash', x, y);
+    else if (state === 3 && Math.random() < 0.05) at('beep', x, y, 0.7);
+  }
+  if (s.gag) { const [kind, x, y, , on] = s.gag; if (kind === 0) at('copier', x, y); else if (!on) at('whistle', x, y); }
   if (s.boss && !prev.boss) sound.play('boss', { n: s.boss[0] });
   if (!s.boss && prev.boss) sound.play('bossDown');
   if (s.lvl > prev.lvl) { sound.play('level'); xpNote = 0; } else if (s.xp > prev.xp) sound.play('xp', { n: xpNote++ });

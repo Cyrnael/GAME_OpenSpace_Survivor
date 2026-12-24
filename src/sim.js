@@ -6,6 +6,8 @@ import { UPGRADES, UP, MAX_WEAPONS, isUltimate } from './upgrades.js';
 import { JOBS, AURA } from './jobs.js';
 import { MAPS } from './maps.js';
 import { STATS, noStats } from './awards.js';
+import { planRides, stepTraffic, carried, rideView } from './traffic.js';
+import { planGags, stepGags, glide, slips, gagView } from './gags.js';
 import { EVENT, running, firstDelay, stepEvents, onGuard, eventView } from './events.js';
 
 const WEAPON_KEYS = UPGRADES.filter(u => u.weapon).map(u => u.key);
@@ -59,6 +61,7 @@ export class Game {
     this.wave = 0; this.waveLeft = 0; this.toSpawn = 0; this.spawnIn = 0; this.spawnGap = 1;
     this.time = 0; this.flowIn = 0;
     this.event = null; this.eventIn = firstDelay(); this.eventBag = [];
+    this.ride = null; this.rides = planRides(this.random); this.gag = null; this.gags = planGags(this.random);
   }
 
   get obstacles() { return MAPS[this.map].obstacles; }
@@ -139,8 +142,8 @@ export class Game {
     const alive = [];
     for (const p of this.players.values()) if (p.alive) {
       p.fast = p.rush > this.time;
-      const ghost = isUltimate(p, 'shoes'), speed = speedOf(p) * dt;
-      moveCircle(p, p.mx * speed, p.my * speed, PLAYER.r, ghost ? [] : this.obstacles);
+      const ghost = isUltimate(p, 'shoes'), speed = speedOf(p), [dx, dy] = glide(this, p, p.mx * speed, p.my * speed, dt);
+      moveCircle(p, dx, dy, PLAYER.r, ghost ? [] : this.obstacles);
       p.deep = ghost ? depth(p, this.obstacles) : 0;
       alive.push(p);
     }
@@ -172,6 +175,8 @@ export class Game {
     this.perks(alive, dt);
     fire(this, alive, dt);
     this.moveZombies(alive, dt);
+    stepGags(this, alive, dt);
+    stepTraffic(this, alive, dt);
     moveBullets(this, dt);
     this.moveHazards(alive, dt);
     moveDevices(this, alive, dt);
@@ -464,12 +469,17 @@ export class Game {
     const loss = dmg * (1 + 0.12 * p.up[UP.overtime]) * (JOBS[p.job].damage ?? 1) * p.boost * crit, real = Math.min(z.hp, loss);
     p.stats.damage += real; if (type.boss) p.stats.boss += real;
     z.hp -= loss;
-    if (z.hp > 0) return;
+    if (z.hp <= 0) this.fall(z, p);
+  }
+
+  // Un zombie n'a plus de vie. p : le joueur qui l'a touché, s'il y en a un.
+  fall(z, p) {
+    const type = ZOMBIES[z.type];
     if (type.reboot && !z.rose) { // le terminal redémarre une fois, avec la moitié de sa vie
       z.rose = true; z.hp = z.max / 2; z.down = this.time + type.reboot; z.stun = Math.max(z.stun ?? 0, z.down);
       return;
     }
-    p.kills++;
+    if (p) p.kills++;
     if (z === this.boss) return; // butin et suite gérés par bossDown
     if (this.donuts.length < DONUT.max && this.random() < DONUT.chance) this.donuts.push({ id: this.nextId++, x: z.x, y: z.y, life: DONUT.life });
     if (this.gems.length < MAX_GEMS) this.gems.push({ id: this.nextId++, x: z.x, y: z.y, v: type.xp + (z.bag ?? 0) });
@@ -577,7 +587,7 @@ export class Game {
     return {
       t: 's', phase: this.phase, wave: this.wave, left: Math.max(0, Math.ceil(this.waveLeft)), time: r(this.time),
       lvl: this.level, xp: r(Math.min(1, this.xp / this.xpNeeded()) * 100), orbit: r(this.time * ORBIT.speed * 1000) / 1000,
-      p: [...this.players.values()].map(p => [p.id, d(p.x), d(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0]),
+      p: [...this.players.values()].map(p => [p.id, d(p.x), d(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0, carried(this, p) || (slips(this, p) ? 1 : 0)]),
       z: this.zombies.map(z => [z.id, d(z.x), d(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.down > this.time ? 4 : z.stun > this.time ? 2 : z.slow > this.time ? 3 : 0, z.s ?? 0]),
       // Bilan figé à la fin : ceux qui arrivent ou partent ensuite n'y changent rien.
       board: this.phase === 'over' ? this.board ??= [...this.players.values()].map(p => [p.id, p.name, p.color, p.job, ...STATS.map(({ key }) => r(key === 'kills' ? p.kills : p.stats[key]))]) : undefined,
@@ -586,7 +596,7 @@ export class Game {
       w: this.zones.map(q => [q.id, r(q.x), r(q.y), q.r, r(q.left * 100) / 100]),
       b: this.bullets.map(b => [b.id, d(b.x), d(b.y), r(b.a * 100) / 100, b.kind, r(b.size ?? 0)]),
       g: this.gems.map(g => g.count ? [g.id, d(g.x), d(g.y), g.v, 1] : [g.id, d(g.x), d(g.y), g.v]),
-      ev: eventView(this.event),
+      ev: eventView(this.event), v: rideView(this.ride), gag: gagView(this.gag),
       d: this.devices.map(deviceView), f: fx,
       l: [...this.players.values()].flatMap(p => p.alive ? (p.beams ?? []).filter(b => b.z?.hp > 0).map(b => { const e = b.end ?? b.z; return [p.id, d(e.x), d(e.y), r(b.heat * 100)]; }) : []),
       o: this.donuts.map(o => [o.id, d(o.x), d(o.y), Math.ceil(o.life)]),
