@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.4.3 (les armes Timcod)
+OPEN SPACE SURVIVOR : version 0.5
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -17,8 +17,11 @@ ZQSD ou flèches pour bouger. Les armes attaquent toutes seules.
 Ramassez les post-it pour faire monter l'équipe de niveau. À chaque niveau, le
 jeu se met en pause et chacun choisit une amélioration (clic, ou touches 1 à 3).
 Il y a 15 armes, et chacun peut en porter 4 : essayez d'être complémentaires.
-Les donuts lâchés par les zombies rendent 30 points de santé.
+Les donuts lâchés par les zombies rendent 30 points de santé et restent 1 minute.
 Pour relever un collègue à terre, restez 2 à 3 secondes à côté de lui.
+Au bout d'une minute à terre, un joueur meurt pour le reste de la partie. Chaque
+boss battu a une chance sur deux de donner une vie au groupe : elle ramène un
+mort, ou reste en réserve pour le prochain.
 Un boss arrive toutes les 3 vagues. Battez les cinq pour gagner la partie.
 Les cercles rouges au sol annoncent une attaque : sortez-en vite.
 

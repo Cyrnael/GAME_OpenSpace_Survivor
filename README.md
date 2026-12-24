@@ -6,13 +6,14 @@
 
 ## Jouer
 
-**[Télécharger la version Windows (v0.4.3)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.4.3.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
+**[Télécharger la version Windows (v0.5)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.5.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
 
 Un joueur lance le programme sur son PC. Les autres ouvrent dans leur navigateur l'adresse affichée, sans rien installer. Le détail est dans [LISEZMOI.txt](LISEZMOI.txt).
 
 - **Déplacement :** ZQSD ou flèches. Les armes attaquent toutes seules.
 - **Niveaux :** ramassez les post-it, puis choisissez une amélioration parmi trois.
-- **Entraide :** restez à côté d'un collègue à terre pour le relever.
+- **Entraide :** restez à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
+- **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
 - **But :** battre les cinq boss, un toutes les trois vagues.
 
 ## Soutenir le jeu
@@ -45,6 +46,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.5 :** une minute pour relever un joueur, vies de groupe, niveaux affichés sur les cartes, cadre doré au niveau ultime, donuts limités à une minute, nouveaux détails sur deux boss.
 - **0.4.3 :** le premier boss s'appelle maintenant Bruno COIN-COIN.
 - **0.4.2 :** donut qui soigne, bonnet de Samuel corrigé, barbe et lunettes.
 - **0.4.1 :** une icône pour chaque arme et chaque bonus.

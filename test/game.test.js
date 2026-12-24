@@ -42,10 +42,42 @@ test('les zombies contournent les meubles et atteignent un joueur', () => {
   }
 });
 
-test('un joueur à terre revient à la vague suivante', () => {
-  const g = new Game(rng(5)); const a = g.addPlayer(1, 'A', 0), b = g.addPlayer(2, 'B', 1); g.start();
-  b.alive = false; b.hp = 0; a.hp = 50; g.nextWave();
-  expect(b.alive).toBe(true); expect(b.hp).toBe(50); expect(a.hp).toBe(75);
+function calm(seed = 5) { // deux joueurs éloignés, sans menace
+  const g = new Game(rng(seed)); const a = g.addPlayer(1, 'A', 0), b = g.addPlayer(2, 'B', 1); g.start();
+  g.toSpawn = 0; g.waveLeft = 1e9; g.level = 999; a.up.fill(0); b.up.fill(0);
+  g.zombies = [{ id: 1, type: 0, x: 30, y: 30, hp: 1e9, max: 1e9, cool: 1e9 }];
+  Object.assign(a, { x: 1200, y: 640 }); Object.assign(b, { x: 700, y: 640 });
+  return [g, a, b, s => { for (let i = 0; i < s * 30; i++) { g.zombies.forEach(z => { z.x = z.y = 30; }); g.step(1 / 30); } }];
+}
+
+test('à terre une minute, puis mort ; la vague suivante et une reconnexion ne ramènent personne', () => {
+  const [g, a, b, run] = calm();
+  a.hp = 50; g.hurt(b, 1e4); g.nextWave(); g.toSpawn = 0; g.waveLeft = 1e9;
+  expect(b.alive).toBe(false); expect(a.hp).toBe(75);
+  run(55); expect(b.dead).toBe(false); expect(g.team).toBe(2);
+  g.removePlayer(2); const c = g.addPlayer(3, 'B', 1); expect(c.alive).toBe(false); expect(c.down).toBeLessThan(6);
+  run(6); expect(c.dead).toBe(true); expect(g.team).toBe(1);
+  Object.assign(a, { x: c.x, y: c.y }); run(5); expect(c.alive).toBe(false);
+  g.removePlayer(3); expect(g.addPlayer(4, 'B', 1).dead).toBe(true);
+  g.start(); g.phase = 'over'; g.start(); expect([...g.players.values()].every(p => p.alive && !p.dead)).toBe(true);
+});
+
+test('une vie du groupe ramène un mort, ou sauve la partie quand tout le monde tombe', () => {
+  let [g, a, b, run] = calm();
+  g.lives = 1; g.hurt(b, 1e4); run(61); expect(b.alive).toBe(true); expect(g.lives).toBe(0); expect(b.x).toBe(a.x);
+  [g, a, b, run] = calm(); g.lives = 1; g.hurt(a, 1e4); g.hurt(b, 1e4); run(0.1);
+  expect(g.phase).toBe('play'); expect([a, b].filter(p => p.alive).length).toBe(1); expect(g.lives).toBe(0);
+  g.hurt(a, 1e4); expect(a.alive).toBe(true); // protégé juste après son retour
+  run(2.1); g.hurt(a, 1e4); g.hurt(b, 1e4); run(0.1); expect(g.phase).toBe('over');
+  // Boss battu : une chance sur deux, et la vie sert tout de suite s'il y a un mort.
+  let won = 0;
+  for (let i = 1; i <= 400; i++) { [g, a, b] = calm(i * 7919); g.boss = { type: 4, x: 500, y: 500 }; if (i % 2) { b.alive = false; b.dead = true; } g.bossDown(); if (i % 2 ? b.alive : g.lives === 1) won++; }
+  expect(won).toBeGreaterThan(160); expect(won).toBeLessThan(240);
+});
+
+test('un donut disparaît au bout d’une minute', () => {
+  const [g, , , run] = calm(); g.donuts = [{ id: 9, x: 300, y: 1000, life: 60 }];
+  run(59); expect(g.donuts.length).toBe(1); run(1.5); expect(g.donuts.length).toBe(0);
 });
 
 test("l'expérience ouvre un choix en pause, limité à 4 armes, avec choix automatique", () => {
@@ -107,10 +139,10 @@ test('les donuts tombent rarement et soignent seulement un joueur blessé', () =
   for (let i = 0; i < 5000; i++) { g.donuts = []; g.gems = []; g.hit({ type: 0, x: 0, y: 0, hp: 1 }, 5, a); n += g.donuts.length; }
   expect(n).toBeGreaterThan(60); expect(n).toBeLessThan(145);
   g.gems = []; g.zombies = [{ id: 1, type: 0, x: 30, y: 30, hp: 1e6, max: 1e6, cool: 0 }];
-  Object.assign(a, { x: 700, y: 460 }); Object.assign(b, { x: 1000, y: 460 }); g.donuts = [{ id: 5, x: 700, y: 460 }];
+  Object.assign(a, { x: 700, y: 460 }); Object.assign(b, { x: 1000, y: 460 }); g.donuts = [{ id: 5, x: 700, y: 460, life: 60 }];
   g.step(1 / 30); expect(g.donuts.length).toBe(1);
   a.hp = 50; g.step(1 / 30); expect(a.hp).toBe(80); expect(g.donuts.length).toBe(0);
-  a.hp = 90; g.donuts = [{ id: 6, x: 700, y: 460 }]; g.step(1 / 30); expect(a.hp).toBe(100);
+  a.hp = 90; g.donuts = [{ id: 6, x: 700, y: 460, life: 60 }]; g.step(1 / 30); expect(a.hp).toBe(100);
 });
 
 test('chaque arme et chaque bonus a son icône', () => {

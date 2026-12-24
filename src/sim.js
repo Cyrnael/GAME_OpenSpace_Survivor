@@ -8,7 +8,9 @@ const CELL = 40, GW = WORLD.w / CELL, GH = WORLD.h / CELL;
 const MAX_ZOMBIES = 250;
 const WAVE_TIME = 28, SPAWN_TIME = 18, REST_HEAL = 25;
 // Donut : chance qu'un zombie en lâche un, soin rendu, nombre maximal au sol.
-const DONUT = { chance: 0.02, heal: 30, max: 12 };
+const DONUT = { chance: 0.02, heal: 30, max: 12, life: 60 };
+// Un joueur à terre meurt au bout de DOWN_TIME secondes. Un boss battu peut donner une vie au groupe.
+const DOWN_TIME = 60, LIFE_CHANCE = 0.5, SAFE_TIME = 2;
 const PICK_TIME = 15, MAX_GEMS = 200;
 export const REVIVE = { range: 65, time: 2.5 };
 
@@ -32,11 +34,15 @@ export class Game {
 
   clear() {
     this.zombies = []; this.bullets = []; this.gems = []; this.devices = []; this.rings = []; this.fx = []; this.donuts = [];
+    this.lives = 0; this.gone = new Map();
     this.shots = []; this.zones = []; this.boss = null; this.won = false;
     this.level = 1; this.xp = 0; this.pending = 0; this.choice = null;
     this.wave = 0; this.waveLeft = 0; this.toSpawn = 0; this.spawnIn = 0; this.spawnGap = 1;
     this.time = 0; this.flowIn = 0;
   }
+
+  // Joueurs encore en vie, debout ou à terre : la difficulté dépend d'eux seuls.
+  get team() { let n = 0; for (const p of this.players.values()) if (!p.dead) n++; return Math.max(1, n); }
 
   addPlayer(id, name, color) {
     const p = { id, name, color, mx: 0, my: 0, kills: 0 };
@@ -44,10 +50,16 @@ export class Game {
     this.players.set(id, p);
     // Arrivée en cours de partie : autant d'améliorations que l'équipe, tirées au sort.
     if (this.phase === 'play') for (let i = 1; i < this.level; i++) this.apply(p, this.offer(p)[0]);
+    // Se reconnecter ne redonne pas de vie : on revient dans l'état où l'on était parti.
+    const left = this.gone.get(name);
+    if (left) { this.gone.delete(name); Object.assign(p, left); }
     return p;
   }
 
-  removePlayer(id) { this.players.delete(id); this.choice?.offers.delete(id); if (!this.players.size) { this.phase = 'lobby'; this.clear(); } }
+  removePlayer(id) {
+    const q = this.players.get(id);
+    if (q && !q.alive && this.phase === 'play') this.gone.set(q.name, { x: q.x, y: q.y, hp: 0, alive: false, dead: q.dead, down: q.down });
+    this.players.delete(id); this.choice?.offers.delete(id); if (!this.players.size) { this.phase = 'lobby'; this.clear(); } }
 
   reset(p) {
     p.up = new Array(UPGRADES.length).fill(0); p.up[UP.gun] = 1;
@@ -59,7 +71,7 @@ export class Game {
     const a = this.random() * Math.PI * 2;
     p.x = WORLD.w / 2 + Math.cos(a) * 220; p.y = WORLD.h / 2 + Math.sin(a) * 160;
     moveCircle(p, 0, 0, PLAYER.r);
-    p.hp = p.maxHp; p.alive = true; p.aim = 0; p.revive = 0;
+    p.hp = p.maxHp; p.alive = true; p.dead = false; p.down = DOWN_TIME; p.safe = 0; p.aim = 0; p.revive = 0;
   }
 
   setInput(id, x, y) {
@@ -80,18 +92,16 @@ export class Game {
   nextWave() {
     this.wave++;
     this.waveLeft = WAVE_TIME;
-    this.toSpawn = Math.round((8 + 5 * this.wave) * (0.45 + 0.55 * this.players.size));
+    this.toSpawn = Math.round((8 + 5 * this.wave) * (0.45 + 0.55 * this.team));
     const n = this.wave / BOSS_EVERY - 1;
     this.bossDue = Number.isInteger(n) && n < BOSSES.length ? n : -1;
     if (this.bossDue >= 0) this.toSpawn = Math.ceil(this.toSpawn / 2);
     this.spawnGap = SPAWN_TIME / this.toSpawn;
     this.spawnIn = 0;
     for (const g of this.gems) g.fly = true; // les post-it oubliés rejoignent l'équipe
-    // Entre deux vagues : soin partiel, et les joueurs éliminés reviennent.
-    const buddy = [...this.players.values()].find(p => p.alive);
+    // Entre deux vagues : soin partiel pour ceux qui sont debout.
     for (const p of this.players.values()) {
       if (p.alive) p.hp = Math.min(p.maxHp, p.hp + REST_HEAL);
-      else if (buddy) { this.place(p); p.x = buddy.x; p.y = buddy.y; p.hp = p.maxHp / 2; }
     }
   }
 
@@ -105,7 +115,12 @@ export class Game {
     }
     if (this.phase !== 'play') return;
     this.time += dt;
-    if (!alive.length) { this.phase = 'over'; return; }
+    if (!alive.length) {
+      // Plus personne debout : une vie de réserve peut encore sauver la partie.
+      const p = [...this.players.values()].sort((a, b) => a.dead - b.dead)[0];
+      if (this.lives > 0) this.useLife(p); else this.phase = 'over';
+      return;
+    }
 
     this.waveLeft -= dt;
     this.spawnIn -= dt;
@@ -116,7 +131,7 @@ export class Game {
     if (this.bossDue >= 0) this.spawnBoss(alive);
     if (this.boss) {
       // La vague dure tant que le boss est debout, avec des renforts réguliers.
-      if (this.waveLeft <= 0) { this.waveLeft = 8; this.toSpawn = Math.round(2 + 1.4 * this.players.size); this.spawnGap = 0.5; this.spawnIn = 0; }
+      if (this.waveLeft <= 0) { this.waveLeft = 8; this.toSpawn = Math.round(2 + 1.4 * this.team); this.spawnGap = 0.5; this.spawnIn = 0; }
     } else if (this.waveLeft <= 0 || (!this.toSpawn && !this.zombies.length)) this.nextWave();
 
     this.flowIn -= dt;
@@ -158,14 +173,14 @@ export class Game {
   add(type, at) {
     if (this.zombies.length >= MAX_ZOMBIES) return;
     const hp = ZOMBIES[type].hp * (1 + 0.1 * (this.wave - 1) + 0.04 * (this.wave - 1) ** 2)
-      * (1 + 0.2 * Math.max(0, this.players.size - 4)); // le nombre de zombies est plafonné : les grandes équipes en ont de plus solides
+      * (1 + 0.2 * Math.max(0, this.team - 4)); // le nombre de zombies est plafonné : les grandes équipes en ont de plus solides
     this.zombies.push({ id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0 });
   }
 
   // --- Boss ------------------------------------------------------------------
   spawnBoss(alive) {
     const type = FIRST_BOSS + this.bossDue, at = this.edge(alive, 60);
-    const hp = ZOMBIES[type].hp * (0.35 + 0.65 * this.players.size);
+    const hp = ZOMBIES[type].hp * (0.35 + 0.65 * this.team);
     this.boss = { id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0, next: 3, step: 0, warn: 0, dash: 0 };
     this.zombies.push(this.boss);
     this.bossDue = -1;
@@ -179,6 +194,12 @@ export class Game {
     const v = Math.ceil(this.xpNeeded() / 10);
     for (let i = 0; i < 10; i++) this.gems.push({ id: this.nextId++, x: b.x + Math.cos(i * 0.63) * 45, y: b.y + Math.sin(i * 0.63) * 45, v });
     for (const p of this.players.values()) if (p.alive) p.hp = p.maxHp;
+    if (this.random() < LIFE_CHANCE) {
+      this.lives++;
+      this.fx.push(['+', 0]);
+      const dead = [...this.players.values()].find(p => p.dead);
+      if (dead) this.useLife(dead);
+    }
     this.toSpawn = 0; this.waveLeft = 6;
   }
 
@@ -190,7 +211,7 @@ export class Game {
     if (z.next > 0) return false;
     const [name, delay] = t.attacks[z.step++ % t.attacks.length];
     z.next = delay;
-    const aim = Math.atan2(p.y - z.y, p.x - z.x), n = this.players.size;
+    const aim = Math.atan2(p.y - z.y, p.x - z.x), n = this.team;
     const shoot = (a, speed) => this.shots.push({ id: this.nextId++, x: z.x, y: z.y, a, speed, kind: t.shot, life: 4, dmg: t.dmg * 0.5 });
     if (name === 'fan') for (let i = -2; i <= 2; i++) shoot(aim + i * 0.22, 270);
     if (name === 'ring') for (let i = 0; i < 14; i++) shoot(aim + (i + 0.5) * Math.PI / 7, 215);
@@ -212,8 +233,9 @@ export class Game {
   }
 
   hurt(p, dmg) {
+    if (p.safe > this.time) return;
     p.hp -= dmg;
-    if (p.hp <= 0) { p.hp = 0; p.alive = false; }
+    if (p.hp <= 0) { p.hp = 0; p.alive = false; p.down = DOWN_TIME; p.revive = 0; }
   }
 
   // Projectiles des boss et zones annoncées au sol.
@@ -246,7 +268,7 @@ export class Game {
   }
 
   // --- Niveaux ---------------------------------------------------------------
-  xpNeeded() { return Math.round((6 + 5 * this.level) * (0.4 + 0.6 * this.players.size)); }
+  xpNeeded() { return Math.round((6 + 5 * this.level) * (0.4 + 0.6 * this.team)); }
 
   offer(p) {
     const weapons = UPGRADES.filter((u, i) => u.weapon && p.up[i]).length;
@@ -292,6 +314,7 @@ export class Game {
   collect(alive, dt) {
     // Un joueur en pleine forme laisse le donut au sol pour un collègue blessé.
     this.donuts = this.donuts.filter(o => {
+      if ((o.life -= dt) <= 0) return false;
       const p = nearest(o, alive.filter(q => q.alive && q.hp < q.maxHp), 34);
       if (!p) return true;
       p.hp = Math.min(p.maxHp, p.hp + DONUT.heal);
@@ -312,15 +335,34 @@ export class Game {
     while (this.xp >= this.xpNeeded()) { this.xp -= this.xpNeeded(); this.level++; this.pending++; }
   }
 
-  // Un collègue debout qui reste à côté d'un joueur à terre le relève.
+  // Un collègue debout qui reste à côté d'un joueur à terre le relève. Passé une minute, il meurt.
   rescue(dt) {
     const all = [...this.players.values()];
     for (const p of all) {
-      if (p.alive) continue;
+      if (p.alive || p.dead) continue;
       const helpers = all.filter(o => o.alive && Math.hypot(o.x - p.x, o.y - p.y) < REVIVE.range).length;
-      p.revive = helpers ? p.revive + helpers * dt / REVIVE.time : Math.max(0, p.revive - dt / REVIVE.time);
-      if (p.revive >= 1) { p.revive = 0; p.alive = true; p.hp = p.maxHp / 2; }
+      if (helpers) p.revive += helpers * dt / REVIVE.time;
+      else { p.revive = Math.max(0, p.revive - dt / REVIVE.time); p.down -= dt; }
+      if (p.revive >= 1) this.stand(p);
+      else if (p.down <= 0) {
+        p.dead = true; p.revive = 0;
+        this.fx.push(['x', p.id]);
+        if (this.lives > 0) this.useLife(p);
+      }
     }
+  }
+
+  stand(p) {
+    Object.assign(p, { alive: true, dead: false, down: DOWN_TIME, revive: 0, hp: p.maxHp / 2, safe: this.time + SAFE_TIME });
+  }
+
+  // Dépense une vie du groupe : le joueur revient à côté d'un collègue debout.
+  useLife(p) {
+    this.lives--;
+    const buddy = [...this.players.values()].find(o => o.alive);
+    if (buddy) { p.x = buddy.x; p.y = buddy.y; }
+    this.stand(p);
+    this.fx.push(['r', p.id]);
   }
 
   hit(z, dmg, p) {
@@ -329,7 +371,7 @@ export class Game {
     if (z.hp > 0) return;
     p.kills++;
     if (z === this.boss) return; // butin et suite gérés par bossDown
-    if (this.donuts.length < DONUT.max && this.random() < DONUT.chance) this.donuts.push({ id: this.nextId++, x: z.x, y: z.y });
+    if (this.donuts.length < DONUT.max && this.random() < DONUT.chance) this.donuts.push({ id: this.nextId++, x: z.x, y: z.y, life: DONUT.life });
     if (this.gems.length < MAX_GEMS) this.gems.push({ id: this.nextId++, x: z.x, y: z.y, v: ZOMBIES[z.type].xp });
     else this.gems[(this.random() * MAX_GEMS) | 0].v += ZOMBIES[z.type].xp;
   }
@@ -384,16 +426,16 @@ export class Game {
     return {
       t: 's', phase: this.phase, wave: this.wave, left: Math.max(0, Math.ceil(this.waveLeft)), time: r(this.time),
       lvl: this.level, xp: r(Math.min(1, this.xp / this.xpNeeded()) * 100), orbit: r(this.time * ORBIT.speed * 100) / 100,
-      p: [...this.players.values()].map(p => [p.id, r(p.x), r(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up]),
+      p: [...this.players.values()].map(p => [p.id, r(p.x), r(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0]),
       z: this.zombies.map(z => [z.id, r(z.x), r(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.stun > this.time ? 2 : z.slow > this.time ? 3 : 0]),
-      won: this.won, boss: this.boss && [this.boss.type - FIRST_BOSS, Math.ceil(Math.max(0, this.boss.hp / this.boss.max) * 100)],
+      won: this.won, lives: this.lives, boss: this.boss && [this.boss.type - FIRST_BOSS, Math.ceil(Math.max(0, this.boss.hp / this.boss.max) * 100)],
       h: this.shots.map(s => [s.id, r(s.x), r(s.y), r(s.a * 100) / 100, s.kind]),
       w: this.zones.map(q => [q.id, r(q.x), r(q.y), q.r, r(q.left * 100) / 100]),
       b: this.bullets.map(b => [b.id, r(b.x), r(b.y), r(b.a * 100) / 100, b.kind]),
       g: this.gems.map(g => [g.id, r(g.x), r(g.y), g.v]),
       d: this.devices.map(deviceView), f: fx,
       l: [...this.players.values()].flatMap(p => p.alive ? (p.beams ?? []).filter(b => b.z?.hp > 0).map(b => [p.id, r(b.z.x), r(b.z.y), r(b.heat * 100)]) : []),
-      o: this.donuts.map(o => [o.id, r(o.x), r(o.y)]),
+      o: this.donuts.map(o => [o.id, r(o.x), r(o.y), Math.ceil(o.life)]),
       e: rings,
       c: c && { left: Math.ceil(c.left), o: [...c.offers] },
     };

@@ -29,7 +29,7 @@ function receive(m) {
   if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c]) => [id, { name: n, color: COLORS[c] }])); renderLobby(); }
   if (m.t !== 's') return;
   const s = { at: performance.now(), ...m, P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d) };
-  for (const f of m.f) fx.push({ f, life: f[0] === 'h' ? 0.9 : 0.3 });
+  for (const f of m.f) if (!news(f)) fx.push({ f, life: f[0] === 'h' ? 0.9 : 0.3 });
   for (const [x, y, r, danger] of m.e) rings.push({ x, y, r, danger, life: 0.35 });
   const prev = snaps.at(-1);
   if (prev) for (const z of prev.z) if (!s.Z.has(z[0]) && m.phase === 'play') for (let n = z[3] >= FIRST_BOSS ? 8 : 1; n--;) splat(z[1], z[2], ZOMBIES[z[3]].r);
@@ -70,6 +70,18 @@ function renderLobby() {
   }
 }
 const clock = t => `${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')} s`;
+// Annonces : vie gagnée (+), joueur mort (x), joueur revenu (r).
+let newsTimer, newsLines = [];
+function news([kind, id]) {
+  if (!'+xr'.includes(kind)) return false;
+  const who = roster.get(id)?.name ?? 'Un collègue';
+  newsLines.push(kind === '+' ? 'Le boss lâche une vie bonus pour le groupe !' : kind === 'x' ? (id === me ? "Tu n'as pas survécu." : `${who} n'a pas survécu.`) : id === me ? 'Tu reviens grâce à une vie du groupe !' : `${who} revient grâce à une vie du groupe !`);
+  newsLines = newsLines.slice(-3);
+  $('news').textContent = newsLines.join('\n'); $('news').hidden = false;
+  clearTimeout(newsTimer); newsTimer = setTimeout(() => { newsLines = []; $('news').hidden = true; }, 4500);
+  return true;
+}
+
 // Choix d'une amélioration : tout le monde est en pause pendant ce temps.
 let choiceKey = '';
 function choice(s) {
@@ -82,10 +94,12 @@ function choice(s) {
   choiceKey = key;
   $('choice-title').textContent = mineOffers ? `Niveau ${s.lvl} : choisis ta prime` : 'Choix enregistré';
   $('cards').replaceChildren(...(mineOffers ?? []).map((u, i) => {
-    const b = document.createElement('button'), n = document.createElement('strong'), l = document.createElement('span'), t = document.createElement('span'), lvl = up?.[u] ?? 0;
+    const b = document.createElement('button'), n = document.createElement('strong'), l = document.createElement('span'), t = document.createElement('span'), lvl = up?.[u] ?? 0, max = UPGRADES[u].max, last = lvl + 1 === max;
     n.textContent = UPGRADES[u].name; t.textContent = describe(UPGRADES[u], lvl + 1);
-    l.className = 'lvl'; l.textContent = `${i + 1} · ` + (u === UP.snack ? 'Soin' : lvl ? `Niveau ${lvl + 1}` : UPGRADES[u].weapon ? 'Nouvelle arme' : 'Nouveau');
-    b.style.borderTopColor = UPGRADES[u].color; b.append(icon(UPGRADES[u].key), l, n, t);
+    l.className = 'lvl'; l.textContent = `${i + 1} · ` + (u === UP.snack ? 'Soin' : last ? 'Niveau ultime' : lvl ? 'Amélioration' : UPGRADES[u].weapon ? 'Nouvelle arme' : 'Nouveau bonus');
+    if (!last) b.style.borderTopColor = UPGRADES[u].color; b.append(icon(UPGRADES[u].key), l, n, t);
+    b.classList.toggle('ultimate', last);
+    if (u !== UP.snack) b.append(steps(lvl + 1, max));
     b.onclick = () => send({ t: 'pick', i });
     return b;
   }));
@@ -105,28 +119,38 @@ function bossHud(s) {
   $('intro').style.borderColor = info.color; $('intro').hidden = false;
   clearTimeout(introTimer); introTimer = setTimeout(() => { $('intro').hidden = true; }, 3500);
 }
+// « 3 sur 6 », avec une case par niveau ; la case du niveau proposé est mise en avant.
+function steps(at, max) {
+  const box = document.createElement('span'), bar = document.createElement('span'), text = document.createElement('span');
+  box.className = 'steps'; bar.className = 'pips'; bar.setAttribute('aria-hidden', 'true'); text.textContent = `${at} sur ${max}`;
+  for (let i = 1; i <= max; i++) { const pip = document.createElement('i'); pip.className = i < at ? 'had' : i === at ? 'next' : ''; bar.append(pip); }
+  box.append(bar, text);
+  return box;
+}
+
 let hudKey = '';
 function hud(s) {
   bossHud(s);
-  const key = JSON.stringify([s.phase, s.wave, s.left, s.lvl, s.xp, roster.size, !!s.boss, s.p.map(p => [p[0], p[3], p[6], p[8], p[9]])]);
+  const key = JSON.stringify([s.phase, s.wave, s.left, s.lvl, s.xp, roster.size, !!s.boss, s.lives, s.p.map(p => [p[0], p[3], p[6], p[8], p[9], p[10]])]);
   if (key === hudKey) return;
   hudKey = key;
   $('wave').textContent = s.boss ? `Vague ${s.wave} · battez le boss !` : `Vague ${s.wave} · prochaine dans ${s.left} s`;
   $('team').replaceChildren(...s.p.map(p => {
     const li = person(p[0]), k = document.createElement('span'), bar = document.createElement('div'), fill = document.createElement('i');
-    k.textContent = p[6]; bar.className = 'bar';
+    k.textContent = p[10] === -1 ? 'R.I.P.' : p[10] > 0 ? `à terre ${p[10]} s` : p[6]; bar.className = 'bar';
     fill.style.width = p[3] + '%'; fill.style.background = p[3] > 35 ? '#5fd08a' : '#ff6b57';
     bar.append(fill); li.append(k, bar);
-    li.style.opacity = p[4] ? 1 : 0.5;
+    li.style.opacity = p[10] === -1 ? 0.45 : 1; if (p[10] > 0) k.style.color = '#ff9a8a';
     return li;
   }));
+  $('lives').textContent = `♥ ${s.lives} vie${s.lives > 1 ? 's' : ''} de groupe`; $('lives').hidden = !s.lives;
   const p = s.P.get(me);
   $('xp').firstElementChild.style.width = s.xp + '%'; $('level').textContent = `Niveau ${s.lvl}`;
   $('gear').replaceChildren(...UPGRADES.flatMap((u, i) => {
     if (!p?.[9][i] || i === UP.snack) return [];
-    const li = document.createElement('li'); li.append(icon(u.key), `${u.name} ${p[9][i]}`); return [li];
+    const li = document.createElement('li'); const full = p[9][i] === u.max; li.append(icon(u.key), `${u.name} ${full ? 'MAX' : `${p[9][i]}/${u.max}`}`); li.classList.toggle('full', full); return [li];
   }));
-  note(s.phase === 'play' && p && !p[4] ? p[8] ? `On te relève… ${p[8]} %` : `Tu es à terre. Un collègue peut te relever en restant à côté de toi. ${s.boss ? 'Sinon, retour après le boss.' : `Sinon, retour dans ${s.left} s.`}` : '');
+  note(s.phase !== 'play' || !p || p[4] ? '' : p[10] === -1 ? "Tu n'as pas survécu. Si l'équipe bat un boss, il a une chance sur deux de donner une vie." : p[8] ? `On te relève… ${p[8]} %` : `Tu es à terre. Un collègue a ${p[10]} s pour te relever, en restant à côté de toi.`);
 }
 $('name').value = localStorage.getItem('nom') ?? '';
 $('name').focus();
@@ -211,7 +235,7 @@ function person2d(x, y, r, body, skin, hair, walk, right) {
   g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-r * 0.2, -r * 0.3); g.lineTo(r * 0.3, -r * 0.3); g.lineTo(r * 0.05, r * 0.2); g.fill();
   box(g, -r * 0.02, -r * 0.25, r * 0.15, r * 0.6, 1, '#a52d20');
   disc(g, 0, -r * 0.75, r * 0.58, skin);
-  g.fillStyle = hair; g.beginPath(); g.arc(0, -r * 0.8, r * 0.6, Math.PI * 0.95, Math.PI * 1.95); g.fill();
+  if (hair) { g.fillStyle = hair; g.beginPath(); g.arc(0, -r * 0.8, r * 0.6, Math.PI * 0.95, Math.PI * 1.95); g.fill(); }
   disc(g, r * 0.12, -r * 0.7, r * 0.09, '#1c2226'); disc(g, r * 0.4, -r * 0.7, r * 0.09, '#1c2226');
   g.restore();
 }
@@ -236,7 +260,7 @@ function boss2d(x, y, n, now, right, charging) {
   const r = BOSSES[n].r, f = right ? 1 : -1, bob = Math.sin(now / 180) * 2;
   if (charging) x += (Math.random() - 0.5) * 7;
   if (n === 4) { g.fillStyle = '#4b1f33'; g.beginPath(); g.moveTo(x - r * 0.5, y - r * 0.4); g.lineTo(x + r * 0.5, y - r * 0.4); g.lineTo(x + r * 1.05, y + r * 0.95); g.lineTo(x - r * 1.05, y + r * 0.95); g.fill(); }
-  person2d(x, y, r, ['#d9a514', '#31508f', '#66733f', '#357b88', '#332a45'][n], ['#9cc06f', '#a9c79a', '#c2c79c', '#93c3b4', '#a99bc4'][n], ['#5a4a2a', '#22262e', '#6b6356', '#e6e6e6', '#201828'][n], now / 160, right);
+  person2d(x, y, r, ['#d9a514', '#31508f', '#66733f', '#357b88', '#332a45'][n], ['#9cc06f', '#a9c79a', '#c2c79c', '#93c3b4', '#a99bc4'][n], ['#5a4a2a', '#22262e', '#6b6356', '#e6e6e6', null][n], now / 160, right);
   for (const e of [0.12, 0.4]) disc(g, x + f * r * e, y - r * 0.7, r * 0.1, charging ? '#ffea00' : '#e0282e');
   g.save(); g.translate(x, y);
   if (n === 0) { // bouée canard et canard sur la tête
@@ -247,6 +271,10 @@ function boss2d(x, y, n, now, right, charging) {
     box(g, -r * 0.8, -r * 0.95, r * 0.24, r * 0.4, 4, '#1c2226'); box(g, r * 0.56, -r * 0.95, r * 0.24, r * 0.4, 4, '#1c2226');
     g.scale(f, 1); g.fillStyle = '#e8614d'; g.beginPath(); g.moveTo(r * 0.55, r * 0.1); g.lineTo(r * 1.35, -r * 0.3); g.lineTo(r * 1.35, r * 0.65); g.lineTo(r * 0.55, r * 0.35); g.fill();
   } else if (n === 2) { // os dans les cheveux, os rongé en main
+    g.save(); g.scale(f, 1); // barbe brune en pointe et moustache
+    g.fillStyle = '#4a3a2c'; g.beginPath(); g.moveTo(-r * 0.5, -r * 0.66); g.quadraticCurveTo(-r * 0.5, -r * 0.1, r * 0.05, r * 0.3); g.quadraticCurveTo(r * 0.6, -r * 0.1, r * 0.56, -r * 0.6);
+    g.quadraticCurveTo(r * 0.45, -r * 0.47, r * 0.27, -r * 0.5); g.quadraticCurveTo(-r * 0.2, -r * 0.46, -r * 0.5, -r * 0.66); g.fill();
+    g.strokeStyle = '#e9dcc4'; g.lineWidth = 3; g.beginPath(); g.moveTo(r * 0.13, -r * 0.3); g.lineTo(r * 0.42, -r * 0.32); g.stroke(); g.restore();
     bone(0, -r * 1.35, 0.25, r * 1.1); bone(f * r * 0.95, r * 0.15, -0.7 * f, r * 1.05);
   } else if (n === 3) { // bonnet de nuit, lunettes, barbe et tasse géante
     g.scale(f, 1); // dessiné tourné vers la droite, puis retourné d'un bloc
@@ -260,9 +288,11 @@ function boss2d(x, y, n, now, right, charging) {
     disc(g, -r * 1.1, -r * 1.2 + bob, r * 0.17, '#fff'); box(g, -r * 0.68, -r * 1.1, r * 1.36, r * 0.22, 5, '#eef1ff');
     box(g, r * 0.67, -r * 0.05, r * 0.56, r * 0.6, 4, '#fff'); box(g, r * 0.73, -r * 0.05, r * 0.44, r * 0.14, 2, '#5a3420');
   } else { // couronne et sceptre
-    g.fillStyle = '#f0c53a'; g.beginPath(); g.moveTo(-r * 0.58, -r * 1.12);
-    for (const [u, v] of [[-0.66, -1.75], [-0.28, -1.4], [0, -1.9], [0.28, -1.4], [0.66, -1.75], [0.58, -1.12]]) g.lineTo(u * r, v * r);
-    g.fill(); disc(g, 0, -r * 1.3, r * 0.1, '#d8304a');
+    // Crâne chauve et brillant, avec une petite couronne posée de travers.
+    g.fillStyle = '#ffffff8c'; g.beginPath(); g.ellipse(f * r * 0.24, -r * 1.12, r * 0.17, r * 0.08, f * 0.5, 0, 7); g.fill();
+    g.save(); g.translate(-f * r * 0.24, -r * 1.24); g.rotate(-f * 0.32); g.fillStyle = '#f0c53a'; g.beginPath(); g.moveTo(-r * 0.32, 0);
+    for (const [u, v] of [[-0.38, -0.42], [-0.16, -0.2], [0, -0.52], [0.16, -0.2], [0.38, -0.42], [0.32, 0]]) g.lineTo(u * r, v * r);
+    g.fill(); disc(g, 0, -r * 0.12, r * 0.07, '#d8304a'); g.restore();
     box(g, f * r * 0.98 - 3, -r * 0.6, 6, r * 1.5, 3, '#f0c53a'); disc(g, f * r * 0.98, -r * 0.7, r * 0.2, '#eee7d5'); disc(g, f * r * 0.98 - 4, -r * 0.72, 2.5, '#1c2226'); disc(g, f * r * 0.98 + 4, -r * 0.72, 2.5, '#1c2226');
   }
   g.restore();
@@ -330,6 +360,11 @@ function drone(x, y, now, ground) {
   g.strokeStyle = '#2b3338'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 18, y - 6); g.lineTo(x + 18, y + 6); g.moveTo(x + 18, y - 6); g.lineTo(x - 18, y + 6); g.stroke();
   for (const [u, v] of [[-18, -6], [18, -6], [-18, 6], [18, 6]]) { g.fillStyle = '#dfe9ee99'; g.beginPath(); g.ellipse(x + u, y + v - 2, 11, 4, 0, 0, 7); g.fill(); }
   box(g, x - 9, y - 7, 18, 13, 5, '#4a5b8c'); disc(g, x, y, 3, '#ff4a3a');
+}
+function tomb(x, y, color) {
+  g.fillStyle = '#0003'; g.beginPath(); g.ellipse(x, y + 15, 19, 7, 0, 0, 7); g.fill();
+  box(g, x - 14, y - 18, 28, 33, [14, 14, 3, 3], '#aeb7bc'); box(g, x - 10, y - 14, 20, 26, [10, 10, 2, 2], '#c9d0d4'); box(g, x - 17, y + 11, 34, 6, 2, color);
+  g.font = '800 9px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.fillStyle = '#39434a'; g.fillText('R.I.P.', x, y + 1);
 }
 function wrap(x, y, r, held) { // film étirable autour d'un zombie
   g.globalAlpha = held ? 0.65 : 0.35; g.strokeStyle = '#dff6ff'; g.lineWidth = 3;
@@ -400,7 +435,8 @@ function frame(now) {
     g.save(); g.translate(x, y); g.rotate((e[0] % 7 - 3) * 0.09); box(g, -w / 2 + 1, -w / 2 + 2, w, w, 1, '#0004'); box(g, -w / 2, -w / 2, w, w, 1, e[3] >= 6 ? '#ff7eb0' : '#ffe14d'); box(g, -w / 2 + 2, -1, w - 5, 1.5, 0, '#0005'); g.restore();
   }
   for (const d of devices) if (d[3] === DEVICE.printer || d[3] === DEVICE.jack) list0.push([d[2], () => standDevice(d)]);
-  for (const [id, x, y0] of b.o) { // donuts de soin
+  for (const [id, x, y0, left] of b.o) { // donuts de soin ; ils clignotent les 10 dernières secondes
+    if (left <= 10 && now % 500 < 180) continue;
     const y = y0 + Math.sin(now / 250 + id) * 3;
     disc(g, x, y0, 23, '#ffb3d033'); g.fillStyle = '#0003'; g.beginPath(); g.ellipse(x, y0 + 13, 12, 5, 0, 0, 7); g.fill();
     g.lineWidth = 10; g.strokeStyle = '#c98a45'; g.beginPath(); g.arc(x, y + 1, 9, 0, 7); g.stroke();
@@ -428,10 +464,16 @@ function frame(now) {
     const old = a.P.get(p[0]), moving = p[0] === me ? dir.x || dir.y : old && (old[1] !== p[1] || old[2] !== p[2]);
     const r = roster.get(p[0]);
     list.push([y, () => {
-      if (!p[4]) { g.save(); g.globalAlpha = 0.55; g.translate(x, y); g.rotate(1.5); person2d(0, 0, PLAYER.r, r?.color, '#e8b98f', '#4b3426', 0, true); g.restore();
+      if (p[10] === -1) tomb(x, y, r?.color ?? '#999');
+      else if (!p[4]) {
+        g.save(); g.globalAlpha = 0.7; g.translate(x, y); g.rotate(1.5); person2d(0, 0, PLAYER.r, r?.color, '#e8b98f', '#4b3426', 0, true); g.restore();
         g.lineWidth = 5; g.strokeStyle = '#0007'; g.beginPath(); g.arc(x, y, 26, 0, 7); g.stroke();
-        g.strokeStyle = p[8] ? '#5fd08a' : '#ff6b57'; g.beginPath(); g.arc(x, y, 26, -1.57, -1.57 + (p[8] ? p[8] / 100 : 1) * 6.283); g.stroke(); }
+        g.strokeStyle = p[8] ? '#5fd08a' : '#ff6b57'; g.beginPath(); g.arc(x, y, 26, -1.57, -1.57 + (p[8] ? p[8] / 100 : p[10] / 60) * 6.283); g.stroke();
+        g.font = '800 17px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = p[10] <= 15 ? '#ff8f80' : '#fff';
+        g.strokeText(p[10] + ' s', x, y + 47); g.fillText(p[10] + ' s', x, y + 47);
+      }
       else {
+        if (p[10] === -2) { g.strokeStyle = '#ffe14d'; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 2, 30, 0, 7); g.stroke(); disc(g, x, y - 2, 30, '#ffe14d33'); }
         g.strokeStyle = r?.color ?? '#fff'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 15, 20, 9, 0, 0, 7); g.stroke();
         person2d(x, y, PLAYER.r, r?.color ?? '#999', '#e8b98f', '#4b3426', moving ? now / 75 : 0, Math.cos(p[5]) >= 0);
         g.save(); g.translate(x, y + 2); g.rotate(p[5]); box(g, 10, -4, 17, 7, 2, '#c8402f'); box(g, 12, 1, 5, 9, 2, '#8f2a1d'); disc(g, 17, -5, 4, '#f6f3e8'); g.restore();

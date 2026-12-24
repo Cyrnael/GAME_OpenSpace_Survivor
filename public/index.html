@@ -11,9 +11,10 @@
 <div id="hud" hidden>
   <div id="wave"></div>
   <ul id="team"></ul>
-  <div id="xp"><i></i></div><div id="level"></div>
+  <div id="xp"><i></i></div><div id="level"></div><div id="lives" hidden></div>
   <ul id="gear"></ul>
   <div id="boss" hidden><div id="boss-name"></div><div class="bar"><i id="boss-hp"></i></div></div>
+  <div id="news" role="status" hidden></div>
   <div id="intro" hidden><strong id="intro-name"></strong><span id="intro-title"></span><em id="intro-line"></em></div>
 </div>
 <div id="note" role="status" hidden></div>
@@ -35,7 +36,7 @@
     <ul id="roster"></ul>
     <div id="invite"><p>Tes collègues ouvrent cette adresse dans leur navigateur, sur le même réseau :</p><div id="urls"></div></div>
     <button id="start">Commencer</button>
-    <p class="hint">Déplace-toi avec ZQSD ou les flèches. Tes armes attaquent toutes seules. Ramasse les post-it pour faire monter l'équipe de niveau, et reste à côté d'un collègue à terre pour le relever. Les donuts soignent. Un boss arrive toutes les trois vagues : battez les cinq pour gagner.</p>
+    <p class="hint">Déplace-toi avec ZQSD ou les flèches. Tes armes attaquent toutes seules. Ramasse les post-it pour faire monter l'équipe de niveau, et reste à côté d'un collègue à terre pour le relever : au bout d'une minute, il meurt. Un boss battu a une chance sur deux de donner une vie au groupe. Les donuts soignent. Un boss arrive toutes les trois vagues : battez les cinq pour gagner.</p>
   </section>
 </main>
 <script type="module" src="./client.js"></script>
