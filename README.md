@@ -16,6 +16,8 @@ Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En mu
 - **Entraide :** restez à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
 - **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
 - **Métiers :** choisissez parmi logistique, technicien SAV, support chef de projet, commercial, chef de projet et manager. Chacun a son pouvoir et son arme de départ.
+- **Cartes :** l'open space ou l'entrepôt, avec ses racks, ses quais et sa salle SAV.
+- **Zombies :** neuf sortes, dont la Palette vivante, la Zone blanche et les 5S, qui arrivent au fil des vagues.
 - **But :** battre les cinq boss, un toutes les trois vagues.
 
 ## Soutenir le jeu

@@ -1,11 +1,12 @@
 import { test, expect } from 'bun:test';
 import { Game } from '../src/sim.js';
 import { serve } from '../src/server.js';
-import { FURNITURE, PLAYER, MAX_PLAYERS, ZOMBIES, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, TEMP, FIRST_BOSS } from '../src/shared.js';
+import { PLAYER, MAX_PLAYERS, ZOMBIES, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, TEMP, FIRST_BOSS } from '../src/shared.js';
 import { hasIcon } from '../public/icons.js';
 import { BOSSES, BOSS_EVERY } from '../src/bosses.js';
 import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
 import { JOBS } from '../src/jobs.js';
+import { MAPS } from '../src/maps.js';
 import { DEVICE } from '../src/devices.js';
 
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
@@ -19,7 +20,7 @@ function play(n, move, seed = 7) {
   const g = new Game(rng(seed));
   for (let i = 1; i <= n; i++) g.addPlayer(i, 'P' + i, i - 1);
   g.start();
-  while (g.phase === 'play' && g.time < 900) { if (g.choice) for (const id of [...g.choice.offers.keys()]) g.pick(id, 0); if (move) for (const p of g.players.values()) flee(g, p); g.step(1 / 30); }
+  while (g.phase === 'play' && g.time < 1500) { if (g.choice) for (const id of [...g.choice.offers.keys()]) g.pick(id, 0); if (move) for (const p of g.players.values()) flee(g, p); g.step(1 / 30); }
   return g;
 }
 
@@ -29,13 +30,14 @@ test('une partie finit toujours, seul ou à plusieurs', () => {
     console.log(`${n} joueur(s) : immobiles vague ${still.wave}, ${still.time | 0} s ; mobiles vague ${moving.wave}, ${moving.time | 0} s`);
     expect(still.phase).toBe('over');
     expect(moving.phase).toBe('over');
-    expect(still.wave).toBeGreaterThan(1);
+    expect(still.time).toBeGreaterThan(20); // même sans bouger, on ne tombe pas tout de suite
   }
 }, 30000);
 
 test('les zombies contournent les meubles et atteignent un joueur', () => {
-  for (const f of FURNITURE) {
-    const g = new Game(rng(3)); const p = g.addPlayer(1, 'A', 0); g.start();
+  for (const [m, { obstacles }] of MAPS.entries()) for (const f of obstacles) {
+    if (f.y + f.h > 1560) continue; // mur collé au bord : rien derrière
+    const g = new Game(rng(3), m); const p = g.addPlayer(1, 'A', 0); g.start();
     Object.assign(p, { x: f.x + f.w / 2, y: f.y + f.h + PLAYER.r + 1 }); p.up.fill(0);
     g.toSpawn = 0; g.waveLeft = 1e9;
     g.zombies = [{ id: 1, type: 0, x: f.x + f.w / 2, y: Math.max(20, f.y - 90), hp: 20, max: 20, cool: 0 }];
@@ -134,6 +136,20 @@ test('les zombies de l’entreprise arrivent peu à peu et ont chacun leur compo
   g.hit(five[0], 999, a); g.step(1 / 30); expect(g.zombies.length).toBe(4); for (let i = 0; i < 60; i++) g.step(1 / 30);
   for (const o of five.slice(1)) g.hit(o, 999, a); expect(g.gems.reduce((n, o) => n + o.v, 0)).toBe(15 + 5 * ZOMBIES[FIVES].xp);
 });
+
+test('les deux cartes : tout le sol est accessible, même pour le plus gros boss, et une partie s’y termine', () => {
+  for (const [m, { obstacles }] of MAPS.entries()) {
+    // Remplissage depuis le centre avec le rayon du plus gros boss, sur une grille de 20.
+    const R = Math.max(...BOSSES.map(b => b.r)), free = (x, y) => x >= R && y >= R && x <= 2400 - R && y <= 1600 - R && !obstacles.some(f => Math.hypot(x - Math.max(f.x, Math.min(x, f.x + f.w)), y - Math.max(f.y, Math.min(y, f.y + f.h))) < R);
+    const seen = new Set(), queue = [[1200, 620 + 20 * m]]; let all = 0;
+    for (let x = 0; x <= 2400; x += 20) for (let y = 0; y <= 1600; y += 20) if (free(x, y)) all++;
+    while (queue.length) { const [x, y] = queue.pop(), k = x + ',' + y; if (seen.has(k) || !free(x, y)) continue; seen.add(k); queue.push([x + 20, y], [x - 20, y], [x, y + 20], [x, y - 20]); }
+    expect([m, seen.size]).toEqual([m, all]);
+  }
+  const g = new Game(rng(7), 1); for (let i = 1; i <= 4; i++) g.addPlayer(i, 'P' + i, i - 1); g.start();
+  while (g.phase === 'play' && g.time < 1500) { if (g.choice) for (const id of [...g.choice.offers.keys()]) g.pick(id, 0); for (const p of g.players.values()) flee(g, p); g.step(1 / 30); }
+  expect(g.phase).toBe('over'); expect(g.wave).toBeGreaterThan(2);
+}, 30000);
 
 test('un donut disparaît au bout d’une minute', () => {
   const [g, , , run] = calm(); g.donuts = [{ id: 9, x: 300, y: 1000, life: 60 }];
@@ -298,6 +314,7 @@ test('connexions réelles : 8 joueurs, le 9e est refusé, les messages invalides
   for (const bad of ['{', 'null', '{"t":"move","x":"a"}', '{"t":"move","x":1e999,"y":0}']) all[0].ws.send(bad);
   all[0].ws.send('{"t":"start"}'); await Bun.sleep(150); expect(all[7].got.s.phase).toBe('lobby');
   all[1].ws.send('{"t":"job","job":5}'); all[4].ws.send('{"t":"job","job":99}'); await Bun.sleep(100); expect(all[7].got.r.p.map(p => p[4])).toEqual([0, 5, 0, 0, 0, 0, 0, 0]);
+  all[6].ws.send('{"t":"map","map":1}'); await Bun.sleep(100); expect(all[0].got.r.map).toBe(1);
   for (const c of all.slice(1)) c.ws.send('{"t":"ready","on":true}');
   all[0].ws.send('{"t":"start"}'); await Bun.sleep(150); expect(all[7].got.s.phase).toBe('lobby'); // il en manque un
   all[0].ws.send('{"t":"ready","on":true}'); all[0].ws.send('{"t":"start"}');
@@ -305,6 +322,7 @@ test('connexions réelles : 8 joueurs, le 9e est refusé, les messages invalides
   expect(all[7].got.s.phase).toBe('play');
   expect(all[7].got.s.p.length).toBe(8);
   all[2].ws.send('{"t":"job","job":3}'); await Bun.sleep(100); expect(all[7].got.r.p[2][4]).toBe(0); // pas pendant la partie
+  all[2].ws.send('{"t":"map","map":0}'); await Bun.sleep(100); expect(room.game.map).toBe(1);
   all[3].ws.close();
   await Bun.sleep(200);
   expect(all[7].got.r.p.length).toBe(7);

@@ -1,19 +1,20 @@
-import { WORLD, PLAYER, COLORS, ZOMBIES, FURNITURE, ORBIT, DUCK, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, moveCircle, clamp } from '../src/shared.js';
+import { WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, moveCircle, clamp } from '../src/shared.js';
 import { BOSSES } from '../src/bosses.js';
 import { icon } from './icons.js';
 import { DEVICE } from '../src/devices.js';
 import { UPGRADES, UP, describe, isUltimate } from '../src/upgrades.js';
 import { JOBS, AURA, validJob } from '../src/jobs.js';
+import { MAPS, validMap } from '../src/maps.js';
 
 const $ = id => document.getElementById(id);
 const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
-let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false, job = 0;
+let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false, job = 0, map = 0;
 let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [], fx = [], picking = false;
 
 // --- Connexion -------------------------------------------------------------
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => { note(''); send({ t: 'join', name, mode, job }); };
+  ws.onopen = () => { note(''); send({ t: 'join', name, mode, job, map }); };
   ws.onmessage = e => receive(JSON.parse(e.data));
   ws.onclose = () => {
     if (!joined) return note("Impossible de joindre l'hôte. Vérifie que son programme est ouvert.");
@@ -26,6 +27,7 @@ function connect() {
 // Quitte la partie en cours et revient à l'écran d'accueil.
 function goHome(message = '') {
   if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  map = validMap(+(localStorage.getItem('carte') ?? 0));
   joined = false; phase = 'lobby'; snaps = []; mine = null; roster = new Map(); picking = false; paused = false;
   rings = []; fx = []; parts = [];
   for (const id of ['pause', 'choice', 'news']) $(id).hidden = true;
@@ -36,7 +38,7 @@ const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 function receive(m) {
   if (m.t === 'full') return goHome('La partie est complète : 8 joueurs au maximum.');
   if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lastMove = ''; }
-  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); renderLobby(); }
+  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; renderLobby(); }
   if (m.t !== 's') return;
   const s = { at: performance.now(), ...m, P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d) };
   for (const f of m.f) if (!news(f)) fx.push({ f, life: f[0] === 'h' ? 0.9 : 0.3 });
@@ -83,7 +85,8 @@ function renderLobby() {
   }));
   // Le choix du métier suit le joueur : écran d'accueil, puis lobby et écran de fin.
   const slot = joined ? $('job-slot') : $('join');
-  if (!slot.contains($('job'))) joined ? slot.append($('job')) : slot.insertBefore($('job'), $('modes'));
+  if (!slot.contains($('job'))) for (const id of ['job', 'map']) joined ? slot.append($(id)) : slot.insertBefore($(id), $('modes'));
+  for (const radio of $('maps').querySelectorAll('input')) radio.checked = +radio.value === map;
   $('ready').checked = !!roster.get(me)?.ready;
   $('start').disabled = !solo && waited.length > 0;
   $('waiting').textContent = solo ? '' : waited.length ? `On attend : ${waited.join(', ')}.` : 'Tout le monde est prêt.';
@@ -92,7 +95,7 @@ function renderLobby() {
   $('result').hidden = !again; $('start').textContent = again ? 'Rejouer' : 'Lancer la partie';
   if (phase === 'over' && s) {
     const k = s.p.reduce((n, p) => n + p[6], 0);
-    $('result').textContent = s.won ? `Victoire ! ${BOSSES.at(-1).name} est battu et le bureau est sauvé. En ${clock(s.time)}, l'équipe a éliminé ${k} zombies.` : `L'équipe a tenu ${clock(s.time)}, jusqu'à la vague ${s.wave} et au niveau ${s.lvl}. Elle a éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
+    $('result').textContent = s.won ? `Victoire ! ${BOSSES.at(-1).name} est battu et ${MAPS[map].saved}. En ${clock(s.time)}, l'équipe a éliminé ${k} zombies.` : `L'équipe a tenu ${clock(s.time)}, jusqu'à la vague ${s.wave} et au niveau ${s.lvl}. Elle a éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
   }
 }
 const clock = t => `${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')} s`;
@@ -241,21 +244,16 @@ addEventListener('blur', () => { keys.clear(); steer(); });
 // --- Dessin -----------------------------------------------------------------
 const cv = $('c');
 let g = cv.getContext('2d');
-const floor = document.createElement('canvas');
-paintFloor();
 function box(c, x, y, w, h, r, fill) { c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); }
 function disc(c, x, y, r, fill) { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
 
-function paintFloor() {
-  floor.width = WORLD.w; floor.height = WORLD.h;
+// Chaque décor est peint une seule fois, puis réutilisé pour la partie et pour sa vignette.
+function paintFloor(obstacles, paintGround) {
+  const floor = document.createElement('canvas'); floor.width = WORLD.w; floor.height = WORLD.h;
   const c = floor.getContext('2d');
-  for (let y = 0; y < WORLD.h; y += 80) for (let x = 0; x < WORLD.w; x += 80) {
-    c.fillStyle = (x + y) / 80 % 2 ? '#76858c' : '#707f86';
-    c.fillRect(x, y, 80, 80);
-  }
-  box(c, 980, 660, 440, 280, 14, '#8a7f6c');
+  paintGround(c);
   c.strokeStyle = '#3a454b'; c.lineWidth = 16; c.strokeRect(0, 0, WORLD.w, WORLD.h);
-  for (const f of FURNITURE) {
+  for (const f of obstacles) {
     const { x, y, w, h } = f, cx = x + w / 2, cy = y + h / 2;
     if (f.kind === 'plant') {
       disc(c, cx + 3, cy + 5, 24, '#0003'); disc(c, cx, cy, 18, '#a4583a');
@@ -275,13 +273,72 @@ function paintFloor() {
     } else if (f.kind === 'table') {
       box(c, x, y, w, h, 30, '#8b5e3c'); box(c, x + 8, y + 6, w - 16, h - 20, 24, '#a06f49');
       for (const dx of [50, 130, 210]) { box(c, x + dx, y + 28, 24, 32, 1, '#f5f3ea'); disc(c, x + dx + 38, y + 72, 7, '#fff'); disc(c, x + dx + 38, y + 72, 5, '#5a3420'); }
+    } else if (f.kind === 'rack') { // montants bleus, lisses orange, cartons et bacs
+      box(c, x, y, w, h, 2, '#7d5a35'); box(c, x + 4, y + 4, w - 8, h - 18, 1, '#a3794a');
+      for (let i = 0, u = 12; u < w - 40; i++) {
+        const cw = 34 + (i * 17 + y) % 26, ch = 30 + (i * 11) % 18; if ((i * 7 + y / 20) % 9 < 1) { u += cw; continue; }
+        box(c, x + u, y + h - 20 - ch, cw, ch, 2, i % 5 === 3 ? '#3f6fb5' : i % 2 ? '#c99a5e' : '#b98549'); box(c, x + u + cw / 2 - 2, y + h - 20 - ch, 5, ch, 0, i % 5 === 3 ? '#2d5590' : '#e2c48d'); box(c, x + u + 5, y + h - 32, 11, 8, 0, '#fff');
+        u += cw + 6;
+      }
+      box(c, x, y + h - 18, w, 11, 1, '#e8742a'); for (let u = 0; u <= w; u += w / 4) box(c, x + u - (u ? 9 : 0), y - 4, 9, h + 6, 1, '#2a4d86');
+    } else if (f.kind === 'conveyor') {
+      box(c, x, y, w, h, 6, '#8d989e'); box(c, x + 10, y + 6, w - 20, h - 12, 2, '#2f373c');
+      for (let v = 14; v < h - 12; v += 16) box(c, x + 12, y + v, w - 24, 8, 3, '#59656c');
+      for (const [i, v] of [40, 150, 300, 430].entries()) { box(c, x + 18, y + v, 44, 44, 2, i % 2 ? '#c99a5e' : '#b98549'); box(c, x + 37, y + v, 6, 44, 0, '#e2c48d'); box(c, x + 22, y + v + 28, 12, 9, 0, '#fff'); }
+    } else if (f.kind === 'pallet') {
+      for (let i = 0; i < 5; i++) box(c, x, y + i * h / 5, w, h / 5 - 3, 1, '#c69a62');
+      box(c, x + 6, y - 8, 30, 36, 2, '#b98549'); box(c, x + 37, y - 4, 29, 32, 2, '#c99a5e'); box(c, x + 6, y + 29, 60, 32, 2, '#b98549'); box(c, x + 32, y + 29, 6, 32, 0, '#e2c48d'); box(c, x + 46, y + 44, 14, 10, 0, '#fff');
+      c.strokeStyle = '#e4f7ff66'; c.lineWidth = 3; c.beginPath(); for (let i = 0; i < 4; i++) { c.moveTo(x + 5, y + i * 17); c.lineTo(x + w - 5, y + 8 + i * 17); } c.stroke();
+    } else if (f.kind === 'forklift') {
+      box(c, x + 66, y + 14, 44, 9, 2, '#c9ced1'); box(c, x + 66, y + 47, 44, 9, 2, '#c9ced1'); box(c, x + 60, y + 6, 10, 58, 2, '#20262b'); box(c, x, y + 4, 62, 62, 8, '#f0a51e'); box(c, x + 14, y + 12, 36, 46, 5, '#2b3338'); box(c, x + 20, y + 22, 18, 26, 4, '#59656c');
+      for (const [u, v] of [[6, -1], [42, -1], [6, 62], [42, 62]]) box(c, x + u, y + v, 16, 8, 3, '#14181b');
+    } else if (f.kind === 'wall') {
+      box(c, x, y, w, h, 2, '#dfe3e0'); box(c, x, y + h - 6, w, 6, 1, '#9aa5a4');
+    } else if (f.kind === 'bench') { // établi du SAV : PDA ouverts, tapis bleu, outils
+      box(c, x, y, w, h, 4, '#c9ced1'); box(c, x, y + h - 9, w, 9, 3, '#8f9a9f'); box(c, x + 12, y + 8, w - 24, h - 24, 3, '#2f6fae');
+      for (const u of [30, 92, 158]) { box(c, x + u, y + 12, 24, 38, 3, '#20262b'); box(c, x + u + 3, y + 16, 18, 16, 1, u === 92 ? '#ff6b57' : '#7fd0f0'); for (let i = 0; i < 6; i++) box(c, x + u + 4 + i % 3 * 6, y + 36 + (i / 3 | 0) * 6, 4, 4, 1, '#9fb0b8'); }
+      box(c, x + 66, y + 18, 5, 26, 1, '#e8872a'); box(c, x + 134, y + 18, 5, 26, 1, '#c8402f'); disc(c, x + 206, y + 30, 9, '#fff'); disc(c, x + 206, y + 30, 6, '#5a3420');
     } else if (f.kind === 'printer') {
       box(c, x, y, w, h, 5, '#c9ced1'); box(c, x + 10, y + 8, w - 20, 16, 2, '#4c565c'); box(c, x + 14, y + 32, w - 28, 22, 1, '#fff');
     } else {
       box(c, x, y, w, h, 5, '#39434a'); box(c, x + 12, y + 8, 30, 36, 3, '#c8402f'); disc(c, x + 27, y + 34, 7, '#fff'); disc(c, x + 55, y + 34, 6, '#e9e4d3');
     }
   }
+  return floor;
 }
+const GROUND = {
+  bureau(c) {
+    for (let y = 0; y < WORLD.h; y += 80) for (let x = 0; x < WORLD.w; x += 80) { c.fillStyle = (x + y) / 80 % 2 ? '#76858c' : '#707f86'; c.fillRect(x, y, 80, 80); }
+    box(c, 980, 660, 440, 280, 14, '#8a7f6c');
+  },
+  entrepot(c) {
+    c.fillStyle = '#868a88'; c.fillRect(0, 0, WORLD.w, WORLD.h);
+    c.strokeStyle = '#7b7f7d'; c.lineWidth = 3; c.beginPath(); for (let x = 300; x < WORLD.w; x += 300) { c.moveTo(x, 0); c.lineTo(x, WORLD.h); } for (let y = 267; y < WORLD.h; y += 267) { c.moveTo(0, y); c.lineTo(WORLD.w, y); } c.stroke();
+    // Allées de circulation, marquées en jaune.
+    c.strokeStyle = '#e3b72f'; c.lineWidth = 7; c.strokeRect(150, 130, 1780, 900); c.strokeRect(800, 610, 700, 370);
+    c.save(); c.beginPath(); c.rect(800, 610, 700, 370); c.clip(); c.strokeStyle = '#e3b72f2e'; c.lineWidth = 16; for (let u = 300; u < 1600; u += 70) { c.beginPath(); c.moveTo(u, 1050); c.lineTo(u + 440, 610); c.stroke(); } c.restore();
+    // Quais de chargement sur le mur du bas.
+    c.textAlign = 'center';
+    for (const [i, x] of [240, 640, 1040, 1440].entries()) {
+      box(c, x - 105, 1478, 210, 122, 4, '#2f373c'); for (let v = 0; v < 5; v++) box(c, x - 92, 1490 + v * 21, 184, 17, 1, '#c3cacd');
+      for (const u of [-125, 108]) for (let v = 0; v < 6; v++) box(c, x + u, 1478 + v * 20, 17, 20, 0, v % 2 ? '#20262b' : '#f2c21f');
+      c.font = '800 34px "Segoe UI",system-ui,sans-serif'; c.fillStyle = '#f4f1e4'; c.fillText(`QUAI ${i + 1}`, x, 1462);
+    }
+    // Salle SAV : carrelage clair.
+    for (let y = 1072; y < WORLD.h; y += 48) for (let x = 1732; x < WORLD.w; x += 48) { c.fillStyle = (Math.round((x - 1732) / 48) + Math.round((y - 1072) / 48)) % 2 ? '#a9b8bb' : '#b4c2c5'; c.fillRect(x, y, 48, 48); }
+    c.font = '800 54px "Segoe UI",system-ui,sans-serif'; c.fillStyle = '#4b6470'; c.fillText('SAV', 1862, 1345);
+  },
+};
+const floors = MAPS.map(m => paintFloor(m.obstacles, GROUND[m.key]));
+map = validMap(+(localStorage.getItem('carte') ?? 0));
+$('maps').append(...MAPS.map((m, i) => {
+  const label = document.createElement('label'), radio = document.createElement('input'), view = document.createElement('canvas'), nm = document.createElement('span');
+  Object.assign(radio, { type: 'radio', name: 'map', value: i, checked: i === map });
+  radio.onchange = () => { map = i; localStorage.setItem('carte', i); send({ t: 'map', map }); };
+  view.width = 288; view.height = 192; view.getContext('2d').drawImage(floors[i], 0, 0, 288, 192); nm.textContent = m.name;
+  label.append(radio, view, nm);
+  return label;
+}));
 
 function lerpMap(a, b, k, i) { // entité i de b, interpolée depuis a
   const e = b[1], p = a?.get(i);
@@ -547,7 +604,7 @@ function frame(now) {
 
   // Son propre personnage bouge tout de suite, puis se recale sur l'hôte.
   if (mine?.alive && phase !== 'over' && !picking && !paused) {
-    moveCircle(mine, dir.x * mine.speed * dt, dir.y * mine.speed * dt, PLAYER.r);
+    moveCircle(mine, dir.x * mine.speed * dt, dir.y * mine.speed * dt, PLAYER.r, MAPS[map].obstacles);
     const pull = 1 - Math.exp(-dt * (dir.x || dir.y ? 3 : 10));
     mine.x += (mine.sx - mine.x) * pull; mine.y += (mine.sy - mine.y) * pull;
   }
@@ -568,7 +625,7 @@ function frame(now) {
   const z = zoom * dpr;
   g.setTransform(z, 0, 0, z, ox * z, oy * z);
   g.lineJoin = 'round';
-  g.drawImage(floor, 0, 0);
+  g.drawImage(floors[map], 0, 0);
   if (!b) return;
 
   const list0 = [];

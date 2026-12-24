@@ -4,6 +4,7 @@
 import { Game } from './sim.js';
 import { MAX_PLAYERS, COLORS } from './shared.js';
 import { validJob } from './jobs.js';
+import { validMap } from './maps.js';
 
 const TICK = 1 / 30;
 
@@ -61,6 +62,7 @@ export class Room {
       const name = String(msg.name ?? '').trim().slice(0, 14) || `Employé ${m.id}`;
       this.game.addPlayer(m.id, name, COLORS.findIndex((_, i) => !used.has(i)), validJob(msg.job));
       m.joined = true;
+      if (this.game.players.size === 1) this.game.map = validMap(msg.map); // le premier arrivé propose sa carte
       m.send(JSON.stringify({ t: 'you', id: m.id, urls: this.urls, solo: this.solo }));
       if (this.solo) this.start();
       this.roster();
@@ -69,6 +71,7 @@ export class Room {
     else if (msg.t === 'pick' && !this.paused) this.game.pick(m.id, msg.i);
     else if (msg.t === 'ready' && this.game.phase !== 'play') { m.ready = msg.on === true; this.roster(); }
     else if (msg.t === 'job' && this.game.phase !== 'play') { this.game.players.get(m.id).job = validJob(msg.job); this.roster(); }
+    else if (msg.t === 'map' && this.game.phase !== 'play') { this.game.map = validMap(msg.map); this.roster(); }
     else if (msg.t === 'start') this.start();
     else if (msg.t === 'pause' && this.solo) this.paused = msg.on === true && this.game.phase === 'play';
   }
@@ -83,7 +86,7 @@ export class Room {
   }
 
   roster() {
-    this.broadcast({ t: 'r', p: [...this.game.players.values()].map(p => [p.id, p.name, p.color, this.members.get(p.id)?.ready ? 1 : 0, p.job]) });
+    this.broadcast({ t: 'r', map: this.game.map, p: [...this.game.players.values()].map(p => [p.id, p.name, p.color, this.members.get(p.id)?.ready ? 1 : 0, p.job]) });
   }
 
   broadcast(o) {

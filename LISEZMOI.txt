@@ -28,6 +28,18 @@ mort, ou reste en réserve pour le prochain.
 Un boss arrive toutes les 3 vagues. Battez les cinq pour gagner la partie.
 Les cercles rouges au sol annoncent une attaque : sortez-en vite.
 
+CARTES
+Deux cartes au choix : l'open space et l'entrepôt. À plusieurs, elle se choisit
+dans le lobby et vaut pour tout le monde.
+
+ZOMBIES À CONNAÎTRE
+- L'Intérimaire du picking : rapide et fragile, il arrive en bande.
+- La Palette vivante : très solide, elle lâche des colis piégés marqués en rouge.
+- Le Code-barres illisible : il évite un tir sur trois.
+- La Zone blanche : tes armes tirent moins vite dans son cercle gris.
+- Le Terminal en panne : il se relève une fois.
+- Les 5S : ils ramassent les post-it. Élimine-les pour les récupérer.
+
 MÉTIERS
 Chacun choisit son métier avant la partie. Plusieurs joueurs peuvent avoir le même.
 - Logistique : 15 % plus rapide. Commence avec les terminaux durcis.

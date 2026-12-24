@@ -1,9 +1,10 @@
 // Règles du jeu. Ce fichier ne connaît ni le réseau ni l'affichage.
-import { WORLD, PLAYER, ZOMBIES, FURNITURE, ORBIT, DUCK, PALLET, DEADZONE, FIVES, FIRST_BOSS, moveCircle, clamp } from './shared.js';
+import { WORLD, PLAYER, ZOMBIES, ORBIT, DUCK, PALLET, DEADZONE, FIVES, FIRST_BOSS, moveCircle, clamp } from './shared.js';
 import { BOSSES, BOSS_EVERY } from './bosses.js';
 import { fire, moveDevices, moveBullets, deviceView } from './weapons.js';
 import { UPGRADES, UP, MAX_WEAPONS } from './upgrades.js';
 import { JOBS, AURA } from './jobs.js';
+import { MAPS } from './maps.js';
 
 const CELL = 40, GW = WORLD.w / CELL, GH = WORLD.h / CELL;
 const MAX_ZOMBIES = 250;
@@ -23,17 +24,21 @@ const LINE = 6; // écart entre deux 5S, en points de la trace laissée par le p
 const PICK_TIME = 15, MAX_GEMS = 200;
 export const REVIVE = { range: 65, time: 2.5 };
 
-const blocked = new Uint8Array(GW * GH);
-for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
-  const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
-  if (FURNITURE.some(f => px > f.x - 12 && px < f.x + f.w + 12 && py > f.y - 12 && py < f.y + f.h + 12))
-    blocked[y * GW + x] = 1;
-}
+// Cases occupées par un obstacle, pour chaque carte.
+const BLOCKED = MAPS.map(({ obstacles }) => {
+  const blocked = new Uint8Array(GW * GH);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
+    if (obstacles.some(f => px > f.x - 12 && px < f.x + f.w + 12 && py > f.y - 12 && py < f.y + f.h + 12)) blocked[y * GW + x] = 1;
+  }
+  return blocked;
+});
 const cellOf = o => clamp((o.y / CELL) | 0, 0, GH - 1) * GW + clamp((o.x / CELL) | 0, 0, GW - 1);
 
 export class Game {
-  constructor(random = Math.random) {
+  constructor(random = Math.random, map = 0) {
     this.random = random;
+    this.map = map; // numéro dans MAPS
     this.players = new Map();
     this.phase = 'lobby'; // lobby | play | over
     this.nextId = 1;
@@ -49,6 +54,9 @@ export class Game {
     this.wave = 0; this.waveLeft = 0; this.toSpawn = 0; this.spawnIn = 0; this.spawnGap = 1;
     this.time = 0; this.flowIn = 0;
   }
+
+  get obstacles() { return MAPS[this.map].obstacles; }
+  move(o, dx, dy, r) { moveCircle(o, dx, dy, r, this.obstacles); }
 
   // Joueurs encore en vie, debout ou à terre : la difficulté dépend d'eux seuls.
   get team() { let n = 0; for (const p of this.players.values()) if (!p.dead) n++; return Math.max(1, n); }
@@ -81,7 +89,7 @@ export class Game {
   place(p) {
     const a = this.random() * Math.PI * 2;
     p.x = WORLD.w / 2 + Math.cos(a) * 220; p.y = WORLD.h / 2 + Math.sin(a) * 160;
-    moveCircle(p, 0, 0, PLAYER.r);
+    this.move(p, 0, 0, PLAYER.r);
     p.hp = p.maxHp; p.alive = true; p.dead = false; p.down = DOWN_TIME; p.safe = 0; p.aim = 0; p.revive = 0;
   }
 
@@ -121,7 +129,7 @@ export class Game {
     if (this.choice) return this.stepChoice(dt);
     const alive = [];
     for (const p of this.players.values()) if (p.alive) {
-      moveCircle(p, p.mx * speedOf(p) * dt, p.my * speedOf(p) * dt, PLAYER.r);
+      this.move(p, p.mx * speedOf(p) * dt, p.my * speedOf(p) * dt, PLAYER.r);
       alive.push(p);
     }
     if (this.phase !== 'play') return;
@@ -237,7 +245,7 @@ export class Game {
   bossActs(z, p, dt) {
     const t = ZOMBIES[z.type];
     if (z.warn > 0) { z.warn -= dt; if (z.warn <= 0) z.dash = 0.75; return true; }
-    if (z.dash > 0) { z.dash -= dt; moveCircle(z, Math.cos(z.a) * 520 * dt, Math.sin(z.a) * 520 * dt, t.r); return true; }
+    if (z.dash > 0) { z.dash -= dt; this.move(z, Math.cos(z.a) * 520 * dt, Math.sin(z.a) * 520 * dt, t.r); return true; }
     z.next -= dt;
     if (z.next > 0) return false;
     const [name, delay] = t.attacks[z.step++ % t.attacks.length];
@@ -259,13 +267,13 @@ export class Game {
 
   beside(o, d) {
     const a = this.random() * Math.PI * 2, at = { x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d };
-    moveCircle(at, 0, 0, 40);
+    this.move(at, 0, 0, 40);
     return at;
   }
 
   hurt(p, dmg) {
     if (p.safe > this.time) return;
-    p.hp -= dmg * HARM[this.team - 1];
+    p.hp -= dmg * HARM[this.team - 1] * (MAPS[this.map].harm ?? 1);
     if (p.hp <= 0) { p.hp = 0; p.alive = false; p.down = DOWN_TIME; p.revive = 0; }
   }
 
@@ -295,7 +303,7 @@ export class Game {
 
   // Distance de chaque case au joueur le plus proche, pour contourner les bureaux.
   flow(alive) {
-    const d = this.dist.fill(65535), queue = [];
+    const d = this.dist.fill(65535), blocked = BLOCKED[this.map], queue = [];
     for (const p of alive) { const c = cellOf(p); d[c] = 0; queue.push(c); }
     for (let i = 0; i < queue.length; i++) {
       const c = queue[i], x = c % GW, y = (c / GW) | 0, n = d[c] + 1;
@@ -424,7 +432,7 @@ export class Game {
   }
 
   moveZombies(alive, dt) {
-    const grid = new Map();
+    const grid = new Map(), blocked = BLOCKED[this.map];
     for (const z of this.zombies) { const c = cellOf(z); grid.has(c) ? grid.get(c).push(z) : grid.set(c, [z]); }
     for (const z of this.zombies) {
       if (z.hp <= 0) continue;
@@ -465,7 +473,7 @@ export class Game {
         }
       }
       const reach = t.r + PLAYER.r;
-      if (gap > reach - 4 && !acts) moveCircle(z, dx * speed * dt, dy * speed * dt, t.r);
+      if (gap > reach - 4 && !acts) this.move(z, dx * speed * dt, dy * speed * dt, t.r);
       this.bite(z, p, gap);
       if (z.squad) this.trace(z);
     }
@@ -493,7 +501,7 @@ export class Game {
     if (rank > 0) {
       const at = s.trail[s.trail.length - 1 - rank * LINE] ?? s.trail[0] ?? z;
       const d = Math.hypot(at.x - z.x, at.y - z.y), m = Math.min(d, speed * 1.35 * dt);
-      if (d > 1) moveCircle(z, (at.x - z.x) / d * m, (at.y - z.y) / d * m, t.r);
+      if (d > 1) this.move(z, (at.x - z.x) / d * m, (at.y - z.y) / d * m, t.r);
       return true;
     }
     if (z.skip > this.time) return false;
@@ -501,7 +509,7 @@ export class Game {
     for (const g of this.gems) { const d = Math.hypot(g.x - z.x, g.y - z.y); if (!g.fly && d < best) { best = d; goal = g; } }
     if (!goal) return false;
     const x = z.x, y = z.y, step = Math.min(best, speed * dt);
-    moveCircle(z, (goal.x - x) / best * step, (goal.y - y) / best * step, t.r);
+    this.move(z, (goal.x - x) / best * step, (goal.y - y) / best * step, t.r);
     // Bloqué par un meuble : on laisse ce post-it pour quelques secondes.
     z.stuck = Math.hypot(z.x - x, z.y - y) < step * 0.4 ? (z.stuck ?? 0) + dt : 0;
     if (z.stuck > 0.4) { z.stuck = 0; z.skip = this.time + 3; }

@@ -26,13 +26,17 @@
 <main id="panel">
   <h1>Open Space Survivor</h1>
   <form id="join">
-    <p>La réunion de 9 h a mal tourné. Survivez avec vos collègues.</p>
+    <p id="intro-line-home">La réunion de 9 h a mal tourné. Survivez avec vos collègues.</p>
     <label for="name">Ton nom sur le badge</label>
     <input id="name" maxlength="14" autocomplete="off" placeholder="Camille">
     <fieldset id="job">
       <legend>Ton métier</legend>
       <div id="jobs"></div>
       <div id="job-info" aria-live="polite"></div>
+    </fieldset>
+    <fieldset id="map">
+      <legend>Carte</legend>
+      <div id="maps"></div>
     </fieldset>
     <div id="modes">
       <button id="solo" value="solo"><strong>Jouer en solo</strong><span>Seul contre tous, avec pause</span></button>

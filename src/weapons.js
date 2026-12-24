@@ -1,6 +1,6 @@
 // Les 15 armes. Chaque arme a un délai et une action ; ce qui reste en jeu
 // (tourelles, mines, flaques…) est un « appareil » de game.devices.
-import { WORLD, ZOMBIES, FURNITURE, ORBIT, terminals, moveCircle, clamp } from './shared.js';
+import { WORLD, ZOMBIES, ORBIT, terminals, clamp } from './shared.js';
 import { DEVICE } from './devices.js';
 import { UP, isUltimate } from './upgrades.js';
 import { JOBS } from './jobs.js';
@@ -71,7 +71,7 @@ const WEAPONS = {
     if (!list.length) return false;
     for (const z of list) {
       const t = ZOMBIES[z.type], a = angle(p, z), k = t.boss ? 0 : t.heavy ? 20 : 55;
-      moveCircle(z, Math.cos(a) * k, Math.sin(a) * k, t.r);
+      g.move(z, Math.cos(a) * k, Math.sin(a) * k, t.r);
       g.hit(z, 14 * (1 + 0.5 * up(l, 3, 5)), p);
     }
     g.rings.push([Math.round(p.x), Math.round(p.y), r, 0]);
@@ -83,7 +83,7 @@ const WEAPONS = {
     const n = 1 + up(l, 5);
     for (let i = 0; i < n; i++) {
       const at = { x: p.x + (n > 1 ? (i ? 45 : -45) : 0), y: p.y };
-      moveCircle(at, 0, 0, 16);
+      g.move(at, 0, 0, 16);
       place(g, p, 'printer', { ...at, life: 7 + 3 * up(l, 3), tick: 0.3, gap: l >= 4 ? 0.32 : 0.45, dmg: l >= 2 ? 25 : 18, ways: isUltimate(p, 'printer') ? 8 : 1 });
     }
     return true;
@@ -290,10 +290,10 @@ const MOVES = {
       z.stun = g.time + 0.15;
     });
     const wall = d.x < 25 || d.y < 25 || d.x > WORLD.w - 25 || d.y > WORLD.h - 25
-      || FURNITURE.some(f => d.x > f.x - 14 && d.x < f.x + f.w + 14 && d.y > f.y - 14 && d.y < f.y + f.h + 14);
+      || g.obstacles.some(f => d.x > f.x - 14 && d.x < f.x + f.w + 14 && d.y > f.y - 14 && d.y < f.y + f.h + 14);
     if (!wall && d.life > dt) return;
     // Contre un mur ou un meuble : écrasement. En fin de course : simple déchargement.
-    for (const z of d.load) { moveCircle(z, 0, 0, ZOMBIES[z.type].r); g.hit(z, wall ? d.dmg * 1.6 : d.dmg * 0.7, d.owner); }
+    for (const z of d.load) { g.move(z, 0, 0, ZOMBIES[z.type].r); g.hit(z, wall ? d.dmg * 1.6 : d.dmg * 0.7, d.owner); }
     if (wall && d.boom) blast(g, d.owner, d.x, d.y, 150, d.dmg, 2);
     else g.rings.push([Math.round(d.x), Math.round(d.y), wall ? 60 : 35, 2]);
     d.life = 0;
@@ -304,7 +304,7 @@ const MOVES = {
     d.life = 0;
     for (let i = 0; d.split && i < 3; i++) {
       const a = g.random() * TAU, at = { x: d.x + Math.cos(a) * 85, y: d.y + Math.sin(a) * 85 };
-      moveCircle(at, 0, 0, 12);
+      g.move(at, 0, 0, 12);
       place(g, d.owner, 'parcel', { ...at, life: 10, arm: 0.35, r: 65, dmg: d.dmg * 0.6, small: true });
     }
   },
@@ -324,7 +324,7 @@ const MOVES = {
     for (const z of inside) z.slow = Math.max(z.slow ?? 0, g.time + 0.1); // le scan ralentit, sinon tout le monde en sort
     if (d.pull) for (const z of near(g, d, d.r * 2)) {
       const t = ZOMBIES[z.type], m = dist(z, d);
-      if (!t.boss && m > 6) moveCircle(z, (d.x - z.x) / m * Math.min(m, 190 * dt), (d.y - z.y) / m * Math.min(m, 190 * dt), t.r);
+      if (!t.boss && m > 6) g.move(z, (d.x - z.x) / m * Math.min(m, 190 * dt), (d.y - z.y) / m * Math.min(m, 190 * dt), t.r);
     }
     if (d.life > dt) return;
     for (const z of inside) g.hit(z, d.dmg, d.owner);

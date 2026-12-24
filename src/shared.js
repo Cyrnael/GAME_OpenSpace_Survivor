@@ -26,26 +26,11 @@ export const FIVE_S = ['Seiri', 'Seiton', 'Seiso', 'Seiketsu', 'Shitsuke']; // t
 export const FIRST_BOSS = ZOMBIES.length;
 for (const b of BOSSES) ZOMBIES.push({ ...b, boss: true, heavy: true, from: Infinity, weight: 0, xp: 0 });
 
-// Meubles : obstacles pour les personnages, mais on tire par-dessus.
-export const FURNITURE = buildFurniture();
-
-function buildFurniture() {
-  const list = [];
-  for (const x of [300, 800, 1420, 1920])
-    for (const y of [260, 560, 960, 1260]) list.push({ kind: 'desk', x, y, w: 180, h: 80 });
-  list.push({ kind: 'table', x: 1060, y: 740, w: 280, h: 120 });
-  for (const [x, y] of [[120, 120], [2240, 120], [120, 1440], [2240, 1440], [1180, 420], [1180, 1140]])
-    list.push({ kind: 'plant', x, y, w: 40, h: 40 });
-  list.push({ kind: 'printer', x: 620, y: 770, w: 70, h: 60 });
-  list.push({ kind: 'coffee', x: 1710, y: 770, w: 70, h: 60 });
-  return list;
-}
-
 // Déplace un cercle en le faisant glisser le long des meubles et des murs.
-export function moveCircle(o, dx, dy, r) {
+export function moveCircle(o, dx, dy, r, obstacles) {
   o.x = clamp(o.x + dx, r, WORLD.w - r);
   o.y = clamp(o.y + dy, r, WORLD.h - r);
-  for (const f of FURNITURE) {
+  for (const f of obstacles) {
     const nx = clamp(o.x, f.x, f.x + f.w), ny = clamp(o.y, f.y, f.y + f.h);
     const ex = o.x - nx, ey = o.y - ny, d2 = ex * ex + ey * ey;
     if (d2 >= r * r) continue;
