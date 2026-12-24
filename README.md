@@ -15,6 +15,10 @@ Un joueur lance le programme sur son PC. Les autres ouvrent dans leur navigateur
 - **Entraide :** restez à côté d'un collègue à terre pour le relever.
 - **But :** battre les cinq boss, un toutes les trois vagues.
 
+## Soutenir le jeu
+
+Le jeu est gratuit. Si vous l'aimez, vous pouvez [faire un don avec PayPal](https://paypal.me/cyrnael).
+
 ## Développer
 
 Il faut [Bun](https://bun.sh). Le jeu n'a aucune autre dépendance.
