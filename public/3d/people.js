@@ -7,12 +7,12 @@ const HAIR = ['#5b3a26', '#5b3a26', '#6b3f22', '#1f1a18', '#2c2622', '#a9adb4'];
 export const JOINTS = { body: [0, 0, 0], legL: [-0.15, 0.46, 0], legR: [0.15, 0.46, 0], armL: [-0.36, 1.05, 0], armR: [0.36, 1.05, 0] };
 
 // o : body, skin, hair, zombie. Renvoie les pièces, et la tête pour y poser des accessoires.
-function figure({ body, skin, hair, zombie, pants = zombie ? '#3f4450' : '#2b3a5c', torn = zombie }) {
+function figure({ body, skin, hair, zombie, pants = zombie ? '#3f4450' : '#2b3a5c', torn = zombie, tie = true }) {
   const f = { body: new Kit(), legL: new Kit(), legR: new Kit(), armL: new Kit(), armR: new Kit() }, b = f.body;
   for (const k of [f.legL, f.legR]) k.pill(0.115, 0.2, pants, 0, -0.2, 0).soft(0.23, 0.14, 0.34, '#1a1c24', 0, -0.4, 0.05, 0.05);
   for (const k of [f.armL, f.armR]) k.pill(0.095, 0.3, body, 0, -0.2, 0).ball(0.11, skin, 0, -0.45, 0);
   b.pill(0.32, 0.3, body, 0, 0.82, 0, { scale: [1, 1, 0.8] });
-  b.soft(0.2, 0.34, 0.05, zombie ? '#d5d6c4' : '#ffffff', 0, 0.98, 0.235, 0.02).soft(0.085, 0.36, 0.05, zombie ? '#7d3a34' : '#d23b2d', 0, 0.9, 0.265, 0.02);
+  if (tie) b.soft(0.2, 0.34, 0.05, zombie ? '#d5d6c4' : '#ffffff', 0, 0.98, 0.235, 0.02).soft(0.085, 0.36, 0.05, zombie ? '#7d3a34' : '#d23b2d', 0, 0.9, 0.265, 0.02);
   if (torn) b.ball(0.1, '#5c7a3d', -0.2, 0.75, 0.19, { scale: [1, 1, 0.4] }).ball(0.07, '#5c7a3d', 0.2, 0.62, 0.18, { scale: [1, 1, 0.4] });
   f.head = fn => b.at(0, 1.52, 0, fn, [0, 0, zombie ? 0.14 : 0]);
   f.head(h => {
@@ -79,13 +79,21 @@ export function zombie(type, s = 0) {
     b.box(0.55, 0.5, 0.6, '#b98549', -0.25, 1.45, 0).box(0.09, 0.505, 0.605, '#e8cf9c', -0.25, 1.45, 0).box(0.45, 0.35, 0.55, '#c99a5e', 0.28, 1.37, 0).box(0.08, 0.355, 0.555, '#e8cf9c', 0.28, 1.37, 0).box(0.2, 0.14, 0.02, '#ffffff', -0.1, 1.38, 0.305);
     return f;
   }
-  const f = figure({ zombie: true, skin: type === BARCODE ? '#dfe3d2' : skin, body: { 0: '#5f7f95', 1: '#c9a045', 2: '#6d4f94', [TEMP]: '#5e6b73', [BARCODE]: '#f2f0e6', [DEADZONE]: '#59646b', [TERMINAL]: '#3c6a78', [FIVES]: '#f4f7f8' }[type], hair: { 0: '#3d4a33', 1: '#5b3a26', [FIVES]: '#2b2622' }[type] }), b = f.body;
+  const f = figure({ zombie: true, tie: type !== BARCODE && type !== FIVES, torn: type !== BARCODE && type !== FIVES, skin: type === BARCODE ? '#dfe3d2' : skin, body: { 0: '#5f7f95', 1: '#c9a045', 2: '#6d4f94', [TEMP]: '#5e6b73', [BARCODE]: '#f2f0e6', [DEADZONE]: '#59646b', [TERMINAL]: '#3c6a78', [FIVES]: '#f4f7f8' }[type], hair: { 0: '#3d4a33', 1: '#5b3a26', [FIVES]: '#2b2622' }[type] }), b = f.body;
   if (type === TEMP) { vest(b, '#ff7a1c', '#fff0b0'); f.head(h => helmet(h, '#ffd21f', '#e0a008', 0.22)); }
-  if (type === BARCODE) { for (let i = 0; i < 6; i++) b.tube(0.333, 0.333, i % 2 ? 0.03 : 0.065, '#14181b', 0, 0.6 + i * 0.095, 0, { scale: [1, 1, 0.82] }); f.head(h => { for (let i = 0; i < 5; i++) h.box(0.03 + i % 2 * 0.03, 0.1, 0.72, '#14181b', -0.24 + i * 0.12, 0.35 - Math.abs(i - 2) * 0.045, 0); }); }
+  if (type === BARCODE) for (const side of [0, Math.PI]) b.at(0, 0.86, 0, k => { // un grand code-barres devant et derrière
+    k.soft(0.6, 0.46, 0.16, '#ffffff', 0, 0, 0.21, 0.04);
+    let x = -0.25; for (const w of [0.065, 0.025, 0.045, 0.08, 0.025, 0.06, 0.04]) { k.box(w, 0.3, 0.02, '#0c0f11', x + w / 2, 0.05, 0.29); x += w + 0.0265; }
+    for (let i = 0; i < 5; i++) k.box(0.055, 0.05, 0.02, '#0c0f11', -0.2 + i * 0.1, -0.16, 0.29);
+  }, [0, side, 0]);
   if (type === DEADZONE) { f.head(h => h.tube(0.09, 0.12, 0.1, '#20262b', 0, 0.42, 0).tube(0.03, 0.03, 0.5, '#20262b', 0, 0.68, 0).tube(0.03, 0.03, 0.25, '#20262b', 0.1, 0.99, 0, { rot: [0, 0, -1] }).ball(0.075, '#ff4a5a', 0.21, 1.05, 0, { glow: true })); for (const r of [0.1, 0.2]) b.ring(r, 0.025, '#ffffff', -0.12, 0.62, 0.29, { arc: 1.6, rot: [0, 0, 0.77] }); b.soft(0.42, 0.05, 0.03, '#ff5a4a', -0.1, 0.72, 0.31, 0.01, { rot: [0, 0, 0.7] }); }
   if (type === TERMINAL) f.head(h => { h.soft(0.8, 1, 0.5, '#20262b', 0, 0.12, 0.05, 0.08).box(0.62, 0.5, 0.04, '#3f86ff', 0, 0.28, 0.3, { glow: true }); for (const u of [-1, 1]) { h.soft(0.12, 0.42, 0.4, '#e8872a', u * 0.42, 0.28, 0.05, 0.04); for (const r of [-0.8, 0.8]) h.box(0.17, 0.035, 0.03, '#ffffff', u * 0.15, 0.32, 0.33, { glow: true, rot: [0, 0, r] }); } for (let i = 0; i < 6; i++) h.box(0.13, 0.07, 0.04, '#9fb0b8', (i % 3 - 1) * 0.18, -0.12 - (i / 3 | 0) * 0.12, 0.31); });
-  if (type === FIVES) { // blouse impeccable, un S sur le cœur, balai ou étiqueteuse
-    b.soft(0.62, 0.5, 0.06, '#ffffff', 0, 0.84, 0.24, 0.03); for (const [x, y, w, h] of [[0, 0.98, 0.2, 0.045], [-0.08, 0.93, 0.045, 0.1], [0, 0.87, 0.2, 0.045], [0.08, 0.81, 0.045, 0.1], [0, 0.75, 0.2, 0.045]]) b.box(w, h, 0.03, '#c8402f', x, y, 0.28);
+  if (type === FIVES) { // blouse impeccable, balai ou étiqueteuse
+    for (const side of [0, Math.PI]) b.at(0, 0.86, 0, k => { // logo « 5S » devant et derrière
+      const z = 0.3, c = '#ffffff'; k.soft(0.54, 0.4, 0.16, '#d6342a', 0, 0, 0.21, 0.05);
+      k.box(0.15, 0.045, 0.03, c, -0.115, 0.125, z).box(0.045, 0.13, 0.03, c, -0.17, 0.08, z).ring(0.078, 0.024, c, -0.125, -0.05, z, { arc: 4.1, rot: [0, 0, -2.3] });
+      k.ring(0.066, 0.024, c, 0.125, 0.064, z, { arc: 4.3, rot: [0, 0, 0.4] }).ring(0.066, 0.024, c, 0.125, -0.066, z, { arc: 4.3, rot: [0, 0, 3.54] });
+    }, [0, side, 0]);
     if (s % 2) f.armR.soft(0.14, 0.3, 0.2, '#c8402f', 0, -0.6, 0, 0.03); else f.armR.tube(0.03, 0.03, 1.3, '#a9753c', 0, -0.5, 0, { rot: [1.5, 0, 0] }).soft(0.36, 0.14, 0.12, '#e7c04a', 0, -0.52, -0.66, 0.03);
   }
   return f;

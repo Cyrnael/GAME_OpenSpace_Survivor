@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.10
+OPEN SPACE SURVIVOR : version 0.11
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -56,7 +56,7 @@ ZOMBIES À CONNAÎTRE
 ÉVÉNEMENTS SURPRISES
 Annoncés par un bandeau jaune, ils arrivent au fil de la partie, jamais au début
 d'un boss.
-- Panne de Wi-Fi : puces RFID, portiques et drones s'arrêtent 10 secondes.
+- Panne de Wi-Fi : puces RFID, portiques et drones s'arrêtent 5 secondes.
 - Coupure de courant : on ne voit plus qu'autour de soi.
 - Inventaire surprise : ramassez tous les post-it bleus pour gagner des donuts.
 - Livraison express : éliminez les gardiens du colis pour gagner un niveau.

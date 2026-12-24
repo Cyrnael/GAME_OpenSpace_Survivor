@@ -169,7 +169,7 @@ test('événements : Wi-Fi, inventaire, livraison, exercice incendie et pause ca
   let [g, a, b, run] = calm(); const both = [a, b], go = k => startEvent(g, EVENT[k], both);
   // Panne de Wi-Fi : la puce se tait, puis repart.
   a.up[UPS.chip] = 1; const near = { id: 9, type: 0, x: 1300, y: 640, hp: 1e9, max: 1e9, cool: 1e9, stun: 1e9 }; const hold = s => { for (let i = 0; i < s * 30; i++) { near.x = 1300; near.y = 640; g.step(1 / 30); } };
-  g.zombies.push(near); go('wifi'); hold(9.5); expect(near.hp).toBe(1e9); hold(4); expect(near.hp).toBeLessThan(1e9); expect(g.event).toBe(null);
+  g.zombies.push(near); go('wifi'); hold(4.5); expect(near.hp).toBe(1e9); hold(4); expect(near.hp).toBeLessThan(1e9); expect(g.event).toBe(null);
   // Inventaire : tout ramasser donne un donut chacun ; sinon les post-it restants disparaissent.
   [g, a, b, run] = calm(); both.splice(0, 2, a, b); go('inventory'); expect(g.gems.length).toBe(18); g.nextWave(); g.toSpawn = 0; g.waveLeft = 1e9; expect(g.gems.some(o => o.fly)).toBe(false);
   for (const o of g.gems) Object.assign(o, { x: a.x, y: a.y }); run(0.2); expect(g.event).toBe(null); expect(g.donuts.length).toBe(2);

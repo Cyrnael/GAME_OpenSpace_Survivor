@@ -3,7 +3,7 @@ import { PLAYER, WORLD, clamp } from './shared.js';
 
 export const EVENT = { wifi: 0, blackout: 1, inventory: 2, delivery: 3, drill: 4, coffee: 5 };
 export const EVENTS = [
-  { name: 'Panne de Wi-Fi', time: 10, text: 'Puces RFID, portiques et drones sont hors service.' },
+  { name: 'Panne de Wi-Fi', time: 5, text: 'Puces RFID, portiques et drones sont hors service.' },
   { name: 'Coupure de courant', time: 16, text: "On ne voit plus qu'autour de soi. Restez groupés !" },
   { name: 'Inventaire surprise', time: 25, text: 'Ramassez tous les post-it bleus avant la fin.', win: 'Inventaire complet ! Un donut pour chacun.', lose: 'Inventaire incomplet.' },
   { name: 'Livraison express', time: 45, text: 'Éliminez les gardiens, puis touchez le colis.', win: "Colis ouvert : un niveau de plus pour l'équipe !", lose: 'Le colis est reparti au dépôt.' },

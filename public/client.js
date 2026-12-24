@@ -546,11 +546,10 @@ function staff2d(x, y, r, [id, , , type, , state, s], now, right) {
     box(g, -r * 0.95, -r * 0.35, r * 1.9, r * 1.25, 4, '#f07a1c'); box(g, -r * 0.95, r * 0.2, r * 1.9, r * 0.2, 0, '#ffe9a8'); g.fillStyle = '#5e6b73'; g.beginPath(); g.moveTo(-r * 0.2, -r * 0.35); g.lineTo(r * 0.3, -r * 0.35); g.lineTo(r * 0.05, r * 0.15); g.fill();
     const w = Math.sin(walk) * r * 0.12; box(g, r * 0.3, -r * 0.2 + w, r * 1.15, r * 0.24, 3, skin); box(g, r * 0.3, r * 0.12 - w, r * 1.05, r * 0.24, 3, '#7fae5c');
     g.translate(-r * 0.12, -r * 1.02); g.rotate(-0.42); g.fillStyle = '#ffd21f'; g.beginPath(); g.arc(0, 0, r * 0.66, Math.PI, 0); g.fill(); box(g, -r * 0.72, -r * 0.08, r * 1.6, r * 0.17, 2, '#d99a08');
-  } else if (type === BARCODE) { // rayures de code-barres, effacées par endroits
-    for (const [u, w, a] of [[-0.66, 0.1, 1], [-0.5, 0.05, 0.9], [-0.38, 0.14, 0.35], [-0.17, 0.05, 1], [-0.05, 0.11, 0.9], [0.13, 0.05, 0.25], [0.24, 0.14, 1], [0.44, 0.05, 0.5], [0.55, 0.11, 0.95]]) {
-      g.globalAlpha = a; box(g, u * r, -r * 0.3, w * r, r * 1.03, 0, '#14181b'); if (Math.abs(u) < 0.5) box(g, u * r, -r * 1.24, w * r, r * 0.36, 0, '#14181b');
-    }
-    g.globalAlpha = 1; for (const e of [0.12, 0.4]) disc(g, r * e, -r * 0.7, r * 0.1, '#d42a2a');
+  } else if (type === BARCODE) { // t-shirt blanc, grand code-barres sur le torse
+    let u = -0.6; for (const w of [0.12, 0.05, 0.08, 0.14, 0.05, 0.1, 0.06, 0.14, 0.05, 0.1]) { box(g, u * r, -r * 0.22, w * r, r * 0.66, 0, '#14181b'); u += w + 0.04; }
+    for (let i = 0; i < 6; i++) box(g, r * (-0.5 + i * 0.18), r * 0.52, r * 0.1, r * 0.12, 0, '#14181b');
+    for (const e of [0.12, 0.4]) disc(g, r * e, -r * 0.7, r * 0.1, '#d42a2a');
   } else if (type === DEADZONE) { // antenne cassée et Wi-Fi barré sur le torse
     g.strokeStyle = '#20262b'; g.lineWidth = r * 0.12; g.beginPath(); g.moveTo(-r * 0.1, -r * 1.3); g.lineTo(-r * 0.1, -r * 1.85); g.lineTo(r * 0.38, -r * 2.05); g.stroke(); disc(g, r * 0.4, -r * 2.05, r * 0.12, '#e8485a'); box(g, -r * 0.35, -r * 1.42, r * 0.5, r * 0.2, 2, '#20262b');
     g.strokeStyle = '#fff'; g.lineWidth = r * 0.09; for (const q of [0.2, 0.4]) { g.beginPath(); g.arc(-r * 0.1, r * 0.55, r * q, -2.3, -0.84); g.stroke(); } disc(g, -r * 0.1, r * 0.52, r * 0.08, '#fff');
@@ -567,7 +566,7 @@ function staff2d(x, y, r, [id, , , type, , state, s], now, right) {
   }
   g.restore();
   if (type === FIVES) {
-    g.textAlign = 'center'; g.font = `800 ${Math.round(r * 0.85)}px "Segoe UI",system-ui,sans-serif`; g.fillStyle = '#c8402f'; g.fillText('S', x, y + r * 0.6);
+    box(g, x - r * 0.56, y - r * 0.2, r * 1.12, r * 0.86, 3, '#d6342a'); g.textAlign = 'center'; g.font = `800 ${Math.round(r * 0.8)}px "Segoe UI",system-ui,sans-serif`; g.fillStyle = '#fff'; g.fillText('5S', x, y + r * 0.52);
     g.font = '700 11px "Segoe UI",system-ui,sans-serif'; g.lineWidth = 3; g.strokeStyle = '#20262b'; g.fillStyle = '#fff'; g.strokeText(FIVE_S[s], x, y - r * 2.05); g.fillText(FIVE_S[s], x, y - r * 2.05);
   }
 }

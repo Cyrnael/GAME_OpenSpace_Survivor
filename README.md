@@ -63,6 +63,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.11 :** la panne de Wi-Fi ne dure plus que 5 secondes, grand code-barres et logo « 5S » devant et derrière sur les t-shirts des zombies.
 - **0.10 :** scène d'introduction au lancement, personnage toujours au centre de l'écran en 3D, décor autour des cartes.
 - **0.9.1 :** correction des saccades après une pause et des tremblements, affichage plus léger sur les PC modestes.
 - **0.9 :** tout le jeu passe en figurines 3D : personnages, boss, armes, effets, cartes et accueil. La qualité de l'image s'adapte à l'ordinateur, avec un mode 2D.
