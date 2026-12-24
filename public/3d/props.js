@@ -31,6 +31,18 @@ export const PROPS = {
     for (const s of [-1, 1]) k.box(0.07, 0.3, 0.07, '#20242f', s * 0.46, 0.72, 0.05).soft(0.12, 0.07, 0.5, '#20242f', s * 0.46, 0.88, 0, 0.03);
   },
   page: k => k.box(0.42, 0.02, 0.58, '#ffffff').box(0.28, 0.024, 0.05, '#7d889c', 0, 0, -0.15).box(0.28, 0.024, 0.05, '#7d889c', 0, 0, 0).box(0.18, 0.024, 0.05, '#7d889c', -0.05, 0, 0.15),
+  // Convoyeurs : une latte du tapis, tournée vers +z, et un carton qui avance.
+  slat: k => k.box(2.06, 0.05, 0.62, '#59656c', 0, 0.025, 0).box(2.06, 0.055, 0.07, '#8b979e', 0, 0.025, 0.28),
+  freight: k => carton(k, 1.05, 0.8, 0.95),
+  goldduck: k => { quack(k, 1.1); },
+  // Camion qui recule : son arrière est à l'origine, il s'étend vers -z.
+  lorry: k => {
+    k.soft(3.3, 2.5, 5.4, '#e9eef2', 0, 1.75, -2.7, 0.1).box(3.34, 0.35, 5.3, '#d6342a', 0, 1.35, -2.7).box(2.9, 2.1, 0.06, '#1b2026', 0, 1.7, 0).box(3.2, 0.3, 6.9, '#20262b', 0, 0.45, -3.4);
+    for (const s of [-1, 1]) { k.box(1.4, 2.2, 0.08, '#cfd8de', s * 2.15, 1.7, 0.42, { rot: [0, s * -0.9, 0] }).box(0.35, 0.16, 0.08, '#ff2a1a', s * 1.35, 0.5, 0.05, { glow: true }); for (const z of [-0.9, -1.9, -6]) k.tube(0.45, 0.45, 0.35, '#14181b', s * 1.4, 0.45, z, { rot: [0, 0, 1.57] }); for (let i = 0; i < 4; i++) k.box(0.2, 0.18, 0.05, i % 2 ? '#20262b' : '#ffc917', s * (1.5 - i * 0.2), 0.72, 0.03); }
+    k.soft(3, 2, 1.7, '#2f6fd0', 0, 1.6, -6.4, 0.2).box(2.6, 0.8, 0.05, '#9fd0ee', 0, 2, -7.26);
+  },
+  // Bras de la filmeuse, avec sa bobine : il tourne autour de l'axe.
+  spool: k => k.box(0.22, 2.5, 0.22, '#f2c21f', 0, 1.35, -1.05).box(0.2, 0.2, 1.1, '#f2c21f', 0, 2.55, -0.55).tube(0.2, 0.2, 0.9, '#dff6ff', 0.05, 1.3, -0.8).tube(0.08, 0.08, 1.1, '#20262b', 0.05, 1.3, -0.8).ball(0.12, '#ff3a20', 0, 2.75, 0, { glow: true }),
   // Transpalette de l'entrepôt : gros, jaune et noir, gyrophare rouge, chargé de cartons à l'avant (+z).
   truck: k => {
     k.soft(1.5, 0.85, 1, '#ffc917', 0, 0.62, -1.05, 0.12).soft(1.3, 0.3, 0.5, '#20262b', 0, 1.15, -1.15, 0.08).box(0.12, 1.5, 0.12, '#20262b', -0.55, 1.5, -0.62).box(0.12, 1.5, 0.12, '#20262b', 0.55, 1.5, -0.62).box(1.3, 0.12, 0.16, '#20262b', 0, 2.25, -0.62);

@@ -1,7 +1,7 @@
 import { test, expect } from 'bun:test';
 import { Game } from '../src/sim.js';
 import { serve } from '../src/server.js';
-import { VERSION, WORLD, PLAYER, MAX_PLAYERS, ZOMBIES, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, TEMP, FIRST_BOSS } from '../src/shared.js';
+import { VERSION, WORLD, PLAYER, MAX_PLAYERS, ZOMBIES, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, TEMP, DUCK, GIANT, FIRST_BOSS } from '../src/shared.js';
 import { hasIcon } from '../public/icons.js';
 import { BOSSES, BOSS_EVERY } from '../src/bosses.js';
 import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
@@ -12,7 +12,9 @@ import { EVENT, EVENTS, DRILL, startEvent, eventView } from '../src/events.js';
 import { award, STATS, TITLES } from '../src/awards.js';
 import { DEVICE } from '../src/devices.js';
 import { RIDE, RIDES, starting } from '../src/traffic.js';
-import { GAG, GAGS, planGags } from '../src/gags.js';
+import { GAG, GAGS, LORRY, planGags } from '../src/gags.js';
+import { BELT, TRACKS, along } from '../src/belts.js';
+import { openDice, roll } from '../src/dice.js';
 
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
 // Joueur simulé : fuit les zombies proches et revient vers le centre.
@@ -484,8 +486,8 @@ test('chaises à roulettes et transpalette : ils préviennent, emportent joueurs
     for (const l of lanes) for (const f of obstacles) { const [a, b] = l.axis === 'x' ? [f.y, f.y + f.h] : [f.x, f.x + f.w]; expect(l.at + side <= a || l.at - side >= b).toBe(true); } // aucune allée ne traverse un meuble
     for (const lane of lanes) for (const dir of [1, -1]) {
       const [g, a, b] = calm(); g.map = m; const size = lane.axis === 'x' ? WORLD.w : WORLD.h, other = lane.axis === 'x' ? 'y' : 'x', spot = f => ({ [lane.axis]: dir > 0 ? size * f : size * (1 - f), [other]: lane.at });
-      Object.assign(a, spot(0.5)); Object.assign(b, { x: 1200, y: 640 }); g.zombies = []; const z = g.add(0, spot(0.6)); z.hp = z.max = 1000; z.cool = 1e9; z.stun = 1e9;
-      launch(g, lane, dir); const was = a[lane.axis]; for (let i = 0; i < 60; i++) g.step(1 / 30); expect(a[lane.axis]).toBe(was); // deux secondes pour partir
+      Object.assign(a, spot(0.5)); Object.assign(b, { x: 1200, y: 640 }); g.zombies = []; const z = g.add(0, spot(0.55)); z.hp = z.max = 1000; z.cool = 1e9; z.stun = 1e9;
+      launch(g, lane, dir); const was = a[lane.axis]; for (let i = 0; i < 60; i++) g.step(1 / 30); expect(a[lane.axis]).toBe(was); Object.assign(z, spot(0.55)); // deux secondes pour partir
       let flag = 0; expect(until(g, () => { flag = Math.max(flag, g.snapshot().p[0][13]); return g.ride.state === RIDE.stop; })).toBe(true);
       expect(flag).toBe(m ? 1 : 2); for (const o of [a, z]) expect(Math.abs(o[lane.axis] - (dir > 0 ? size : 0))).toBeLessThan(70);
       expect(a.hp).toBeCloseTo(100 - hurt * 100, 0); expect(z.hp).toBeCloseTo(400, 0); expect(b.hp).toBe(100);
@@ -499,7 +501,7 @@ test('chaises à roulettes et transpalette : ils préviennent, emportent joueurs
 });
 
 test('surprises rares du bureau : on glisse près du photocopieur, la machine à café explose et brûle', () => {
-  const r = rng(5); let n = 0; for (let i = 0; i < 6000; i++) n += planGags(r).length; expect(n / 12000).toBeGreaterThan(0.14); expect(n / 12000).toBeLessThan(0.19);
+  const r = rng(5); let n = 0; const rare = GAGS.filter(t => !t.often).length; for (let i = 0; i < 6000; i++) n += planGags(r).filter(q => !GAGS[q.kind].often).length; n /= rare; expect(n / 6000).toBeGreaterThan(0.14); expect(n / 6000).toBeLessThan(0.19);
   { const [g, a, b] = calm(); Object.assign(a, { x: 760, y: 900 }); Object.assign(b, { x: 1500, y: 900 }); g.gags = [{ kind: GAG.copier, at: 0 }]; g.zombies = [];
     until(g, () => g.gag?.r > 400); g.setInput(1, 1, 0); g.setInput(2, 1, 0); for (let i = 0; i < 15; i++) g.step(1 / 30); g.setInput(1, 0, 0); g.setInput(2, 0, 0); g.step(1 / 30);
     const [ax, bx] = [a.x, b.x]; for (let i = 0; i < 10; i++) g.step(1 / 30); expect(a.x - ax).toBeGreaterThan(10); expect(b.x).toBe(bx); expect(g.snapshot().p.map(p => p[13])).toEqual([1, 0]);
@@ -507,5 +509,42 @@ test('surprises rares du bureau : on glisse près du photocopieur, la machine à
   { const [g, a, b] = calm(); Object.assign(a, { x: 1700, y: 880 }); Object.assign(b, { x: 1000, y: 640 }); g.gags = [{ kind: GAG.coffee, at: 0 }]; g.zombies = []; g.add(0, { x: 100, y: 200 }).stun = 1e9; const z = g.add(0, { x: 1745, y: 890 }); z.hp = z.max = 1000; z.stun = 1e9;
     g.step(1 / 30); expect(a.hp).toBe(100); until(g, () => g.gag.on); expect(a.hp).toBeCloseTo(75, 0); expect(z.hp).toBeLessThan(410); for (let i = 0; i < 60; i++) g.step(1 / 30); expect(a.hp).toBeGreaterThan(50); expect(a.hp).toBeLessThan(60); expect(b.hp).toBe(100);
     a.x = 1300; expect(until(g, () => !g.gag)).toBe(true); }
-  const [g] = calm(); g.map = 1; g.gags = [{ kind: GAG.copier, at: 0 }]; g.step(1 / 30); expect(g.gag).toBe(null); expect(GAGS.length).toBe(2); // rien de tout cela à l'entrepôt
+  const [g] = calm(); g.map = 1; g.gags = [{ kind: GAG.copier, at: 0 }]; g.step(1 / 30); expect(g.gag).toBe(null); // rien de tout cela à l'entrepôt
+});
+
+test("convoyeurs de l'entrepôt : libres de tout meuble, ils emportent les personnages et s'emballent", () => {
+  for (const { parts } of TRACKS) for (const s of parts) for (const f of MAPS[1].obstacles) {
+    const x = [s.x, s.x + s.dx * s.len].sort((a, b) => a - b), y = [s.y, s.y + s.dy * s.len].sort((a, b) => a - b);
+    expect(x[1] + (s.dy ? 45 : 0) <= f.x || x[0] - (s.dy ? 45 : 0) >= f.x + f.w || y[1] + (s.dx ? 45 : 0) <= f.y || y[0] - (s.dx ? 45 : 0) >= f.y + f.h).toBe(true);
+  }
+  const [g, a, b] = calm(); g.map = 1; g.gags = []; g.rides = []; g.zombies = []; Object.assign(a, { x: 1000, y: 620 }); Object.assign(b, { x: 1000, y: 800 }); const z = g.add(0, { x: 600, y: 610 }); z.hp = z.max = 1e6; z.stun = 1e9;
+  for (let i = 0; i < 30; i++) g.step(1 / 30); expect(a.x).toBeGreaterThan(1060); expect(a.x).toBeLessThan(1110); expect(z.x).toBeGreaterThan(660); expect(b.x).toBe(1000);
+  g.gags = [{ kind: GAG.belt, at: 0 }]; until(g, () => g.gag?.on); const x = a.x; for (let i = 0; i < 45; i++) g.step(1 / 30); expect(a.x - x).toBeGreaterThan(250); expect(g.snapshot().bt[1]).toBe(BELT.crazy);
+  // Emporté jusqu'au bout du chemin, virages compris, sans jamais rester coincé.
+  g.gags = []; for (const [t, end] of [[TRACKS[0], [2384, 940]], [TRACKS[1], [1480, 1584]]]) { Object.assign(a, along(t, 30)); g.gag = { kind: GAG.belt, on: true, left: 1e9, r: 0, x: 0, y: 0, was: [] }; for (let i = 0; i < 600; i++) { g.waveLeft = 99; a.hp = 100; a.alive = true; g.event = null; g.eventIn = 99; g.step(1 / 30); } expect(Math.hypot(a.x - end[0], a.y - end[1])).toBeLessThan(75); }
+});
+
+test("surprises de l'entrepôt : rack qui tombe, camion fou, filmeuse", () => {
+  const start = kind => { const [g, a, b] = calm(); g.map = 1; g.rides = []; g.gags = [{ kind, at: 0 }]; g.zombies = []; g.add(0, { x: 2300, y: 1500 }).stun = 1e9; return [g, a, b]; };
+  { const [g, a, b] = start(GAG.rack); Object.assign(a, { x: 1040, y: 340 }); Object.assign(b, { x: 1200, y: 800 }); g.step(1 / 30); const { x, y } = g.gag; Object.assign(a, { x, y: y + 70 }); const z = g.add(0, { x: x + 60, y: y + 70 }); z.stun = 1e9;
+    g.step(1 / 30); expect(a.hp).toBe(100); until(g, () => g.gag.on); expect(a.hp).toBeCloseTo(75, 0); expect(b.hp).toBe(100); expect(z.hp / z.max).toBeCloseTo(0.2, 1); expect(until(g, () => !g.gag)).toBe(true); }
+  { const [g, a, b] = start(GAG.lorry); g.step(1 / 30); Object.assign(a, { x: g.gag.x + 10, y: 1500 }); Object.assign(b, { x: 1200, y: 800 }); until(g, () => g.gag.on); for (let i = 0; i < 20; i++) g.step(1 / 30);
+    expect(a.y).toBeLessThan(LORRY.y); expect(a.hp).toBeCloseTo(75, 0); const n = g.zombies.length; for (let i = 0; i < 90; i++) { a.hp = 100; g.step(1 / 30); } expect(g.zombies.length).toBeGreaterThan(n + 4);
+    Object.assign(a, { x: g.gag.x, y: 1500 }); g.step(1 / 30); expect(Math.abs(a.x - g.gag.x)).toBeGreaterThan(LORRY.half); a.x = 100; a.y = 100; expect(until(g, () => { a.hp = b.hp = 100; return !g.gag; })).toBe(true); }
+  { const [g, a, b] = start(GAG.wrapper); Object.assign(b, { x: 1200, y: 800 }); g.step(1 / 30); Object.assign(a, { x: 1500, y: 1000 }); until(g, () => a.wrap > g.time, 200); expect(g.snapshot().p[0][13]).toBe(3);
+    g.setInput(1, -1, 0); const x = a.x; for (let i = 0; i < 30; i++) g.step(1 / 30); expect(a.x).toBe(x); g.hurt(a, 50); expect(a.hp).toBe(100); for (let i = 0; i < 45; i++) g.step(1 / 30); expect(a.x).toBeLessThan(x); expect(b.wrap).toBe(0); }
+});
+
+test('Canard géant : il faut le vaincre, puis le plus gros dé à vingt faces gagne', () => {
+  const [g, a, b] = calm(); g.map = 1; g.rides = []; g.gags = [{ kind: GAG.duck, at: 0 }]; g.zombies = []; g.step(1 / 30); const z = g.zombies.find(z => z.type === GIANT); expect(z.hp).toBeGreaterThan(300); for (let i = 0; i < 400; i++) { a.hp = b.hp = 100; g.step(1 / 30); } expect(g.zombies.some(o => o.type === DUCK)).toBe(true);
+  let won = null; g.prize = p => { won = p; }; g.hit(z, 1e6, a); expect(g.dice.in).toEqual([1, 2]); const time = g.time, dice = [11, 11, 4, 17]; g.random = () => (dice.shift() - 1) / 20 + 0.001;
+  roll(g, 1); roll(g, 1); g.step(1 / 30); expect(g.snapshot().dice[3]).toEqual([[1, 11, 1], [2, 0, 1]]); expect(g.time).toBe(time); // un seul lancer chacun, et le jeu attend
+  until(g, () => g.dice.round === 2); expect(g.dice.rolls.size).toBe(0); roll(g, 1); until(g, () => g.dice.win); expect(g.dice.win).toBe(2); until(g, () => !g.dice); expect(won).toBe(b); // le second lance tout seul au bout du temps
+  g.removePlayer(2); g.random = rng(3); openDice(g); expect(g.dice.win).toBe(1); // seul : d'office
+});
+
+test('Canard en plastique doré : il blesse et repousse tout ce qui est à l’écran, et attend son joueur', () => {
+  const [g, a, b] = calm(); g.zombies = []; const near = g.add(0, { x: a.x + 200, y: a.y }), far = g.add(0, { x: a.x + 900, y: a.y }); for (const z of [near, far]) { z.hp = z.max = 1000; z.stun = 1e9; }
+  g.prize(a); const x = near.x; for (let i = 0; i < 50; i++) g.step(1 / 30); expect(near.hp).toBeLessThan(970); expect(near.x).toBeGreaterThan(x + 50); expect(far.hp).toBe(1000); expect(g.snapshot().p.map(p => p[14])).toEqual([1, 0]);
+  g.removePlayer(1); expect(g.addPlayer(7, 'A', 0).gold).not.toBe(null); g.phase = 'over'; g.start(); expect([...g.players.values()].every(p => p.gold === null)).toBe(true);
 });

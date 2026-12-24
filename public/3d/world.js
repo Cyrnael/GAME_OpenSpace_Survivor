@@ -2,14 +2,15 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { WORLD, PLAYER, ZOMBIES, ORBIT, DUCK, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, clamp } from '../../src/shared.js';
+import { WORLD, PLAYER, ZOMBIES, ORBIT, DUCK, GIANT, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, clamp } from '../../src/shared.js';
 import { BOSSES } from '../../src/bosses.js';
 import { DEVICE } from '../../src/devices.js';
 import { UP, isUltimate } from '../../src/upgrades.js';
 import { JOBS, AURA } from '../../src/jobs.js';
 import { MAPS } from '../../src/maps.js';
 import { RIDE, RIDES } from '../../src/traffic.js';
-import { GAG, GAGS } from '../../src/gags.js';
+import { GAG, GAGS, LORRY } from '../../src/gags.js';
+import { BELT, TRACKS, slats, crates } from '../../src/belts.js';
 import { EVENT, SIGHT, safeArea, inFire } from '../../src/events.js';
 import { Kit } from './kit.js';
 import { JOINTS, employee, zombie, boss, gun, bruno, baker } from './people.js';
@@ -20,7 +21,7 @@ import { HORDE } from '../../src/story-depot.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
 // Nombre maximal d'exemplaires affichés de chaque objet.
-const CAPS = { chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 3, page: 170, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90 };
+const CAPS = { chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 3, page: 170, slat: 260, freight: 40, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90 };
 // Axes de l'image des ombres, vue depuis le soleil.
 const sunX = new T.Vector3(0, 1, 0).cross(SUN).normalize(), sunY = SUN.clone().normalize().cross(sunX);
 const NIGHT = 0.6; // part de lumière qui reste pendant la coupure de courant
@@ -75,7 +76,7 @@ export function createWorld(canvas, ground) {
   const GRIP = new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -0.55, 0.06);
   const made = new Map(), crowd = (key, make, cap) => { if (!made.has(key)) made.set(key, new Crowd(make(), cap)); return made.get(key); };
   // Zombies d'un type donné ; à l'entrepôt, plusieurs types changent de tenue.
-  const horde = (type, n, depot) => { const own = depot && type !== DUCK && type !== PALLET && type !== BARCODE && type !== FIVES; return crowd('z' + type + (type === FIVES ? n % 2 : '') + (own ? 'w' : ''), () => zombie(type, n, own), 250); };
+  const horde = (type, n, depot) => { const own = depot && type !== DUCK && type !== GIANT && type !== PALLET && type !== BARCODE && type !== FIVES; return crowd('z' + type + (type === FIVES ? n % 2 : '') + (own ? 'w' : ''), () => zombie(type, n, own), 250); };
   const props = {}, item = (name, cap = CAPS[name]) => props[name] ??= new Batch(prop(name).body, cap);
   const guns = new Batch(gun(), 8);
 
@@ -90,7 +91,7 @@ export function createWorld(canvas, ground) {
   function mark(shape, x, y, r, color, opacity, h = 0.03, turn = 0, map = null, add = false) {
     if (opacity <= 0.01) return; const kind = map ? 1 : 0, pool = kind ? printed : plain, m = pool[taken[kind]] ?? fresh(pool); used++; taken[kind]++;
     m.visible = true; m.geometry = typeof shape === 'string' ? flatGeo[shape] : shape; m.position.set(x / U, h + used * 0.0004, y / U); m.rotation.y = turn; m.scale.set(r / U, 1, r / U);
-    m.material.color.set(color); m.material.opacity = opacity; if (m.material.map !== map) { m.material.map = map; m.material.needsUpdate = true; } m.material.blending = add ? T.AdditiveBlending : T.NormalBlending; m.renderOrder = used;
+    m.material.color.set(color); m.material.opacity = opacity; if (m.material.map !== map) { m.material.map = map; m.material.needsUpdate = true; } m.material.blending = add ? T.AdditiveBlending : T.NormalBlending; m.renderOrder = used; return m;
   }
   const tube = new T.CylinderGeometry(1, 1, 1, 7, 1, true), ray = opacity => { const m = new T.InstancedMesh(tube, new T.MeshBasicMaterial({ transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }), 700); m.frustumCulled = false; m.setColorAt(0, WHITE); scene.add(m); return { m, n: 0 }; };
   const cores = ray(1), halos = ray(0.5), UPV = new T.Vector3(0, 1, 0), pa = new T.Vector3(), pb = new T.Vector3();
@@ -175,6 +176,12 @@ export function createWorld(canvas, ground) {
   const turn = (key, goal, dt) => { const old = yaws.get(key) ?? goal, d = Math.atan2(Math.sin(goal - old), Math.cos(goal - old)), y = old + d * Math.min(1, dt * 12); yaws.set(key, y); return y; };
   const nearest = (ps, x, y) => { let best = null, bd = Infinity; for (const p of ps) { const d = (p[1] - x) ** 2 + (p[2] - y) ** 2; if (p[4] && d < bd) { bd = d; best = p; } } return best; };
 
+  // Tapis des convoyeurs et leurs caisses, seulement ce qui est à l'écran.
+  function belts({ belt: [off, speed], view, now }) {
+    const seen = (x, y) => Math.abs(x - view.x) < view.vw * 0.75 + 80 && y > view.y - view.vh * 1.05 - 80 && y < view.y + view.vh * 0.8 + 80, mad = speed > BELT.speed * 1.5, tint = mad ? col.set('#ffb09a') : WHITE;
+    for (const p of slats(off)) { if (seen(p.x, p.y)) item('slat').at(p.x / U, 0.02, p.y / U, 0, Math.atan2(p.dx, p.dy), 0, 1, tint); }
+    for (const b of crates(off)) if (seen(b.x, b.y)) item('freight').at(b.x / U, 0.06 + (mad ? Math.abs(Math.sin(now / 45 + b.k)) * 0.12 : 0), b.y / U, 0, Math.atan2(b.dx, b.dy) + (mad ? Math.sin(now / 60 + b.k) * 0.15 : 0), 0, 0.92 + (b.k & 1) * 0.12);
+  }
   // Assis sur une chaise lancée ?
   const seated = (s, x, y) => { if (s.map !== 0 || s.ride?.[4] !== RIDE.go) return false; const [axis, lane, u] = s.ride; return Math.abs((axis ? y : x) - u) < 9 && RIDES[0].seats.some(q => Math.abs((axis ? x : y) - lane - q) < 6); };
   function zombies(s, view) {
@@ -183,17 +190,19 @@ export function createWorld(canvas, ground) {
       const [x, y] = at(a.Z, e); if (Math.abs(x - view.x) > view.vw * 0.75 + 120 || y < view.y - view.vh * 1.05 - 120 || y > view.y + view.vh * 0.8 + 120) continue;
       const [id, , , type, hp, state, n] = e, t = ZOMBIES[type], big = type >= FIRST_BOSS, old = a.Z.get(id), p = nearest(b.p, x, y);
       const moved = type === FIVES && old && Math.hypot(e[1] - old[1], e[2] - old[2]) > 1 ? Math.atan2(e[1] - old[1], e[2] - old[2]) : p ? Math.atan2(p[1] - x, p[2] - y) : 0;
-      const yaw = turn(id, moved, dt), size = big ? t.r / 14.1 : type === DUCK ? t.r / 12 : type === PALLET ? t.r / 17 : t.r / 14;
+      const yaw = turn(id, moved, dt), size = big ? t.r / 14.1 : type === DUCK || type === GIANT ? t.r / 12 : type === PALLET ? t.r / 17 : t.r / 14;
       const kind = big ? crowd('b' + type, () => boss(type - FIRST_BOSS), 1) : horde(type, n, s.map === 1);
       const sat = seated(s, x, y);
       const held = state === 2, off = state === 4, shake = state === 1 ? Math.sin(now / 18) * 0.12 : 0;
-      kind.put(x / U + shake, sat ? 0.42 : off ? 0.3 : type === DUCK ? Math.abs(Math.sin(now / 90 + id)) * 0.12 : 0, y / U, yaw, size, { walk: held || off || sat ? 0.01 : now / (big ? 160 : 130) + id, arms: 'zombie', lie: off ? -1.4 : 0, tilt: held || off ? 0 : Math.sin(now / 260 + id) * 0.05, tint: held ? col.set('#a9d8ff') : state === 3 ? col.set('#d0ecff') : state === 1 ? col.set('#ffb0a0') : off ? col.set('#8a93a0') : WHITE });
+      kind.put(x / U + shake, sat ? 0.42 : off ? 0.3 : type === DUCK || type === GIANT ? Math.abs(Math.sin(now / (type === GIANT ? 170 : 90) + id)) * (type === GIANT ? 0.4 : 0.12) : 0, y / U, yaw, size, { walk: held || off || sat ? 0.01 : now / (big ? 160 : 130) + id, arms: 'zombie', lie: off ? -1.4 : 0, tilt: held || off ? 0 : Math.sin(now / 260 + id) * 0.05, tint: held ? col.set('#a9d8ff') : state === 3 ? col.set('#d0ecff') : state === 1 ? col.set('#ffb0a0') : off ? col.set('#8a93a0') : WHITE });
       if (held) item('film').at(x / U, 0, y / U, 0, yaw, 0, size);
+      if (type === GIANT) { mark('ring', x, y, t.r * 1.5, '#ffd23f', 0.8, 0.04); if (state === 1) mark('disc', x, y, t.r * 1.5, '#ff4a30', 0.4, 0.04); }
       if (big) mark('ring', x, y, t.r * 1.5, BOSSES[type - FIRST_BOSS].color, 0.8, 0.04);
       heads.push({ x, y, type, hp, size, n, state, yaw });
     }
     return heads;
   }
+  const pets = new Map();
   function people(s) {
     const { b, a, now, dt, at, me, mine, roster, dir, orbit } = s, out = [];
     for (const p of b.p) {
@@ -208,6 +217,11 @@ export function createWorld(canvas, ground) {
       const sat = p[13] === 2;
       kind.put(X, sat ? 0.42 : 0, Z, yaw, 1.12, { walk: moving && !sat ? now / 75 : 0, arms: armed ? 'aim' : null, hand: armed ? guns : null });
       mark('thick', x, y, 25, color, 0.95, 0.035);
+      if (p[13] === 3) item('film').at(X, 0, Z, 0, now / 900, 0, 1.12);
+      if (p[14]) { // le Canard en plastique doré trottine derrière son joueur
+        const pet = pets.get(p[0]) ?? { x: x - 30, y: y + 20 }, gap = Math.hypot(x - pet.x, y - pet.y), pull = gap > 400 ? 1 : gap > 38 ? 1 - Math.exp(-dt * 6) : 0, face = Math.atan2(x - pet.x, y - pet.y);
+        pet.x += (x - pet.x) * pull; pet.y += (y - pet.y) * pull; pets.set(p[0], pet); item('goldduck').at(pet.x / U, Math.abs(Math.sin(now / 110)) * (gap > 40 ? 0.2 : 0.04), pet.y / U, 0, face, 0, 0.95); mark('disc', pet.x, pet.y, 22, '#ffe14d', 0.35 + 0.15 * Math.sin(now / 250), 0.03, 0, null, true);
+      }
       if (p[10] === -2) mark('ring', x, y, 38, '#ffe14d', 0.9, 0.04);
       if (b.p.length > 1 && JOBS[job].aura) mark('dash', x, y, AURA, '#ffd54f', 0.55, 0.03, now / 9000);
       for (let j = 0, n = terminals(p[9][UP.pda]); j < n; j++) {
@@ -241,6 +255,8 @@ export function createWorld(canvas, ground) {
     for (const q of b.w) { const f = clamp(1 - q[4] / 1.6, 0, 1); mark('disc', q[1], q[2], q[3], '#ff2a20', 0.28); mark('disc', q[1], q[2], q[3] * f, '#ff2a20', 0.4); mark('ring', q[1], q[2], q[3], '#ff5a4a', 1); }
     for (const e of b.z) if (e[3] === DEADZONE) { const [x, y] = at(a.Z, e); mark('disc', x, y, ZOMBIES[DEADZONE].jam, '#1b222c', 0.32); mark('dash', x, y, ZOMBIES[DEADZONE].jam, '#d6dde2', 0.8, 0.03, now / 5000); }
     if (ev?.[0] === EVENT.drill) { mark('disc', ev[2], ev[3], ev[4], '#1fd07a', 0.3); mark('dash', ev[2], ev[3], ev[4], '#d9ffe8', 1, 0.03, now / 1500); mark('square', ev[2], ev[3], 40, '#ffffff', 1, 0.03, 0, meet); }
+    if (s.belt) belts(s);
+    if (s.map === 1) item('spool').at(1622 / U, 0.05, 997 / U, 0, s.gag?.[0] === GAG.wrapper ? now / (s.gag[4] ? 70 : 200) : 0.6, 0, 1);
     if (s.ride) { // l'allée clignote, puis les chaises ou le transpalette passent
       const [axis, lane, u, dir, state] = s.ride, chairs = s.map === 0, size = axis ? WORLD.h : WORLD.w, x = axis ? lane : u, y = axis ? u : lane, yaw = axis ? (dir > 0 ? 0 : Math.PI) : dir * Math.PI / 2;
       if (state < RIDE.stop) for (let d = 60; d < size; d += 120) { const o = state ? 0.35 : 0.35 + 0.35 * Math.sin(now / 110 - d / 160), q = dir > 0 ? d : size - d; if (state && (q - u) * dir < 0) continue; mark(chevron, axis ? lane : q, axis ? q : lane, chairs ? 46 : 34, chairs ? '#3fd0ff' : '#ffb21a', o, 0.04, yaw); }
@@ -250,11 +266,29 @@ export function createWorld(canvas, ground) {
       else { item('truck').at(x / U, state === RIDE.go ? Math.abs(Math.sin(now / 45)) * 0.03 : 0, y / U, 0, yaw, 0, 1); if (state < RIDE.back) { mark('disc', x, y, 78, '#ff3a20', 0.18 + 0.14 * Math.sin(now / 90), 0.05, 0, null, true); light(1, x, y, '#ff3a20', 30 + 25 * Math.sin(now / 90)); } }
     }
     if (s.gag) {
-      const [kind, x, y, r, on, left] = s.gag, fade = on ? Math.min(1, left / 1.5) : 1;
+      const [kind, x, y, r, on, left, tx, ty] = s.gag, fade = on ? Math.min(1, left / 1.5) : 1;
       if (kind === GAG.copier) {
         light(1, x, y, '#62e0ff', 25 + 25 * Math.sin(now / 60)); mark('disc', x, y, r, '#eaf6ff', 0.2 * fade, 0.03); mark('dash', x, y, r, '#ffffff', 0.8 * fade, 0.04, now / 4000);
         if (on) for (let j = 0; j < 100; j++) { const q = j * 2.39996, d = Math.sqrt((j + 0.5) / 100) * r * 0.97; item('page').at((x + Math.cos(q) * d) / U, 0.03 + j % 7 * 0.004, (y + Math.sin(q) * d) / U, 0, j * 1.7, 0, fade); }
         for (let j = 0, n = on ? 60 : 8; j < n; j++) { const f = (now / 1100 + j * 0.618) % 1, q = j * 2.39996 + Math.floor(now / 1100 + j * 0.618), d = f * (on ? Math.max(r, 60) * (0.35 + j % 5 * 0.13) : 40); item('page').at((x + Math.cos(q) * d) / U, 1.5 + Math.sin(f * Math.PI) * (on ? 2.6 : 0.8) - f * 1.4, (y + Math.sin(q) * d) / U, now / 170 + j, now / 230 + j, 0, on ? fade : 0.7); }
+      } else if (kind === GAG.rack) {
+        const w = 210, h = 40 + GAGS[kind].side, fell = GAGS[kind].last - left, drop = clamp(fell / 0.45, 0, 1);
+        if (!on) { mark('square', x, y, 1, '#ff2a20', 0.25 + 0.15 * Math.sin(now / 70), 0.04).scale.set(w / U, 1, h / U); light(1, x, y, '#ff3a20', 30 + 30 * Math.sin(now / 70)); }
+        for (let j = 0; j < 26; j++) { // les cartons vibrent, puis tombent des deux côtés
+          const side = j % 2 ? 1 : -1, px = x + (j / 25 - 0.5) * 2 * (w - 25), far = 62 + j * 37 % 60, shake = on ? 0 : Math.sin(now / 24 + j * 2) * 0.09;
+          item('freight').at(px / U + shake, on ? 2.2 * (1 - drop * drop) + (j % 3) * 0.02 : 2.1 + Math.abs(shake), (y + side * (on ? 20 + (far - 20) * drop : j % 4 * 5)) / U, on ? drop * side * (1.2 + j % 3) : 0, j * 0.7 * (on ? drop : 0), 0, (on ? 0.85 : 0.7) * Math.min(1, left / 0.6));
+        }
+        if (on && fell < 0.9) for (let j = 0; j < 24; j++) puff(x + (j / 23 - 0.5) * 2 * w, 0.2 + fell * 0.8, y + (j % 2 ? 1 : -1) * (50 + fell * 90), 0.35 * (1 - fell / 0.9), '#cdbfa8');
+      } else if (kind === GAG.lorry) {
+        const back = on ? y : WORLD.h + 70, fell = GAGS[kind].last - left;
+        if (!on) { mark('square', x, (LORRY.y + WORLD.h) / 2, 1, '#ff2a20', 0.25 + 0.15 * Math.sin(now / 90), 0.04).scale.set(LORRY.half / U, 1, (WORLD.h - LORRY.y) / 2 / U); light(1, x, WORLD.h - 60, '#ffb21a', 40 + 40 * Math.sin(now / 90)); }
+        item('lorry').at(x / U + (on ? 0 : Math.sin(now / 30) * 0.04), 0, back / U, 0, Math.PI, 0, 1);
+        if (on && fell < 1) { for (let j = 0; j < 16; j++) { const q = j * 0.4 + 3.14, d = 40 + fell * 190; puff(x + Math.cos(q) * d, 0.3 + fell * (0.4 + j % 3 * 0.3), WORLD.h - 30 + Math.sin(q) * d * 0.7, 0.5 * (1 - fell), '#b9b4ab'); item('chunk').at((x + Math.cos(q) * d * 1.2) / U, 0.2 + fell * (1 - fell) * 6, (WORLD.h - 30 + Math.sin(q) * d) / U, j + fell * 8, j, fell * 5, 0.4, col.set('#8a949b')); } light(0, x, WORLD.h - 60, '#ffb060', 60 * (1 - fell)); }
+      } else if (kind === GAG.wrapper) {
+        light(1, x, y, '#bfeeff', 30 + 25 * Math.sin(now / 80)); mark('dash', x, y, on ? r : GAGS[kind].r, '#bfeeff', on ? 0.9 * fade : 0.5, 0.04, -now / 1200); if (on) mark('disc', x, y, r, '#bfeeff', 0.14 * fade, 0.03);
+        const beat = GAGS[kind].last - left; if (on && tx !== undefined && (beat + 0.7) % 1.1 < 0.45) beam(x, 1.4, y, tx, 0.9, ty, 0.12, '#9fe2ff', '#ffffff');
+      } else if (kind === GAG.belt) {
+        if (!on) for (const { parts } of TRACKS) for (const p of parts) for (let d = 60; d < p.len; d += 160) mark(chevron, p.x + p.dx * d, p.y + p.dy * d, 40, '#ff3a20', 0.45 + 0.4 * Math.sin(now / 90 - d / 90), 0.07, Math.atan2(p.dx, p.dy));
       } else {
         for (let j = 0; j < 14; j++) { const f = (now / 900 + j / 14) % 1; puff(x + Math.sin(j * 5 + now / 400) * 22 * f, 1.8 + f * 2.6, y - 6, (on ? 0.22 : 0.34) * (1 - f) + 0.05, on ? '#e8ddd2' : '#ffffff'); }
         if (!on) { light(1, x, y, '#ff3a20', 40 + 40 * Math.sin(now / 70)); mark('ring', x, y, GAGS[kind].blast, '#ff5a4a', 0.9, 0.04); mark('disc', x, y, GAGS[kind].blast * (1 - left / GAGS[kind].warn), '#ff2a20', 0.35, 0.04); }
@@ -285,6 +319,7 @@ export function createWorld(canvas, ground) {
       const f = 1 - q.life / 0.35;
       if (q.danger === 2 && !q.seen) { q.seen = true; if (booms.length < 14) booms.push({ x: q.x, y: q.y, r: q.r, t: 0 }); }
       if (q.danger === 3) { mark('disc', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ff9a30', (1 - f) * 0.4, 0.1, 0, null, true); mark('ring', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ffe2a8', 1 - f, 0.12); for (let j = 0; j < 6; j++) { const t = j * 1.05 + q.x, d = q.r * f * 0.9; item('label').at((q.x + Math.cos(t) * d) / U, 0.6 + f * (1 - f) * 4, (q.y + Math.sin(t) * d) / U, t + f * 9, t, 0, 0.7); } }
+      if (q.danger === 4) { for (const w of [1, 0.78, 0.56]) mark('thick', q.x, q.y, q.r * f * w, '#ffe14d', (1 - f) * w, 0.12); mark('disc', q.x, q.y, q.r * f, '#ffe14d', (1 - f) * 0.3, 0.1, 0, null, true); light(0, q.x, q.y, '#ffd23f', 60 * (1 - f)); }
       if (q.danger < 2) { mark('thick', q.x, q.y, q.r * (0.4 + 0.6 * f), q.danger ? '#ff4a30' : '#ff3d6a', 1 - f, 0.08); mark('disc', q.x, q.y, q.r * (0.4 + 0.6 * f), q.danger ? '#ff6a30' : '#ff6a90', (1 - f) * 0.35, 0.07); }
     }
     booms = booms.filter(o => (o.t += dt / 0.55) < 1);
@@ -305,7 +340,7 @@ export function createWorld(canvas, ground) {
     for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
     const dark = s.ev?.[0] === EVENT.blackout; night += ((dark ? NIGHT : 1) - night) * Math.min(1, s.dt * 6);
     sun.intensity = 3 * night; sky.intensity = 0.8 * night; scene.environmentIntensity = 0.32 * night; maps[s.map].userData.shine.color.setScalar(night);
-    if (s.b) { devices(s); items(s); team = people(s); heads = zombies(s, view); effects(s); if (level === 0) { for (const t of team) mark('disc', t.x, t.y + 4, 22, '#05081a', 0.35, 0.02); for (const h of heads.slice(0, 120)) mark('disc', h.x, h.y + 4, 18 * h.size, '#05081a', 0.3, 0.02); } }
+    if (s.b) { s.view = view; devices(s); items(s); team = people(s); heads = zombies(s, view); effects(s); if (level === 0) { for (const t of team) mark('disc', t.x, t.y + 4, 22, '#05081a', 0.35, 0.02); for (const h of heads.slice(0, 120)) mark('disc', h.x, h.y + 4, 18 * h.size, '#05081a', 0.3, 0.02); } }
     if (yaws.size > 900) yaws.clear();
     flush();
     R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);

@@ -1,5 +1,6 @@
 // Les deux cartes en relief : murs, meubles et objets, fondus en une seule géométrie par carte.
 import { LANES } from '../../src/maps.js';
+import { TRACKS, PORTS, BELT } from '../../src/belts.js';
 import { PORT } from '../../src/story-depot.js';
 import * as T from 'three';
 import { Kit } from './kit.js';
@@ -79,10 +80,9 @@ const MAKE = {
       u += cw + 0.12;
     }
   },
-  conveyor(k, w, d) {
-    k.box(w, 0.14, d, '#8d989e', 0, 0.62, 0).box(w - 0.45, 0.06, d - 0.2, '#2f373c', 0, 0.7, 0); for (const s of [-1, 1]) k.box(0.14, 0.3, d, '#e3b72f', s * (w / 2 - 0.07), 0.72, 0);
-    for (let v = -d / 2 + 0.25; v < d / 2; v += 0.4) k.tube(0.08, 0.08, w - 0.4, '#8b979e', 0, 0.71, v, { rot: [0, 0, 1.57] }); for (let v = -d / 2 + 0.4; v < d / 2; v += 2.6) for (const s of [-1, 1]) k.box(0.14, 0.6, 0.14, '#59656c', s * (w / 2 - 0.15), 0.3, v);
-    for (const [i, v] of [40, 150, 300, 430].entries()) carton(k, 0, 0.8, v / U + 0.55 - d / 2, 1.05, 0.6 + i % 2 * 0.25, 0.95, i);
+  wrapper(k) { // filmeuse : socle, plateau et palette déjà à moitié emballée
+    k.soft(2.1, 0.22, 2.1, '#39434a', 0, 0.11, 0, 0.05).tube(0.95, 0.95, 0.1, '#8d989e', 0, 0.27, 0); carton(k, -0.24, 0.32, -0.2, 0.62, 0.6, 0.6); carton(k, 0.26, 0.32, 0.18, 0.62, 0.6, 0.6, 1); carton(k, 0, 0.92, 0, 0.7, 0.5, 0.65, 2);
+    for (let i = 0; i < 3; i++) k.tube(0.66, 0.68, 0.1, '#dff6ff', 0, 0.5 + i * 0.3, 0, { rot: [0.06, i, 0.05] }); k.box(0.3, 0.5, 0.3, '#f2c21f', 0.85, 0.5, 0.85).box(0.2, 0.12, 0.04, '#49e08a', 0.85, 0.62, 1.01, { glow: true });
   },
   pallet(k, w, d) {
     for (let i = 0; i < 5; i++) k.box(w, 0.08, d / 5 - 0.08, '#c69a62', 0, 0.26, -d / 2 + (i + 0.5) * d / 5); for (const u of [-1, 0, 1]) k.box(0.2, 0.2, d, '#a57c48', u * (w / 2 - 0.12), 0.11, 0);
@@ -114,7 +114,13 @@ function walls(k, office) {
   } else {
     for (let i = 0; i < 9; i++) k.box(0.3, 3.4, 0.3, '#7f8b92', 3 + i * 7, 1.7, 0.1);
     for (let i = 0; i < 8; i++) k.box(3.4, 0.7, 0.06, i % 2 ? '#f2c21f' : '#d23b2d', 6.5 + i * 7, 2.4, 0.05).box(3, 0.1, 0.03, '#ffffff', 6.5 + i * 7, 2.4, 0.1);
-    for (const { axis, at } of LANES) for (const end of [0, 1]) { // passages du transpalette : rideau sombre et poteaux rayés
+    // Rebords des convoyeurs ; le tapis lui-même est animé (world.js).
+    for (const { parts } of TRACKS) for (const [i, p] of parts.entries()) for (const side of [-1, 1]) {
+      const turn = n => { const q = parts[n], o = parts[n - 1]; return q && o ? Math.sign(o.dx * q.dy - o.dy * q.dx) : 0; }, m = BELT.half + 3, from = (turn(i) * side) * m, to = p.len - (turn(i + 1) * side) * m, l = (to - from) / U, c = (from + to) / 2;
+      k.box(p.dx ? l : 0.14, 0.16, p.dx ? 0.14 : l, '#e3b72f', (p.x + p.dx * c - p.dy * side * m) / U, 0.08, (p.y + p.dy * c + p.dx * side * m) / U);
+    }
+    // Passages du transpalette et des convoyeurs dans les murs : rideau sombre et poteaux rayés
+    for (const { axis, at, end } of [...LANES.flatMap(l => [{ ...l, end: 0 }, { ...l, end: 1 }]), ...PORTS]) {
       const u = at / U, tall = axis === 'y' ? (end ? 0.62 : 2.9) : 2.12; k.at(axis === 'y' ? u : end * W, 0, axis === 'y' ? end * H : u, g => { g.box(2.3, tall, 0.66, '#23292f', 0, tall / 2, end ? 0.27 : -0.27); for (let i = 0; i < 5; i++) g.box(0.03, tall, 0.68, '#59656c', -0.84 + i * 0.42, tall / 2, end ? 0.27 : -0.27); for (const s of [-1, 1]) for (let j = 0; j < Math.ceil(tall / 0.3); j++) g.box(0.18, 0.3, 0.74, j % 2 ? '#20262b' : '#f2c21f', s * 1.24, 0.15 + j * 0.3, end ? 0.27 : -0.27); }, [0, axis === 'y' ? 0 : Math.PI / 2, 0]);
     }
     for (const x of [240, 640, 1040, 1440]) { const u = x / U; k.box(5.4, 0.9, 0.3, '#2f373c', u, 0.45, H + 0.1); for (const s of [-1, 1]) for (let j = 0; j < 4; j++) k.box(0.4, 0.24, 0.42, j % 2 ? '#20262b' : '#f2c21f', u + s * 2.8, 0.12 + j * 0.24, H - 0.05); }

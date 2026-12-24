@@ -1,6 +1,7 @@
 // Relie le jeu au son : réglages du joueur, et bruitages déduits des images reçues du serveur.
 import { createSound } from './sound.js';
-import { ZOMBIES, FIRST_BOSS, DUCK } from '../src/shared.js';
+import { ZOMBIES, FIRST_BOSS, DUCK, GIANT } from '../src/shared.js';
+import { GAG } from '../src/gags.js';
 import { DEVICE } from '../src/devices.js';
 import { BOSSES } from '../src/bosses.js';
 import { EVENT } from '../src/events.js';
@@ -36,7 +37,7 @@ apply();
 export const hear = (name, opt) => sound?.play(name, opt);
 export function silence() { heard = 0; sound?.setMusic('off'); sound?.setMuffled(false); }
 
-const BULLET = ['label', 'plane', 'roll'], RING = ['stamp', 'slam', 'boom', 'pop'], FX = { z: 'zap', c: 'film', q: 'qr', h: 'donut', m: 'miss', '+': 'life', x: 'dead', r: 'up' };
+const BULLET = ['label', 'plane', 'roll'], RING = ['stamp', 'slam', 'boom', 'pop', 'coin'], FX = { z: 'zap', c: 'film', q: 'qr', h: 'donut', m: 'miss', '+': 'life', x: 'dead', r: 'up' };
 const PLACED = { [DEVICE.printer]: 'print', [DEVICE.gate]: 'gate', [DEVICE.jack]: 'jack', [DEVICE.parcel]: 'drop', [DEVICE.ink]: 'ink' };
 
 // s : dernière image, prev : la précédente, me : numéro du joueur.
@@ -66,9 +67,9 @@ export function listen(s, prev, me) {
     else at(FX[f[0]], f[1], f[2]);
   }
   for (const l of s.l) at('scan', l[1], l[2]);
-  for (const z of prev.z) if (z[3] < FIRST_BOSS && !s.Z.has(z[0])) at(z[3] === DUCK ? 'quack' : 'kill', z[1], z[2], 0.9);
+  for (const z of prev.z) if (z[3] < FIRST_BOSS && !s.Z.has(z[0])) at(z[3] === GIANT ? 'coin' : z[3] === DUCK ? 'quack' : 'kill', z[1], z[2], 0.9);
   for (const z of s.z) if (z[5] === 4 && prev.Z.get(z[0])?.[5] !== 4) at('reboot', z[1], z[2]);
-  if (s.z.length && Math.random() < 0.02) { const z = s.z[Math.random() * s.z.length | 0]; at(z[3] === DUCK ? 'quack' : 'groan', z[1], z[2]); }
+  if (s.z.length && Math.random() < 0.02) { const z = s.z[Math.random() * s.z.length | 0]; at(z[3] === DUCK || z[3] === GIANT ? 'quack' : 'groan', z[1], z[2]); }
   if (s.ev && !prev.ev) sound.play('event' + s.ev[0]);
   if (s.v) { // chaises à roulettes ou transpalette
     const [axis, lane, u, , state] = s.v, x = axis ? lane : u, y = axis ? u : lane, truck = s.map === 1;
@@ -77,7 +78,17 @@ export function listen(s, prev, me) {
     else if (state === 2 && prev.v[4] === 1) at('crash', x, y);
     else if (state === 3 && Math.random() < 0.05) at('beep', x, y, 0.7);
   }
-  if (s.gag) { const [kind, x, y, , on] = s.gag; if (kind === 0) at('copier', x, y); else if (!on) at('whistle', x, y); }
+  if (s.gag) {
+    const [kind, x, y, , on, left] = s.gag, first = !prev.gag, began = on && !prev.gag?.[4];
+    if (kind === GAG.copier) at('copier', x, y);
+    if (kind === GAG.coffee && !on) at('whistle', x, y);
+    if (kind === GAG.belt) { if (!on) sound.play('siren', { vol: 0.7 }); else sound.play('rush', { vol: 0.8 }); }
+    if (kind === GAG.rack) { if (!on) at('creak', x, y); else if (began) { at('crash', x, y); at('slam', x, y); } }
+    if (kind === GAG.lorry) { if (first) sound.play('horn'); else if (!on || left < 1.3) at('beep', x, y); if (began) { at('crash', x, y); at('boom', x, y); } }
+    if (kind === GAG.wrapper) { at('spin', x, y); if (s.gag[6] !== prev.gag?.[6] || s.gag[7] !== prev.gag?.[7]) at('film', x, y); }
+  }
+  if (s.dice && !prev.dice) sound.play('eventWin');
+  if (s.dice) { const n = d => d?.[3].filter(q => q[1]).length ?? 0; if (n(s.dice) > n(prev.dice)) sound.play('dice'); if (s.dice[2] !== null && prev.dice && prev.dice[2] === null) sound.play('ultimate'); }
   if (s.boss && !prev.boss) sound.play('boss', { n: s.boss[0] });
   if (!s.boss && prev.boss) sound.play('bossDown');
   if (s.lvl > prev.lvl) { sound.play('level'); xpNote = 0; } else if (s.xp > prev.xp) sound.play('xp', { n: xpNote++ });

@@ -1,6 +1,6 @@
 // Les figurines : employés, zombies et boss. Un personnage = un corps et quatre membres qui pivotent.
 import { Kit } from './kit.js';
-import { DUCK, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES } from '../../src/shared.js';
+import { DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES } from '../../src/shared.js';
 
 const HAIR = ['#5b3a26', '#5b3a26', '#6b3f22', '#1f1a18', '#2c2622', '#a9adb4'];
 // Point d'attache de chaque membre, avant agrandissement.
@@ -90,6 +90,10 @@ function worker(type, skin) {
 // depot : tenue de magasinier, pour l'entrepôt.
 export function zombie(type, s = 0, depot = false) {
   if (type === DUCK) return duck('#c9cf6a', true);
+  if (type === GIANT) { // avec sa couronne en carton et une dent en moins
+    const f = duck('#b9c94f', true), b = f.body; b.tube(0.17, 0.15, 0.09, '#d9a520', 0, 0.9, 0.22); for (let i = 0; i < 5; i++) b.cone(0.045, 0.12, '#ffd23f', Math.cos(i * 1.257) * 0.14, 0.99, 0.22 + Math.sin(i * 1.257) * 0.14);
+    for (const s of [-1, 1]) b.box(0.13, 0.03, 0.04, '#39401c', s * 0.11, 0.81, 0.43, { rot: [0, 0, s * -0.45] }); return f;
+  }
   const skin = type === 2 ? '#86ad63' : '#93cc6b';
   if (type === PALLET) {
     const f = { body: new Kit(), legL: new Kit(), legR: new Kit(), armL: new Kit(), armR: new Kit() }, b = f.body;

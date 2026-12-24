@@ -1,4 +1,4 @@
-import { VERSION, TICK, WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, moveCircle, clamp } from '../src/shared.js';
+import { VERSION, TICK, WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, moveCircle, clamp } from '../src/shared.js';
 import { BOSSES } from '../src/bosses.js';
 import { icon } from './icons.js';
 import { hear, listen, silence } from './audio.js';
@@ -8,7 +8,8 @@ import { JOBS, AURA, validJob } from '../src/jobs.js';
 import { MAPS, validMap } from '../src/maps.js';
 import { STATS, award } from '../src/awards.js';
 import { RIDE, RIDES } from '../src/traffic.js';
-import { GAG, GAGS } from '../src/gags.js';
+import { GAG, GAGS, LORRY, lorryBox } from '../src/gags.js';
+import { BELT, TRACKS, slats, crates, carry } from '../src/belts.js';
 import { EVENT, EVENTS, SIGHT, safeArea, inFire } from '../src/events.js';
 import { createWorld } from './3d/world.js';
 import { TALES, SEATS, DOOR } from '../src/story.js';
@@ -38,7 +39,7 @@ function goHome(message = '') {
   map = validMap(+(localStorage.getItem('carte') ?? 0));
   joined = false; phase = 'lobby'; snaps = []; mine = null; roster = new Map(); picking = false; paused = false;
   rings = []; fx = []; parts = [];
-  for (const id of ['pause', 'choice', 'news', 'tale', 'vote', 'burn']) $(id).hidden = true;
+  for (const id of ['pause', 'choice', 'news', 'tale', 'vote', 'burn', 'dice']) $(id).hidden = true;
   silence(); renderLobby(); note(message); $('name').focus();
 }
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
@@ -71,11 +72,11 @@ function receive(m) {
   if (m.phase !== 'play') met.clear();
   else for (const z of m.z) if (ZOMBIES[z[3]].hint && !met.has(z[3])) { met.add(z[3]); announce(`${ZOMBIES[z[3]].name} : ${ZOMBIES[z[3]].hint}`); }
   if (m.phase === 'play' && m.v && !snaps.at(-2)?.v) announce(map ? 'Attention, un transpalette arrive ! Quitte son allée.' : 'Course de chaises à roulettes ! Quitte leur allée.');
-  if (m.phase === 'play' && m.gag && !snaps.at(-2)?.gag) announce(m.gag[0] ? 'La machine à café va exploser !' : 'Le photocopieur devient fou !');
-  picking = !!m.c;
+  if (m.phase === 'play' && m.gag && !snaps.at(-2)?.gag) announce(GAGS[m.gag[0]].text);
+  picking = !!m.c || !!m.dice;
   if (paused !== m.paused) { paused = m.paused; menu(paused); }
   if (mode !== 'solo' && (phase !== 'play' || s.vote) && !$('pause').hidden) menu(false);
-  tale(s); vote(s.vote); hud(s); choice(s);
+  tale(s); vote(s.vote); hud(s); choice(s); dice(s);
 }
 // Menu de la touche Échap. En solo il met la partie en pause ; à plusieurs elle continue, et quitter se vote.
 function menu(on) {
@@ -229,6 +230,32 @@ function choice(s) {
 }
 addEventListener('keydown', e => { const m = /^(?:Digit|Numpad)([1-3])$/.exec(e.code); if (m && picking && !paused) $('cards').children[m[1] - 1]?.click(); });
 
+// --- Lancer de dé pour l'objet unique ---------------------------------------
+const DUCK_SVG = '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="22" cy="31" rx="17" ry="12" fill="#ffc917"/><path d="M8 28 2 17l13 5z" fill="#ffc917"/><circle cx="31" cy="17" r="10" fill="#ffd54f"/><path d="m39 13 9 4-9 4z" fill="#ee7d1f"/><circle cx="33" cy="15" r="2.2" fill="#1c2226"/><path d="M14 30q8 7 15-1" fill="none" stroke="#d99a00" stroke-width="2.5" stroke-linecap="round"/></svg>';
+const D20_SVG = '<svg viewBox="0 0 100 110" aria-hidden="true"><path class="edge" d="M50 3 96 29v52L50 107 4 81V29z"/><path class="face" d="M50 24 80 76H20z"/><path class="line" d="M50 3v21M96 29 50 24 4 29M96 29 80 76l16 5M4 29l16 47L4 81M80 76 50 107 20 76"/></svg>';
+function goldIcon() { const s = document.createElement('span'); s.className = 'icon'; s.innerHTML = DUCK_SVG; return s; }
+let diceKey = '', rolled = new Map(); // joueur -> { n, at } : le dé tourne un instant avant de montrer son score
+const SPIN = 1100;
+function dice(s) {
+  const d = s.phase === 'play' ? s.dice : null; $('dice').hidden = !d;
+  if (!d) { diceKey = ''; rolled.clear(); return; }
+  const [left, round, win, rows] = d, now = performance.now();
+  for (const [id, n] of rows) { if (!n) rolled.delete(id); else if (!rolled.has(id)) rolled.set(id, { n, at: calm.matches ? 0 : now }); }
+  const shown = id => { const q = rolled.get(id); return q ? now - q.at > SPIN ? q.n : -1 : 0; }, mineRow = rows.find(q => q[0] === me), can = win === null && mineRow?.[2] && !mineRow[1], name = id => id === me ? 'Toi' : roster.get(id)?.name ?? 'Un collègue';
+  $('dice-text').textContent = win !== null ? (win === me ? 'Il est à toi ! Il te suit partout et pousse un énorme « COIN ! » qui repousse les zombies.' : `${name(win)} le remporte ! Son « COIN ! » repousse les zombies.`)
+    : round > 1 ? 'Égalité ! Les ex æquo relancent.' : 'Le plus gros score le gagne.';
+  $('dice-roll').hidden = !can; $('dice-left').textContent = win === null && rows.some(q => q[2] && !q[1]) ? `Lancer automatique dans ${left} s` : ' ';
+  const key = JSON.stringify([win, rows.map(q => [q[0], shown(q[0]), q[2]])]); if (key === diceKey) return; diceKey = key;
+  $('dice-rows').replaceChildren(...rows.map(([id, , inRace]) => {
+    const li = document.createElement('li'), die = document.createElement('div'), b = document.createElement('b'), who = document.createElement('span'), n = shown(id);
+    die.className = 'd20'; die.innerHTML = D20_SVG; b.textContent = n > 0 ? n : n ? '' : '?'; die.append(b); die.classList.toggle('spin', n < 0); die.classList.toggle('crit', n === 20); die.classList.toggle('fail', n === 1); die.style.setProperty('--c', roster.get(id)?.color ?? '#999');
+    who.textContent = name(id); const em = document.createElement('em'); em.textContent = win === id ? 'Gagné !' : n === 20 ? 'Coup critique !' : n === 1 ? 'Échec critique' : ' ';
+    li.classList.toggle('win', win === id); li.classList.toggle('out', win !== null ? win !== id : !inRace); li.append(die, who, em); return li;
+  }));
+}
+$('dice-roll').onclick = () => send({ t: 'roll' });
+addEventListener('keydown', e => { if (!$('dice').hidden && !$('dice-roll').hidden && !e.repeat && ['Space', 'Enter'].includes(e.code)) { e.preventDefault(); send({ t: 'roll' }); } });
+
 let introFor = -1, introTimer;
 function bossHud(s) {
   const b = s.phase === 'play' ? s.boss : null, info = b && BOSSES[b[0]];
@@ -279,7 +306,7 @@ function eventHud(s) {
 let hudKey = '', scorch = 0;
 function hud(s) {
   bossHud(s); eventHud(s);
-  const key = JSON.stringify([s.phase, s.wave, s.left, s.lvl, s.xp, roster.size, !!s.boss, s.lives, s.p.map(p => [p[0], p[3], p[6], p[8], p[9], p[10]])]);
+  const key = JSON.stringify([s.phase, s.wave, s.left, s.lvl, s.xp, roster.size, !!s.boss, s.lives, s.p.map(p => [p[0], p[3], p[6], p[8], p[9], p[10], p[14]])]);
   if (key === hudKey) return;
   hudKey = key;
   $('wave').textContent = s.boss ? `Vague ${s.wave} · battez le boss !` : `Vague ${s.wave} · prochaine dans ${s.left} s`;
@@ -293,7 +320,8 @@ function hud(s) {
   $('lives').textContent = `♥ ${s.lives} vie${s.lives > 1 ? 's' : ''} de groupe`; $('lives').hidden = !s.lives;
   const p = s.P.get(me);
   $('xp').firstElementChild.style.width = s.xp + '%'; $('level').textContent = `Niveau ${s.lvl}`;
-  $('gear').replaceChildren(...UPGRADES.flatMap((u, i) => {
+  const gold = () => { const li = document.createElement('li'); li.className = 'full'; li.append(goldIcon(), 'Canard en plastique doré'); return [li]; };
+  $('gear').replaceChildren(...p?.[14] ? gold() : [], ...UPGRADES.flatMap((u, i) => {
     if (!p?.[9][i] || i === UP.snack) return [];
     const li = document.createElement('li'); const full = p[9][i] === u.max; li.append(icon(u.key), `${u.name} ${full ? 'MAX' : `${p[9][i]}/${u.max}`}`); li.classList.toggle('full', full); return [li];
   }));
@@ -392,10 +420,9 @@ function paintFloor(obstacles, paintGround) {
         u += cw + 6;
       }
       box(c, x, y + h - 18, w, 11, 1, '#e8742a'); for (let u = 0; u <= w; u += w / 4) box(c, x + u - (u ? 9 : 0), y - 4, 9, h + 6, 1, '#2a4d86');
-    } else if (f.kind === 'conveyor') {
-      box(c, x, y, w, h, 6, '#8d989e'); box(c, x + 10, y + 6, w - 20, h - 12, 2, '#2f373c');
-      for (let v = 14; v < h - 12; v += 16) box(c, x + 12, y + v, w - 24, 8, 3, '#59656c');
-      for (const [i, v] of [40, 150, 300, 430].entries()) { box(c, x + 18, y + v, 44, 44, 2, i % 2 ? '#c99a5e' : '#b98549'); box(c, x + 37, y + v, 6, 44, 0, '#e2c48d'); box(c, x + 22, y + v + 28, 12, 9, 0, '#fff'); }
+    } else if (f.kind === 'wrapper') { // filmeuse
+      box(c, x, y, w, h, 6, '#39434a'); disc(c, cx, cy, 38, '#8d989e'); box(c, cx - 24, cy - 24, 48, 48, 3, '#b98549'); box(c, cx - 3, cy - 24, 6, 48, 0, '#e2c48d'); box(c, x + 68, y + 66, 12, 14, 2, '#f2c21f');
+      c.strokeStyle = '#dff6ffaa'; c.lineWidth = 4; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(cx - 25, cy - 18 + i * 12); c.lineTo(cx + 25, cy - 14 + i * 12); c.stroke(); }
     } else if (f.kind === 'pallet') {
       for (let i = 0; i < 5; i++) box(c, x, y + i * h / 5, w, h / 5 - 3, 1, '#c69a62');
       box(c, x + 6, y - 8, 30, 36, 2, '#b98549'); box(c, x + 37, y - 4, 29, 32, 2, '#c99a5e'); box(c, x + 6, y + 29, 60, 32, 2, '#b98549'); box(c, x + 32, y + 29, 6, 32, 0, '#e2c48d'); box(c, x + 46, y + 44, 14, 10, 0, '#fff');
@@ -426,8 +453,8 @@ const GROUND = {
     c.fillStyle = '#868a88'; c.fillRect(0, 0, WORLD.w, WORLD.h);
     c.strokeStyle = '#7b7f7d'; c.lineWidth = 3; c.beginPath(); for (let x = 300; x < WORLD.w; x += 300) { c.moveTo(x, 0); c.lineTo(x, WORLD.h); } for (let y = 267; y < WORLD.h; y += 267) { c.moveTo(0, y); c.lineTo(WORLD.w, y); } c.stroke();
     // Allées de circulation, marquées en jaune.
-    c.strokeStyle = '#e3b72f'; c.lineWidth = 7; c.strokeRect(150, 130, 1780, 900); c.strokeRect(800, 610, 700, 370);
-    c.save(); c.beginPath(); c.rect(800, 610, 700, 370); c.clip(); c.strokeStyle = '#e3b72f2e'; c.lineWidth = 16; for (let u = 300; u < 1600; u += 70) { c.beginPath(); c.moveTo(u, 1050); c.lineTo(u + 440, 610); c.stroke(); } c.restore();
+    c.strokeStyle = '#e3b72f'; c.lineWidth = 7; c.strokeRect(150, 130, 1690, 900); c.strokeRect(820, 690, 660, 300);
+    c.save(); c.beginPath(); c.rect(820, 690, 660, 300); c.clip(); c.strokeStyle = '#e3b72f2e'; c.lineWidth = 16; for (let u = 300; u < 1600; u += 70) { c.beginPath(); c.moveTo(u, 1050); c.lineTo(u + 440, 610); c.stroke(); } c.restore();
     // Quais de chargement sur le mur du bas.
     c.textAlign = 'center';
     for (const [i, x] of [240, 640, 1040, 1440].entries()) {
@@ -438,6 +465,8 @@ const GROUND = {
     // Salle SAV : carrelage clair.
     for (let y = 1072; y < WORLD.h; y += 48) for (let x = 1732; x < WORLD.w; x += 48) { c.fillStyle = (Math.round((x - 1732) / 48) + Math.round((y - 1072) / 48)) % 2 ? '#a9b8bb' : '#b4c2c5'; c.fillRect(x, y, 48, 48); }
     c.font = '800 54px "Segoe UI",system-ui,sans-serif'; c.fillStyle = '#4b6470'; c.fillText('SAV', 1862, 1345);
+    // Lit des convoyeurs, sous le tapis animé.
+    for (const [w, k] of [[104, '#e3b72f'], [92, '#2f373c']]) for (const { parts } of TRACKS) { c.strokeStyle = k; c.lineWidth = w; c.lineJoin = 'miter'; c.beginPath(); c.moveTo(parts[0].x, parts[0].y); for (const p of parts) c.lineTo(p.x + p.dx * p.len, p.y + p.dy * p.len); c.stroke(); }
   },
 };
 const floors = MAPS.map(m => paintFloor(m.obstacles, GROUND[m.key]));
@@ -543,6 +572,36 @@ function ride2d([axis, lane, u, dir, state], now) {
     box(g, -h, -w + 3, 52, w * 2 - 6, 7, '#ffc917'); for (let i = 0; i < 5; i++) for (const y of [-w + 3, w - 10]) box(g, -h + 4 + i * 10, y, 5, 7, 0, '#20262b'); box(g, -h + 12, -16, 26, 32, 4, '#20262b'); disc(g, -h + 25, 0, 8 + Math.sin(now / 90) * 2, '#ff2a1a');
   }
   g.restore();
+}
+// Tapis des convoyeurs et leurs caisses.
+function belts2d([off, speed]) {
+  const mad = speed > BELT.speed * 1.5;
+  for (const p of slats(off)) { p.dx ? box(g, p.x - 9, p.y - 42, 18, 84, 2, mad ? '#8a5a4c' : '#59656c') : box(g, p.x - 42, p.y - 9, 84, 18, 2, mad ? '#8a5a4c' : '#59656c'); }
+  for (const b of crates(off)) { const { x, y } = b; box(g, x - 19, y - 16, 42, 42, 3, '#0003'); box(g, x - 21, y - 21, 42, 42, 2, b.k & 1 ? '#c99a5e' : '#b98549'); box(g, x - 3, y - 21, 6, 42, 0, '#e2c48d'); box(g, x + 6, y + 8, 11, 8, 0, '#fff'); }
+}
+// Arrière-plan des surprises de l'entrepôt, puis ce qui passe au-dessus des personnages.
+function depotGag2d([kind, x, y, r, on, left, tx, ty], now, over) {
+  const t = GAGS[kind], fell = t.last - left; g.save();
+  if (kind === GAG.belt && !on && !over) for (const { parts } of TRACKS) for (const p of parts) for (let d = 60; d < p.len; d += 160) { g.save(); g.translate(p.x + p.dx * d, p.y + p.dy * d); g.rotate(Math.atan2(p.dy, p.dx)); g.globalAlpha = 0.5 + 0.4 * Math.sin(now / 90 - d / 90); g.strokeStyle = '#ff3a20'; g.lineWidth = 12; g.beginPath(); g.moveTo(-14, -28); g.lineTo(14, 0); g.lineTo(-14, 28); g.stroke(); g.restore(); }
+  if (kind === GAG.rack) {
+    const h = 40 + t.side, drop = clamp(fell / 0.45, 0, 1); if (!on && !over) box(g, x - 210, y - h, 420, h * 2, 8, `rgba(255,42,32,${0.28 + 0.14 * Math.sin(now / 70)})`);
+    if (over) for (let j = 0; j < 26; j++) { const side = j % 2 ? 1 : -1, far = 62 + j * 37 % 60, px = x + (j / 25 - 0.5) * 370 + (on ? 0 : Math.sin(now / 24 + j * 2) * 4), py = y + (on ? side * far * drop : -14 + j % 3 * 8), s = 26 * Math.min(1, left / 0.6); g.save(); g.translate(px, py); g.rotate(on ? drop * j : 0); box(g, -s / 2, -s / 2, s, s, 2, j % 3 ? '#c99a5e' : '#b98549'); box(g, -2, -s / 2, 4, s, 0, '#e2c48d'); g.restore(); }
+  }
+  if (kind === GAG.lorry && !over) {
+    if (!on) box(g, x - LORRY.half, LORRY.y, LORRY.half * 2, WORLD.h - LORRY.y, 4, `rgba(255,42,32,${0.28 + 0.14 * Math.sin(now / 90)})`);
+    else { g.beginPath(); g.rect(0, 0, WORLD.w, WORLD.h); g.clip(); box(g, x - 62, y + 6, 132, 320, 6, '#0004'); box(g, x - 66, y, 132, 320, 6, '#e9eef2'); box(g, x - 66, y + 60, 132, 16, 0, '#d6342a'); box(g, x - 58, y, 116, 14, 2, '#1b2026'); for (const u of [-66, 48]) box(g, x + u, y + 14, 18, 8, 2, '#ff2a1a'); if (fell < 1) for (let j = 0; j < 14; j++) { const q = 3.14 + j * 0.25, d = 40 + fell * 170; g.globalAlpha = 1 - fell; box(g, x + Math.cos(q) * d * 1.2, WORLD.h - 30 + Math.sin(q) * d, 18, 12, 2, '#8a949b'); } }
+  }
+  if (kind === GAG.wrapper) {
+    if (!over) { disc(g, x, y, on ? r : t.r, on ? '#bfeeff26' : '#bfeeff14'); g.strokeStyle = '#bfeeff'; g.lineWidth = 4; g.setLineDash([26, 18]); g.lineDashOffset = now / 12; g.beginPath(); g.arc(x, y, on ? r : t.r, 0, 7); g.stroke(); }
+    else { g.translate(x, y); if (on && tx !== undefined && (fell + 0.7) % 1.1 < 0.45) { g.strokeStyle = '#dff6ff'; g.lineWidth = 9; g.beginPath(); g.moveTo(0, 0); g.lineTo(tx - x, ty - y); g.stroke(); } g.rotate(now / (on ? 70 : 200)); box(g, -6, -46, 12, 46, 3, '#f2c21f'); disc(g, 0, -44, 9, '#dff6ff'); }
+  }
+  g.restore();
+}
+// Le Canard en plastique doré.
+const pets = new Map();
+function pet2d(id, x, y, now) {
+  const p = pets.get(id) ?? { x: x - 30, y: y + 20 }, gap = Math.hypot(x - p.x, y - p.y), pull = gap > 400 ? 1 : gap > 38 ? 0.1 : 0; p.x += (x - p.x) * pull; p.y += (y - p.y) * pull; pets.set(id, p);
+  disc(g, p.x, p.y + 4, 21, '#ffe14d44'); duck(p.x, p.y, 14, x > p.x, false, now / 90);
 }
 // Les surprises rares du bureau.
 function gag2d([kind, x, y, r, on, left], now) {
@@ -774,6 +833,12 @@ function tomb(x, y, color) {
   box(g, x - 14, y - 18, 28, 33, [14, 14, 3, 3], '#aeb7bc'); box(g, x - 10, y - 14, 20, 26, [10, 10, 2, 2], '#c9d0d4'); box(g, x - 17, y + 11, 34, 6, 2, color);
   g.font = '800 9px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.fillStyle = '#39434a'; g.fillText('R.I.P.', x, y + 1);
 }
+function giant2d(x, y, r, right, now, e) {
+  g.strokeStyle = e[5] === 1 ? '#ff4a30' : '#ffd23f'; g.lineWidth = 5; g.beginPath(); g.ellipse(x, y + r * 0.8, r * 1.3, r * 0.5, 0, 0, 7); g.stroke();
+  duck(x, y, r, right, true, now / 170); const f = right ? 1 : -1, hx = x + f * r * 0.5, hy = y - r * 1.02;
+  g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(hx - 16, hy + 6); g.lineTo(hx - 18, hy - 14); g.lineTo(hx - 8, hy - 4); g.lineTo(hx, hy - 18); g.lineTo(hx + 8, hy - 4); g.lineTo(hx + 18, hy - 14); g.lineTo(hx + 16, hy + 6); g.fill();
+  box(g, x - 40, y - r * 1.7, 80, 8, 3, '#20262b'); box(g, x - 38, y - r * 1.7 + 2, 76 * e[4] / 100, 4, 1.5, '#ffd23f');
+}
 function wrap(x, y, r, held) { // film étirable autour d'un zombie
   g.globalAlpha = held ? 0.65 : 0.35; g.strokeStyle = '#dff6ff'; g.lineWidth = 3;
   for (let j = 0; j < (held ? 5 : 2); j++) { const v = y - r * 0.9 + j * r * 0.42; g.beginPath(); g.moveTo(x - r * 0.8, v); g.lineTo(x + r * 0.8, v + r * 0.25); g.stroke(); }
@@ -805,6 +870,7 @@ function pointer(x, y, color, eye, ox, oy, vw, vh) {
   g.fillStyle = color; g.strokeStyle = '#20262b'; g.lineWidth = 3; g.beginPath(); g.moveTo(22, 0); g.lineTo(-14, -17); g.lineTo(-6, 0); g.lineTo(-14, 17); g.closePath(); g.fill(); g.stroke(); g.restore();
 }
 // Avancée du feu entre deux messages de l'hôte.
+const beltNow = (a, b, k) => a && b ? [a[0] + (b[0] - a[0]) * k, b[1]] : b;
 const rideNow = (a, b, k) => a && b && a[4] === b[4] ? b.with(2, a[2] + (b[2] - a[2]) * k) : b;
 const fireNow = (a, b, k) => (a?.[0] === b[0] ? a[7] + (b[7] - a[7]) * k : b[7]);
 // Le feu de l'exercice incendie, vu de dessus.
@@ -908,12 +974,14 @@ function frame(now) {
 
   // Son propre personnage bouge tout de suite, puis se recale sur l'hôte.
   if (mine?.alive && phase !== 'over' && !picking && !paused && $('tale').hidden) {
-    const solid = isUltimate({ up: snaps.at(-1)?.P.get(me)?.[9] ?? [] }, 'shoes') ? [] : MAPS[map].obstacles; // baskets au maximum : on traverse le mobilier
+    const last = snaps.at(-1), free = isUltimate({ up: snaps.at(-1)?.P.get(me)?.[9] ?? [] }, 'shoes'), lorry = last?.gag?.[0] === GAG.lorry && last.gag[4] ? [lorryBox(last.gag[1], last.gag[2])] : []; // baskets au maximum : on traverse le mobilier
+    const solid = [...free ? [] : MAPS[map].obstacles, ...lorry], [off, belt] = last?.bt ?? [0, 0], since = clamp((now - lag - mine.seen) / 1000, 0, 0.15), boxes = belt ? crates(off + belt * since) : [];
     const loose = snaps.at(-1)?.P.get(me)?.[13], go = loose ? { x: 0, y: 0 } : dir; // emporté ou en glissade : on suit l'hôte de près
-    for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); moveCircle(mine, go.x * mine.speed * t, go.y * mine.speed * t, PLAYER.r, solid); }
+    for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); moveCircle(mine, go.x * mine.speed * t, go.y * mine.speed * t, PLAYER.r, solid); if (belt && !(loose === 1 || loose === 2)) carry(mine, PLAYER.r, belt, boxes, t, solid); }
     // La position de l'hôte est prolongée jusqu'à maintenant : sans cela, elle avance par bonds et la caméra tremble.
-    const pull = 1 - Math.exp(-real * (loose ? 14 : dir.x || dir.y ? 2 : 8)), age = clamp((now - lag - mine.seen) / 1000, 0, 0.15), to = { x: mine.sx, y: mine.sy };
+    const pull = 1 - Math.exp(-real * (loose ? 14 : dir.x || dir.y ? 2 : 8)), age = since, to = { x: mine.sx, y: mine.sy };
     moveCircle(to, go.x * mine.speed * age, go.y * mine.speed * age, PLAYER.r, solid);
+    if (belt && !(loose === 1 || loose === 2)) carry(to, PLAYER.r, belt, boxes, age, solid);
     mine.x += (to.x - mine.x) * pull; mine.y += (to.y - mine.y) * pull;
   }
   const at = now - lag - DELAY;
@@ -946,8 +1014,9 @@ function frame(now) {
   const blaze = ev?.[0] === EVENT.drill && fireNow(a.ev, ev, k);
   if (blaze) fire2d(ev, blaze, now, -ox, -oy, vw, vh);
   if (ev) eventGround(ev, now);
+  if (b.bt) belts2d(beltNow(a.bt, b.bt, k));
   const ride = rideNow(a.v, b.v, k); if (ride) ride2d(ride, now);
-  if (b.gag) gag2d(b.gag, now);
+  if (b.gag) b.gag[0] > GAG.coffee ? depotGag2d(b.gag, now, false) : gag2d(b.gag, now);
   for (const d of devices) floorDevice(d, now);
   for (const q of b.w) { // zones dangereuses annoncées
     const f = clamp(1 - q[4] / 1.6, 0, 1);
@@ -988,6 +1057,7 @@ function frame(now) {
       const r = ZOMBIES[e[3]].r;
       if (e[3] >= FIRST_BOSS) return boss2d(x, y, e[3] - FIRST_BOSS, now, target > x, e[5] === 1);
       if (e[3] === DUCK) return duck(x, y, r, target > x, true, now / 70 + e[0]);
+      if (e[3] === GIANT) return giant2d(x, y, r, target > x, now, e);
       if (e[3] > DUCK) staff2d(x, y, r, e, now, target > x); else
       common2d(x, y, r, e[3], now / 130 + e[0], target > x);
       if (e[5] === 2 || e[5] === 3) wrap(x, y, r, e[5] === 2);
@@ -1016,6 +1086,8 @@ function frame(now) {
         if (p[10] === -2) { g.strokeStyle = '#ffe14d'; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 2, 30, 0, 7); g.stroke(); disc(g, x, y - 2, 30, '#ffe14d33'); }
         g.strokeStyle = r?.color ?? '#fff'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 15, 20, 9, 0, 0, 7); g.stroke();
         employee2d(x, y, PLAYER.r, r?.color ?? '#999', r?.job ?? 0, moving ? now / 75 : 0, Math.cos(p[5]) >= 0);
+        if (p[13] === 3) wrap(x, y, PLAYER.r, true);
+        if (p[14]) pet2d(p[0], x, y, now);
         if (p[9][UP.gun]) { g.save(); g.translate(x, y + 2); g.rotate(p[5]); box(g, 10, -4, 17, 7, 2, '#c8402f'); box(g, 12, 1, 5, 9, 2, '#8f2a1d'); disc(g, 17, -5, 4, '#f6f3e8'); g.restore(); }
         for (let j = 0, n = terminals(p[9][UP.pda]); j < n; j++) {
           const t = orbit + j * Math.PI * 2 / n;
@@ -1040,6 +1112,7 @@ function frame(now) {
     }]);
   }
   list.sort((m, n) => m[0] - n[0]).forEach(e => e[1]());
+  if (b.gag?.[0] > GAG.coffee) depotGag2d(b.gag, now, true);
   for (const e of b.b) {
     const [x, y] = lerpMap(a.B, [0, e], k, e[0]);
     g.save(); g.translate(x, y); g.rotate(e[4] === 2 ? now / 70 : e[3]);
@@ -1069,6 +1142,7 @@ function frame(now) {
   rings = rings.filter(q => (q.life -= dt) > 0);
   for (const q of rings) {
     const f = 1 - q.life / 0.35;
+    if (q.danger === 4) { const f = 1 - q.life / 0.35; g.strokeStyle = '#ffe14d'; g.globalAlpha = 1 - f; for (const w of [1, 0.78, 0.56]) { g.lineWidth = 9 * w; g.beginPath(); g.arc(q.x, q.y, q.r * f * w, 0, 7); g.stroke(); } g.globalAlpha = 1; continue; }
     if (q.danger === 3) { // éclat : étiquette explosive ou film qui éclate
       g.globalAlpha = (1 - f) * 0.7; disc(g, q.x, q.y, q.r * (0.35 + 0.65 * f), '#ffe9a8'); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(q.x, q.y, q.r * (0.35 + 0.65 * f), 0, 7); g.stroke();
       continue;
@@ -1104,7 +1178,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; }
   const at = (m, e) => lerpMap(m, [0, e], k, e[0]), ev = b?.ev?.[0] === EVENT.drill ? b.ev.with(7, fireNow(a.ev, b.ev, k)) : b?.ev, offline = ev?.[0] === EVENT.wifi;
   const dev = b ? b.d.map(d => [d[0], ...at(a.D, d), ...d.slice(3)]) : [], orbit = !b || picking || paused || b === a || b.orbit < a.orbit ? b?.orbit ?? 0 : a.orbit + (b.orbit - a.orbit) * k;
-  const { team, heads } = world.draw({ W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1] }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, ride: rideNow(a?.v, b?.v, k), gag: b?.gag, fx, rings, parts });
+  const { team, heads } = world.draw({ W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1] }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, ride: rideNow(a?.v, b?.v, k), gag: b?.gag, belt: beltNow(a?.bt, b?.bt, k), fx, rings, parts });
   if (!b) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineJoin = 'round';
   const to = world.project, u = world.unit, q = clamp(u / 34, 0.72, 1.35); // u : pixels par unité 3D
@@ -1116,7 +1190,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
     for (const h of heads) if (h.type !== DUCK && h.state !== 4 && Math.cos(h.yaw) > -0.3) { const [x, y] = to(h.x, h.y, 1.5 * h.size), s = h.size * u; for (const e of [-0.15, 0.15]) disc(g, x + (e * Math.cos(h.yaw) + 0.38 * Math.sin(h.yaw)) * s, y, Math.max(1.8, s * 0.075), '#ffe95c'); }
   }
   for (const h of heads) {
-    const boss = h.type >= FIRST_BOSS, [x, y] = to(h.x, h.y, (boss ? 2.55 : h.type === DUCK ? 1.05 : 2.2) * h.size);
+    const boss = h.type >= FIRST_BOSS, [x, y] = to(h.x, h.y, (boss ? 2.55 : h.type === DUCK || h.type === GIANT ? 1.12 : 2.2) * h.size);
     if (boss) { text(BOSSES[h.type - FIRST_BOSS].name, x, y - 6, 19, '#ffe14d', 800); continue; }
     if (h.type === FIVES) text(FIVE_S[h.n], x, y - 8 * q, 13, '#fff');
     if (h.hp < 100) bar(x, y, u * 0.8 * h.size, 3.5 * q, h.hp / 100, '#ff6b57');

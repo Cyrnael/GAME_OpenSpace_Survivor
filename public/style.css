@@ -227,3 +227,18 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 @keyframes burn{to{opacity:.6}}
 @media(prefers-reduced-motion:reduce){#burn{animation:none}}
 @media(max-width:760px){#vote{flex-wrap:wrap;justify-content:center;bottom:70px}#vote div{width:100%;text-align:center}}
+
+/* Lancer de dé à vingt faces */
+#dice{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;color:#fff;text-align:center;background:radial-gradient(circle at 50% 45%,#4a3606e6,#12151fee 65%);overflow:auto}
+#dice[hidden]{display:none}#dice h2{margin:0;font-size:32px;color:#ffd54f}#dice p{margin:0;font-size:18px}#dice-left{color:#c9d1e6;font-size:15px}
+#dice-rows{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:8px 0;padding:0;list-style:none}
+#dice-rows li{width:150px;padding:14px 8px;border:3px solid transparent;border-radius:14px;background:#ffffff14;transition:opacity .3s}
+#dice-rows li.out{opacity:.4}#dice-rows li.win{opacity:1;border-color:#ffd54f;background:#ffd54f2e;box-shadow:0 0 34px #ffd54f88}
+#dice-rows span,#dice-rows em{display:block;font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#dice-rows em{min-height:20px;font-size:14px;font-style:normal;color:#ffd54f}
+.d20{position:relative;width:104px;margin:0 auto 8px}.d20 svg{display:block;width:100%}.d20 path{stroke:#fff;stroke-width:2.5;stroke-linejoin:round;fill:none}.d20 .edge{fill:var(--c)}.d20 .face{fill:#0003}
+.d20 b{position:absolute;inset:0;display:grid;place-items:center;padding-top:8px;font-size:32px;text-shadow:0 2px 4px #000a}
+.d20.spin svg{animation:d20 .5s linear infinite}@keyframes d20{to{transform:rotate(360deg)}}
+.d20.crit .edge{fill:#e0a800}.d20.fail .edge{fill:#4b5257}
+#dice-roll{width:auto;margin:0;padding:16px 34px;font-size:22px;color:#3a2a00;background:#ffd54f}
+@media(max-width:760px){#dice h2{font-size:23px}#dice-rows li{width:104px;padding:8px 4px}.d20{width:70px}.d20 b{font-size:23px;padding-top:5px}}
+@media(max-width:760px){#dice-rows em{font-size:12px}}

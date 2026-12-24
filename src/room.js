@@ -5,6 +5,7 @@ import { Game } from './sim.js';
 import { MAX_PLAYERS, COLORS, TICK, VERSION } from './shared.js';
 import { validJob } from './jobs.js';
 import { validMap } from './maps.js';
+import { roll } from './dice.js';
 import { TALES } from './story.js';
 
 // Accueil : dirige chaque connexion vers la partie commune, ou vers une partie solo rien que pour elle.
@@ -80,6 +81,7 @@ export class Room {
     } else if (!m.joined) return;
     else if (msg.t === 'move') this.game.setInput(m.id, msg.x, msg.y);
     else if (msg.t === 'pick' && !this.paused) this.game.pick(m.id, msg.i);
+    else if (msg.t === 'roll' && !this.paused) roll(this.game, m.id);
     else if (msg.t === 'ready' && this.game.phase !== 'play') { m.ready = msg.on === true; this.roster(); }
     else if (msg.t === 'job' && this.game.phase !== 'play') { this.game.players.get(m.id).job = validJob(msg.job); this.roster(); }
     else if (msg.t === 'map' && this.game.phase !== 'play') { this.game.map = validMap(msg.map); this.roster(); }

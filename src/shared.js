@@ -24,8 +24,10 @@ export const ZOMBIES = [
   { name: 'La Zone blanche', r: 17, speed: 58, hp: 75, dmg: 10, from: 8, weight: 0.6, xp: 5, jam: 190, hint: 'tes armes tirent moins vite dans son cercle gris.' },
   { name: 'Le Terminal en panne', r: 17, speed: 72, hp: 45, dmg: 11, from: 10, weight: 1.5, xp: 3, reboot: 1.3, hint: 'il se relève une fois.' },
   { name: 'Les 5S', r: 15, speed: 92, hp: 45, dmg: 9, from: 11, weight: 0.5, xp: 2, group: 5, hint: 'ils nettoient les post-it. Élimine-les pour les récupérer.' },
+  // Rare : il se bat comme un boss et garde un objet unique (gags.js, dice.js).
+  { name: 'Le Canard géant', r: 44, speed: 74, hp: 420, dmg: 13, from: Infinity, weight: 0, xp: 20, boss: true, heavy: true, attacks: [['dash', 2.8], ['ducks', 2.6], ['zones', 2.8]], hint: 'COIN ! Élimine-le, il garde un objet unique.' },
 ];
-export const DUCK = 3, TEMP = 4, PALLET = 5, BARCODE = 6, DEADZONE = 7, TERMINAL = 8, FIVES = 9;
+export const DUCK = 3, TEMP = 4, PALLET = 5, BARCODE = 6, DEADZONE = 7, TERMINAL = 8, FIVES = 9, GIANT = 10;
 export const FIVE_S = ['Seiri', 'Seiton', 'Seiso', 'Seiketsu', 'Shitsuke']; // trier, ranger, nettoyer, standardiser, maintenir
 export const FIRST_BOSS = ZOMBIES.length;
 for (const b of BOSSES) ZOMBIES.push({ ...b, boss: true, heavy: true, from: Infinity, weight: 0, xp: 0 });

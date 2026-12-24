@@ -1,5 +1,5 @@
 // Règles du jeu. Ce fichier ne connaît ni le réseau ni l'affichage.
-import { WORLD, PLAYER, ZOMBIES, ORBIT, DUCK, PALLET, DEADZONE, FIVES, FIRST_BOSS, moveCircle, clamp } from './shared.js';
+import { WORLD, PLAYER, ZOMBIES, ORBIT, DUCK, PALLET, DEADZONE, FIVES, GIANT, FIRST_BOSS, moveCircle, clamp } from './shared.js';
 import { BOSSES, BOSS_EVERY } from './bosses.js';
 import { fire, moveDevices, moveBullets, deviceView } from './weapons.js';
 import { UPGRADES, UP, MAX_WEAPONS, isUltimate } from './upgrades.js';
@@ -7,7 +7,9 @@ import { JOBS, AURA } from './jobs.js';
 import { MAPS } from './maps.js';
 import { STATS, noStats } from './awards.js';
 import { planRides, stepTraffic, carried, rideView } from './traffic.js';
-import { planGags, stepGags, glide, slips, gagView } from './gags.js';
+import { planGags, stepGags, stepBelts, glide, slips, wrapped, gagView } from './gags.js';
+import { openDice, stepDice, diceView } from './dice.js';
+import { BELT } from './belts.js';
 import { EVENT, running, firstDelay, stepEvents, onGuard, eventView } from './events.js';
 
 const WEAPON_KEYS = UPGRADES.filter(u => u.weapon).map(u => u.key);
@@ -18,6 +20,7 @@ const WAVE_TIME = 28, SPAWN_TIME = 18, REST_HEAL = 25;
 const DONUT = { chance: 0.02, heal: 30, max: 12, life: 60 };
 // Un joueur à terre meurt au bout de DOWN_TIME secondes. Un boss battu peut donner une vie au groupe.
 const DOWN_TIME = 60, LIFE_CHANCE = 0.5, SAFE_TIME = 2;
+const GOLD = { every: 5, r: 620, dmg: 32, push: 90 }; // Canard en plastique doré
 // Difficulté selon le nombre de joueurs en vie (de 1 à 8) : vie des zombies et des boss, et dégâts reçus.
 const HEALTH = [0.52, 0.72, 0.98, 1.25, 1.45, 1.65, 1.85, 2.05];
 const HARM = [0.55, 0.63, 0.75, 0.85, 0.95, 1, 1, 1];
@@ -61,7 +64,7 @@ export class Game {
     this.wave = 0; this.waveLeft = 0; this.toSpawn = 0; this.spawnIn = 0; this.spawnGap = 1;
     this.time = 0; this.flowIn = 0;
     this.event = null; this.eventIn = firstDelay(); this.eventBag = [];
-    this.ride = null; this.rides = planRides(this.random); this.gag = null; this.gags = planGags(this.random);
+    this.ride = null; this.rides = planRides(this.random); this.gag = null; this.gags = planGags(this.random); this.belt = { off: 0, speed: BELT.speed }; this.dice = null;
   }
 
   get obstacles() { return MAPS[this.map].obstacles; }
@@ -81,20 +84,20 @@ export class Game {
     // Se reconnecter ne redonne pas de vie : on revient dans l'état où l'on était parti.
     const left = this.gone.get(name);
     if (left) { this.gone.delete(name); Object.assign(p, left); }
-    const [kills, stats] = this.tally.get(name) ?? [0, noStats()];
-    p.kills = kills; p.stats = stats; this.tally.delete(name);
+    const [kills, stats, gold] = this.tally.get(name) ?? [0, noStats(), null];
+    p.kills = kills; p.stats = stats; p.gold = gold; this.tally.delete(name);
     return p;
   }
 
   removePlayer(id) {
     const q = this.players.get(id);
-    if (q && this.phase === 'play') this.tally.set(q.name, [q.kills, q.stats]); // son bilan l'attend s'il revient
+    if (q && this.phase === 'play') this.tally.set(q.name, [q.kills, q.stats, q.gold]); // son bilan et son canard doré l'attendent s'il revient
     if (q && !q.alive && this.phase === 'play') this.gone.set(q.name, { x: q.x, y: q.y, hp: 0, alive: false, dead: q.dead, down: q.down });
     this.players.delete(id); this.choice?.offers.delete(id); if (!this.players.size) { this.phase = 'lobby'; this.clear(); } }
 
   reset(p) {
     p.up = new Array(UPGRADES.length).fill(0); p.up[UP[JOBS[p.job].weapon]] = JOBS[p.job].level ?? 1;
-    p.cd = {}; p.again = {}; p.beams = []; p.rush = p.magnet = p.deep = 0; p.fast = false; p.boost = 1; p.jam = false; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
+    p.cd = {}; p.again = {}; p.beams = []; p.rush = p.magnet = p.deep = 0; p.fast = false; p.boost = 1; p.jam = false; p.wrap = p.wrapRest = 0; p.gold = null; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
     this.place(p);
   }
 
@@ -139,6 +142,7 @@ export class Game {
   step(dt) {
     if (this.phase === 'over') return;
     if (this.choice) return this.stepChoice(dt);
+    if (this.dice) return stepDice(this, dt);
     const alive = [];
     for (const p of this.players.values()) if (p.alive) {
       p.fast = p.rush > this.time;
@@ -174,7 +178,9 @@ export class Game {
     this.motivate(alive);
     this.perks(alive, dt);
     fire(this, alive, dt);
+    this.coin(alive, dt);
     this.moveZombies(alive, dt);
+    stepBelts(this, alive, dt);
     stepGags(this, alive, dt);
     stepTraffic(this, alive, dt);
     moveBullets(this, dt);
@@ -253,6 +259,12 @@ export class Game {
     this.boss = { id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0, next: 3, step: 0, warn: 0, dash: 0 };
     this.zombies.push(this.boss);
     this.bossDue = -1;
+  }
+
+  // Il se bat comme un boss, sans en être un : les vagues continuent et la barre de boss reste libre.
+  spawnGiant(alive) {
+    if (this.zombies.length >= MAX_ZOMBIES) this.zombies.pop();
+    Object.assign(this.add(GIANT, this.edge(alive, 60)), { next: 3, step: 0, warn: 0, dash: 0 });
   }
 
   bossDown() {
@@ -480,10 +492,27 @@ export class Game {
       return;
     }
     if (p) p.kills++;
+    if (z.type === GIANT) openDice(this);
     if (z === this.boss) return; // butin et suite gérés par bossDown
     if (this.donuts.length < DONUT.max && this.random() < DONUT.chance) this.donuts.push({ id: this.nextId++, x: z.x, y: z.y, life: DONUT.life });
     if (this.gems.length < MAX_GEMS) this.gems.push({ id: this.nextId++, x: z.x, y: z.y, v: type.xp + (z.bag ?? 0) });
     else this.gems[(this.random() * this.gems.length) | 0].v += type.xp + (z.bag ?? 0);
+  }
+
+  // L'objet unique du Canard géant : le Canard en plastique doré. Il s'ajoute aux armes et suit son joueur toute la partie.
+  prize(p) { p.gold = 1.5; }
+
+  // Toutes les quelques secondes, il pousse un énorme « COIN ! » qui blesse et repousse les zombies à l'écran.
+  coin(alive, dt) {
+    for (const p of alive) {
+      if (!p.alive || p.gold === null || (p.gold -= dt) > 0) continue;
+      p.gold = GOLD.every; this.rings.push([Math.round(p.x), Math.round(p.y), GOLD.r, 4]);
+      for (const z of this.zombies) {
+        const d = Math.hypot(z.x - p.x, z.y - p.y); if (z.hp <= 0 || d > GOLD.r) continue;
+        this.hit(z, GOLD.dmg * (1 + 0.12 * (this.wave - 1)), p);
+        if (z.hp > 0 && !ZOMBIES[z.type].boss) this.move(z, (z.x - p.x) / (d || 1) * GOLD.push, (z.y - p.y) / (d || 1) * GOLD.push, ZOMBIES[z.type].r);
+      }
+    }
   }
 
   moveZombies(alive, dt) {
@@ -587,7 +616,7 @@ export class Game {
     return {
       t: 's', phase: this.phase, wave: this.wave, left: Math.max(0, Math.ceil(this.waveLeft)), time: r(this.time),
       lvl: this.level, xp: r(Math.min(1, this.xp / this.xpNeeded()) * 100), orbit: r(this.time * ORBIT.speed * 1000) / 1000,
-      p: [...this.players.values()].map(p => [p.id, d(p.x), d(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0, carried(this, p) || (slips(this, p) ? 1 : 0)]),
+      p: [...this.players.values()].map(p => [p.id, d(p.x), d(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0, carried(this, p) || (wrapped(this, p) ? 3 : slips(this, p) ? 1 : 0), p.gold === null ? 0 : 1]),
       z: this.zombies.map(z => [z.id, d(z.x), d(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.down > this.time ? 4 : z.stun > this.time ? 2 : z.slow > this.time ? 3 : 0, z.s ?? 0]),
       // Bilan figé à la fin : ceux qui arrivent ou partent ensuite n'y changent rien.
       board: this.phase === 'over' ? this.board ??= [...this.players.values()].map(p => [p.id, p.name, p.color, p.job, ...STATS.map(({ key }) => r(key === 'kills' ? p.kills : p.stats[key]))]) : undefined,
@@ -596,7 +625,7 @@ export class Game {
       w: this.zones.map(q => [q.id, r(q.x), r(q.y), q.r, r(q.left * 100) / 100]),
       b: this.bullets.map(b => [b.id, d(b.x), d(b.y), r(b.a * 100) / 100, b.kind, r(b.size ?? 0)]),
       g: this.gems.map(g => g.count ? [g.id, d(g.x), d(g.y), g.v, 1] : [g.id, d(g.x), d(g.y), g.v]),
-      ev: eventView(this.event), v: rideView(this.ride), gag: gagView(this.gag),
+      ev: eventView(this.event), v: rideView(this.ride), gag: gagView(this.gag), bt: this.map === 1 ? [d(this.belt.off), r(this.belt.speed)] : undefined, dice: diceView(this, this.dice),
       d: this.devices.map(deviceView), f: fx,
       l: [...this.players.values()].flatMap(p => p.alive ? (p.beams ?? []).filter(b => b.z?.hp > 0).map(b => { const e = b.end ?? b.z; return [p.id, d(e.x), d(e.y), r(b.heat * 100)]; }) : []),
       o: this.donuts.map(o => [o.id, d(o.x), d(o.y), Math.ceil(o.life)]),
