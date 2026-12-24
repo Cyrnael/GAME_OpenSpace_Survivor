@@ -9,6 +9,7 @@ import { MAPS, validMap } from '../src/maps.js';
 import { STATS, award } from '../src/awards.js';
 import { EVENT, EVENTS, SIGHT } from '../src/events.js';
 import { createWorld } from './3d/world.js';
+import { INTRO, CUES, SEATS, DOOR, SPEAKER, scene as storyAt } from '../src/story.js';
 
 const $ = id => document.getElementById(id);
 const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
@@ -34,7 +35,7 @@ function goHome(message = '') {
   map = validMap(+(localStorage.getItem('carte') ?? 0));
   joined = false; phase = 'lobby'; snaps = []; mine = null; roster = new Map(); picking = false; paused = false;
   rings = []; fx = []; parts = [];
-  for (const id of ['pause', 'choice', 'news']) $(id).hidden = true;
+  for (const id of ['pause', 'choice', 'news', 'tale']) $(id).hidden = true;
   silence(); renderLobby(); note(message); $('name').focus();
 }
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
@@ -66,8 +67,19 @@ function receive(m) {
   else for (const z of m.z) if (ZOMBIES[z[3]].hint && !met.has(z[3])) { met.add(z[3]); announce(`${ZOMBIES[z[3]].name} : ${ZOMBIES[z[3]].hint}`); }
   picking = !!m.c;
   if (paused !== m.paused) { paused = m.paused; $('pause').hidden = !paused; if (paused) $('resume').focus(); else document.activeElement?.blur(); }
-  hud(s); choice(s);
+  tale(s); hud(s); choice(s);
 }
+// Introduction en cours : bouton « Passer », avec le compte des joueurs qui l'ont déjà pressé.
+let cue = 0;
+function tale(s) {
+  const box = $('tale'), on = !!s.intro && s.phase === 'play';
+  if (on && box.hidden) cue = 0;
+  box.hidden = !on; if (!on) return;
+  const [, done, all, who] = s.intro, mineDone = who.includes(me), text = mineDone ? `On attend les autres (${done} sur ${all})` : all > 1 && done ? `Passer l'introduction (${done} sur ${all})` : "Passer l'introduction";
+  if ($('skip').textContent !== text) $('skip').textContent = text; $('skip').disabled = mineDone;
+}
+$('skip').onclick = e => { e.target.blur(); send({ t: 'skip' }); };
+addEventListener('keydown', e => { if (!$('tale').hidden && !e.repeat && ['Escape', 'Space', 'Enter'].includes(e.code)) { e.preventDefault(); send({ t: 'skip' }); } });
 // Heure d'un état du jeu, d'après l'horloge de l'hôte. Les messages arrivent par à-coups : s'y fier ferait trembler l'image.
 let lag = null;
 function clockAt(n, now) {
@@ -292,7 +304,7 @@ $('swap').onclick = () => { setup = !setup; renderLobby(); };
 $('leave').onclick = $('quit').onclick = () => goHome();
 $('rules-open').onclick = () => $('rules').showModal();
 $('resume').onclick = () => send({ t: 'pause', on: false });
-addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && joined && mode === 'solo' && phase === 'play') { e.preventDefault(); send({ t: 'pause', on: !paused }); } });
+addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && joined && mode === 'solo' && phase === 'play' && $('tale').hidden) { e.preventDefault(); send({ t: 'pause', on: !paused }); } });
 
 // --- Clavier (positions physiques : ZQSD en AZERTY, WASD en QWERTY) ----------
 const keys = new Set(), DIR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
@@ -576,8 +588,8 @@ function bone(x, y, a, l) {
   g.restore();
 }
 // Personnages inventés : chaque boss se reconnaît à son accessoire, pas à un visage.
-function boss2d(x, y, n, now, right, charging) {
-  const r = BOSSES[n].r, f = right ? 1 : -1, bob = Math.sin(now / 180) * 2;
+function boss2d(x, y, n, now, right, charging, r = BOSSES[n].r) {
+  const f = right ? 1 : -1, bob = Math.sin(now / 180) * 2;
   if (charging) x += (Math.random() - 0.5) * 7;
   if (n === 4) { g.fillStyle = '#4b1f33'; g.beginPath(); g.moveTo(x - r * 0.5, y - r * 0.4); g.lineTo(x + r * 0.5, y - r * 0.4); g.lineTo(x + r * 1.05, y + r * 0.95); g.lineTo(x - r * 1.05, y + r * 0.95); g.fill(); }
   person2d(x, y, r, ['#d9a514', '#31508f', '#66733f', '#357b88', '#332a45'][n], ['#9cc06f', '#a9c79a', '#c2c79c', '#93c3b4', '#a99bc4'][n], ['#5a4a2a', '#22262e', '#6b6356', '#e6e6e6', null][n], now / 160, right);
@@ -616,6 +628,7 @@ function boss2d(x, y, n, now, right, charging) {
     box(g, f * r * 0.98 - 3, -r * 0.6, 6, r * 1.5, 3, '#f0c53a'); disc(g, f * r * 0.98, -r * 0.7, r * 0.2, '#eee7d5'); disc(g, f * r * 0.98 - 4, -r * 0.72, 2.5, '#1c2226'); disc(g, f * r * 0.98 + 4, -r * 0.72, 2.5, '#1c2226');
   }
   g.restore();
+  if (!$('tale').hidden) return;
   g.font = '700 17px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#20262b'; g.fillStyle = '#ffe14d';
   g.strokeText(BOSSES[n].name, x, y - r * 2.15); g.fillText(BOSSES[n].name, x, y - r * 2.15);
 }
@@ -798,13 +811,13 @@ function home3d(t, size) {
 function frame(now) {
   requestAnimationFrame(frame);
   if (!joined) home(now);
-  if (joined && phase === 'play' && !picking && !paused) watchPace(now - prevT); else { pace = late = 0; paceTime = -1000; }
+  if (joined && phase === 'play' && !picking && !paused && $('tale').hidden) watchPace(now - prevT); else { pace = late = 0; paceTime = -1000; }
   const real = Math.min(0.25, (now - prevT) / 1000), dt = Math.min(0.05, real); prevT = now;
   const dpr = Math.min(devicePixelRatio || 1, flat ? 2 : 1.5), W = innerWidth, H = innerHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
 
   // Son propre personnage bouge tout de suite, puis se recale sur l'hôte.
-  if (mine?.alive && phase !== 'over' && !picking && !paused) {
+  if (mine?.alive && phase !== 'over' && !picking && !paused && $('tale').hidden) {
     for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); moveCircle(mine, dir.x * mine.speed * t, dir.y * mine.speed * t, PLAYER.r, MAPS[map].obstacles); }
     // La position de l'hôte est prolongée jusqu'à maintenant : sans cela, elle avance par bonds et la caméra tremble.
     const pull = 1 - Math.exp(-real * (dir.x || dir.y ? 2 : 8)), age = clamp((now - lag - mine.seen) / 1000, 0, 0.15), to = { x: mine.sx, y: mine.sy };
@@ -815,6 +828,8 @@ function frame(now) {
   let i = snaps.length - 1;
   while (i > 0 && snaps[i - 1].at > at) i--;
   const b = snaps[i], a = snaps[i - 1] ?? b, k = b && b !== a ? clamp((at - a.at) / (b.at - a.at), 0, 1) : 1;
+
+  const told = joined && phase === 'play' && snaps.at(-1)?.intro; if (told) return frameTale(clamp((now - lag) / 1000 - told[0] * TICK, 0, INTRO), W, H, dpr);
 
   // Un joueur à terre suit un collègue encore debout.
   let eye = mine ?? { x: WORLD.w / 2, y: WORLD.h / 2 };
@@ -1037,6 +1052,44 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-over'; g.drawImage($('gl'), 0, 0, cv.width, cv.height); g.globalCompositeOperation = 'source-over';
     $('gl').hidden = true; frozen = size;
   }
+}
+// --- Introduction ------------------------------------------------------------
+function wrapText(text, width) { const lines = ['']; for (const w of text.split(' ')) { const next = (lines.at(-1) + ' ' + w).trim(); if (g.measureText(next).width > width && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = next; } return lines; }
+const EXTRAS = [[5, '#7fa8c9'], [2, '#c98a7f'], [3, '#8fb58a'], [4, '#b59ac9']]; // collègues qui complètent la table quand on est peu nombreux
+function frameTale(t, W, H, dpr) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineJoin = 'round';
+  while (cue < CUES.length && t >= CUES[cue][0]) { if (t - CUES[cue][0] < 0.6) hear(CUES[cue][1], { n: 0 }); cue++; }
+  const crew = [...roster.values()].map(r => ({ job: r.job, color: r.color, name: r.name })), team = [...crew, ...EXTRAS.slice(0, Math.max(0, 4 - crew.length)).map(([job, color]) => ({ job, color }))];
+  $('gl').hidden = flat;
+  const { state, heads } = flat ? tale2d(t, W, H, team) : world.intro({ W, H, dpr, t, team }), q = clamp(W / 1100, 0.72, 1.25), font = (n, w = 600) => { g.font = `${w} ${Math.round(n * q)}px "Segoe UI",system-ui,sans-serif`; };
+  g.textAlign = 'center';
+  if (state.line) { // bulle de dialogue, gardée dans l'écran
+    const { who, text } = state.line, name = who === 'bruno' ? SPEAKER.bruno(t) : SPEAKER.baker, [hx, hy] = heads[who], loud = text.startsWith('COIN');
+    font(loud ? 40 : 21, loud ? 800 : 600); const lines = wrapText(text, Math.min(430 * q, W - 60)), lh = (loud ? 46 : 28) * q, w = Math.max(...lines.map(l => g.measureText(l).width), 120 * q) + 40 * q, h = lines.length * lh + 44 * q;
+    const x = clamp(hx, w / 2 + 12, W - w / 2 - 12), y = clamp(hy - h - 18 * q, H * 0.06 + 14, H - h - 120), tip = clamp(hx, x - w / 2 + 24, x + w / 2 - 24);
+    g.fillStyle = '#fffdf6'; g.strokeStyle = '#161b2c'; g.lineWidth = 4 * q; g.beginPath(); g.roundRect(x - w / 2, y, w, h, 16 * q); g.stroke();
+    g.beginPath(); g.moveTo(tip - 12 * q, y + h - 2); g.lineTo(clamp(hx, tip - 30, tip + 30), y + h + 18 * q); g.lineTo(tip + 12 * q, y + h - 2); g.stroke(); g.fill(); g.beginPath(); g.roundRect(x - w / 2, y, w, h, 16 * q); g.fill();
+    g.fillStyle = '#161b2c'; for (const [i, l] of lines.entries()) g.fillText(l, x, y + 34 * q + (i + 0.78) * lh);
+    font(15, 800); g.fillStyle = who === 'bruno' ? (state.zombie && t > 15 ? '#3d8a2a' : '#a56a00') : '#b03a6c'; g.fillText(name, x, y + 26 * q);
+  }
+  if (state.dark > 0) { g.globalAlpha = Math.min(1, state.dark); g.fillStyle = '#0b0e18'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+  const words = state.end ? `Bruno s'est échappé, et l'infection gagne ${map ? "l'entrepôt" : "l'open space"}. Survivez !` : '';
+  if (words) { font(38, 800); g.fillStyle = '#ffd54f'; for (const [i, l] of wrapText(words, Math.min(760 * q, W - 40)).entries()) g.fillText(l, W / 2, H / 2 - 20 * q + i * 48 * q); }
+  const said = words || (state.line ? `${state.line.who === 'bruno' ? SPEAKER.bruno(t) : SPEAKER.baker} : ${state.line.text}` : ''); if (said && $('tale-text').textContent !== said) $('tale-text').textContent = said;
+}
+// La même scène vue à plat, pour l'affichage 2D.
+function tale2d(t, W, H, team) {
+  const o = storyAt(t), z = Math.min(W / 17, H / 13), X = x => W / 2 + (x - 0.4) * z, Y = y => H * 0.56 + y * z, r = z * 0.52;
+  g.fillStyle = '#20262b'; g.fillRect(0, 0, W, H); box(g, X(-7.2), Y(-6.6), 15.2 * z, 11.4 * z, 6, '#e8dcc6'); box(g, X(-7), Y(-4.5), 14.8 * z, 9.1 * z, 0, '#b98a5a'); box(g, X(DOOR[0]) - z, Y(-6.6), 2 * z, 2.1 * z, 0, '#53677a');
+  box(g, X(-3.4), Y(-6.4), 4.4 * z, 1.7 * z, 4, '#fff'); for (let i = 0; i < 6; i++) box(g, X(-3 + i * 0.6), Y(-4.9 - i * 0.2), z * 0.4, z * i * 0.2 + 4, 1, ['#4d8fe0', '#3aa983', '#e8ac3a'][i % 3]);
+  const seat = s => { for (const [i, p] of team.entries()) { const [x, y] = SEATS[i]; if (y > 0 === s) employee2d(X(x), Y(y) - Math.abs(Math.sin(t * 9 + i)) * o.scare * r * 0.6, r, p.color, p.job, 0, i % 2 === 0); } };
+  seat(false); box(g, X(-3.3), Y(-0.95), 6.6 * z, 2.3 * z, 14, '#8b5e3c'); box(g, X(-3.15), Y(-0.85), 6.3 * z, 1.9 * z, 10, '#a06f49'); duck(X(-2.8), Y(0), r * 0.5, true, false); seat(true);
+  const shake = Math.sin(t * 60) * 3 * o.shake;
+  if (o.bruno.seen) { if (o.zombie) boss2d(X(o.bruno.x) + shake, Y(o.bruno.z), 0, t * 1000, o.bruno.yaw > 0, false, z * (0.55 + 0.4 * (o.bruno.size - 1.2))); else person2d(X(o.bruno.x) + shake, Y(o.bruno.z), r * 1.1, '#e0ac18', '#f0bd95', '#5a4a2a', o.bruno.walk, true); }
+  if (o.baker.seen) { person2d(X(o.baker.x), Y(o.baker.z), r, '#f08fb4', '#e8b08a', '#3a2a20', o.baker.walk, o.baker.yaw > 0); g.fillStyle = '#4d8fe0'; g.beginPath(); g.moveTo(X(o.baker.x) - r * 0.4, Y(o.baker.z) - r * 1.25); g.lineTo(X(o.baker.x) + r * 0.4, Y(o.baker.z) - r * 1.25); g.lineTo(X(o.baker.x), Y(o.baker.z) - r * 2.1); g.fill(); if (o.baker.arms === 'hold') { box(g, X(o.baker.x) - r * 0.7, Y(o.baker.z) + r * 0.05, r * 1.4, r * 0.6, 3, '#fff'); for (const u of [-0.35, 0, 0.35]) disc(g, X(o.baker.x) + u * r, Y(o.baker.z) + r * 0.1, r * 0.2, '#e39a44'); } }
+  if (o.croissant) { const f = o.croissant.k, x = X(o.baker.x) + (X(o.bruno.x) + r * 0.7 - X(o.baker.x)) * f, y = Y(o.baker.z) + (Y(o.bruno.z) - r * 0.4 - Y(o.baker.z)) * f - Math.sin(f * 3.14) * r; g.strokeStyle = '#d98a35'; g.lineCap = 'round'; g.lineWidth = r * 0.3; g.beginPath(); g.arc(x, y, r * 0.35, 3.4, 3.4 + 2.6 * o.croissant.left); g.stroke(); g.lineCap = 'butt'; }
+  if (o.burst !== null) { g.globalAlpha = 1 - o.burst; disc(g, X(o.bruno.x), Y(o.bruno.z), r * (1 + o.burst * 5), '#b7ee6a'); g.globalAlpha = 1; }
+  return { state: o, heads: { bruno: [X(o.bruno.x), Y(o.bruno.z) - r * (o.zombie ? 3.6 : 2)], baker: [X(o.baker.x), Y(o.baker.z) - r * 2.2] } };
 }
 // Wi-Fi barré à côté du pseudo d'un joueur gêné par une zone blanche.
 function jammed(x, y, q) {

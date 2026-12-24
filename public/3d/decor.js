@@ -19,6 +19,7 @@ const carpet = () => paint(512, 512, g => {
   for (const [i, c] of ['#52819f', '#497795', '#497795', '#52819f'].entries()) { g.fillStyle = c; g.fillRect(i % 2 * 256, (i >> 1) * 256, 256, 256); }
   speckle(g, 512, 512, 22000); g.strokeStyle = '#2b3b5030'; g.lineWidth = 3; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256);
 }, [WORLD.w / 160, WORLD.h / 160]);
+const lawn = () => paint(256, 256, g => { g.fillStyle = '#6fae5c'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 5000; i++) { g.fillStyle = rnd() > 0.5 ? '#86c46e55' : '#4f8f4655'; g.fillRect(rnd() * 256, rnd() * 256, 2, 5); } }, [28, 24]);
 const parquet = () => paint(880, 560, g => { for (let r = 0; r < 14; r++) for (let k = -1; k < 7; k++) { g.fillStyle = `hsl(${27 + rnd() * 5} ${44 + rnd() * 9}% ${50 + rnd() * 12}%)`; g.fillRect(k * 150 + r % 3 * 50, r * 40, 148, 38.5); } });
 
 // --- Petits objets ----------------------------------------------------------
@@ -115,6 +116,35 @@ function walls(k, office) {
   }
 }
 
+// Dehors : ce qu'on voit derrière les murs quand on les longe. Rien de haut juste au sud, pour ne pas cacher les joueurs.
+const tree = (k, x, z, s = 1) => k.at(x, 0, z, t => { t.tube(0.22, 0.3, 1.6, '#7a5236', 0, 0.8, 0); for (const [u, h, v, q, c] of [[0, 2.3, 0, 3.4, '#3f9a55'], [0.6, 1.9, 0.4, 2.4, '#57b566'], [-0.6, 2, 0.2, 2.5, '#348a4b'], [0.1, 3, -0.1, 2.3, '#6cc777']]) t.ball(0.35, c, u, h, v, { scale: [q, q * 0.85, q] }); }, [0, x * 1.7, 0], s);
+const bush = (k, x, z) => { for (let i = 0; i < 3; i++) k.ball(0.31, ['#3f9a55', '#57b566', '#348a4b'][i], x + (i - 1) * 0.55, 0.3, z + i % 2 * 0.2, { scale: [1.6, 1.4, 1.5] }); };
+const car = (k, x, z, c, turn = 0) => k.at(x, 0, z, a => { a.soft(1.9, 0.6, 3.9, c, 0, 0.6, 0, 0.2).soft(1.6, 0.6, 2, '#26324a', 0, 1.1, -0.15, 0.2).soft(1.5, 0.1, 1.5, c, 0, 1.42, -0.15, 0.04); for (const u of [-1, 1]) { for (const v of [-1.2, 1.2]) a.tube(0.35, 0.35, 0.25, '#171a20', u * 0.85, 0.35, v, { rot: [0, 0, 1.57] }); a.box(0.35, 0.16, 0.06, '#fff3c4', u * 0.6, 0.68, 1.95, { glow: true }).box(0.35, 0.16, 0.06, '#e23a2c', u * 0.6, 0.68, -1.95, { glow: true }); } }, [0, turn, 0]);
+function truck(k, x, z, c) { // remorque à quai, cabine vers le sud
+  k.box(3, 2.3, 7, '#eef2f5', x, 1.65, z + 3.5).box(3.02, 0.5, 7.02, c, x, 1.5, z + 3.5).box(2.7, 0.3, 7, '#2b3338', x, 0.4, z + 3.5).soft(2.8, 2.1, 1.9, c, x, 1.35, z + 8.3, 0.15).box(2.3, 0.8, 0.06, '#26324a', x, 1.75, z + 9.26);
+  for (const u of [-1, 1]) for (const v of [1.2, 2.2, 5.8, 8.4]) k.tube(0.42, 0.42, 0.35, '#171a20', x + u * 1.25, 0.42, z + v, { rot: [0, 0, 1.57] });
+}
+const TINTS = ['#d6424e', '#e8ac3a', '#4d8fe0', '#e9edf4', '#3aa983', '#8a63c9'];
+function outside(sides, office) {
+  const { north, south, west, east } = sides;
+  // Trottoir tout autour, puis rangées d'arbres sur les côtés et au nord.
+  const path = office ? '#c9c3b6' : '#9aa2a6';
+  for (const [k, w, d, x, z] of [[north, W + 7, 3, W / 2, -2], [south, W + 7, 3, W / 2, H + 2], [west, 3, H + 7, -2, H / 2], [east, 3, H + 7, W + 2, H / 2]]) k.box(w, 0.06, d, path, x, -0.02, z);
+  for (let i = 0; i < 14; i++) { tree(north, -8 + i * 5.7, -7.5 - i % 3 * 2.2, 0.9 + i % 4 * 0.12); if (i % 2) bush(north, -6 + i * 5.7, -4.6); }
+  for (let i = 0; i < 8; i++) for (const k of [west, east]) { const x = k === east ? W + 7.5 + i % 2 * 3.5 : -7.5 - i % 2 * 3.5; tree(k, x, 1 + i * 5.6, 0.95 + i % 3 * 0.12); bush(k, k === east ? W + 4.6 : -4.6, 3.5 + i * 5.6); }
+  const k = south;
+  if (office) { // parking au sud
+    k.box(W + 8, 0.05, 13, '#5b6270', W / 2, -0.02, H + 11);
+    for (let i = 0; i <= 22; i++) k.box(0.12, 0.02, 4.6, '#f4f1e4', 0.5 + i * 2.7, 0.02, H + 7.4);
+    for (let i = 0; i < 22; i++) if (i * 7 % 5 < 3) car(k, 1.85 + i * 2.7, H + 7.4, TINTS[i * 5 % 6], i % 3 ? 0 : Math.PI);
+    for (let i = 0; i < 12; i++) bush(k, 2 + i * 5.2, H + 4.2);
+  } else { // cour des camions au sud, avec des conteneurs
+    k.box(W + 40, 0.05, 24, '#6b7076', W / 2, -0.03, H + 15.4);
+    for (const [i, x] of [240, 640, 1040, 1440].entries()) { for (const s of [-1, 1]) k.box(0.14, 0.02, 12, '#f2c21f', x / U + s * 2.6, 0.02, H + 7); if (i !== 1) truck(k, x / U, H + 3.6, TINTS[i * 2 % 6]); }
+    for (let i = 0; i < 5; i++) k.box(5.5, 2.4, 2.3, TINTS[i], 45 + i % 2 * 6.4, 1.2, H + 6 + (i >> 1) * 3.2); car(k, 57, H + 7, '#e8ac3a', 0.4);
+  }
+}
+
 // ground : le sol peint de la carte (marquages de l'entrepôt), réutilisé comme texture.
 export function buildMap({ key, obstacles }, ground) {
   seed = 5; desks = 0;
@@ -123,11 +153,37 @@ export function buildMap({ key, obstacles }, ground) {
   for (const { kind, x, y, w, h } of obstacles) k.at((x + w / 2) / U, 0, (y + h / 2) / U, m => MAKE[kind](m, w / U, h / U));
   for (let i = 0; i < 70; i++) { const x = 1 + rnd() * (W - 2), z = 1 + rnd() * (H - 2); sheet(k, x, 0.02 + i * 0.0002, z, rnd() * 6, 0.85); }
   for (let i = 0; i < 16; i++) { const x = 2 + rnd() * (W - 4), z = 2 + rnd() * (H - 4), s = 0.6 + rnd() * 0.5; for (let j = 0; j < 7; j++) { const d = j ? 0.75 * s : 0, q = j ? 0.3 + j % 3 * 0.25 : 1.5; k.ball(0.4, '#79d447', x + Math.cos(j * 2.2 + i) * d, 0.01, z + Math.sin(j * 2.2 + i) * d * 0.7, { scale: [q * s, 0.08, q * s * 0.8] }); } }
-  const solid = new T.Mesh(k.build(), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 })), glow = new T.Mesh(k.build('glow'), new T.MeshBasicMaterial({ vertexColors: true }));
-  solid.castShadow = solid.receiveShadow = true;
+  const paintwork = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), shine = new T.MeshBasicMaterial({ vertexColors: true });
+  const sides = { north: new Kit(), south: new Kit(), west: new Kit(), east: new Kit() }; outside(sides, office);
+  // L'extérieur est découpé par côté : la carte graphique ignore ce qui est hors de l'image.
+  for (const kit of [k, ...Object.values(sides)]) for (const [part, material] of [['solid', paintwork], ['glow', shine]]) { const geo = kit.build(part); if (geo) { const m = new T.Mesh(geo, material); m.castShadow = m.receiveShadow = part === 'solid'; group.add(m); } }
   const flat = (w, h, map, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map, roughness: 0.9 })); m.position.set(x, y, z); m.receiveShadow = true; group.add(m); };
+  flat(W + 110, H + 110, lawn(), W / 2, -0.06, H / 2);
   if (office) { flat(W, H, carpet(), W / 2, 0, H / 2); flat(11.2, 7.2, parquet(), 1200 / U, 0.012, 800 / U); }
   else flat(W, H, paint(WORLD.w, WORLD.h, g => { ground(g); speckle(g, WORLD.w, WORLD.h, 90000); }), W / 2, 0, H / 2);
-  group.add(solid, glow); group.userData.glow = glow;
+  group.userData.shine = shine;
+  return group;
+}
+
+// Salle de réunion de l'introduction, centrée sur la table.
+export function buildMeeting() {
+  desks = 0; const k = new Kit(), group = new T.Group(), wall = '#e8dcc6', trim = '#5a76d8';
+  // Mur du fond avec sa porte ouverte à droite, murs des côtés.
+  for (const [w, x, y, h] of [[11.8, -1.1, 1.8, 3.6], [1.1, 7.25, 1.8, 3.6], [1.9, 5.75, 3.2, 0.8]]) k.box(w, h, 0.3, wall, x, y, -4.6);
+  k.box(15, 0.14, 0.4, trim, 0.3, 3.66, -4.6).box(11.8, 0.25, 0.36, '#8a5f42', -1.1, 0.12, -4.6); for (const x of [4.75, 6.75]) k.box(0.14, 2.8, 0.42, '#8a5f42', x, 1.4, -4.6);
+  k.box(0.3, 3.6, 9.4, wall, -7.1, 1.8, 0).box(0.4, 0.14, 9.4, trim, -7.1, 3.66, 0).box(0.3, 1.2, 9.4, wall, 7.9, 0.6, 0).box(0.4, 0.12, 9.4, trim, 7.9, 1.24, 0);
+  k.at(6.75, 0, -5.5, d => d.box(0.1, 2.7, 1.8, '#a8683c', 0, 1.35, 0).ball(0.08, '#f0c53a', -0.1, 1.3, 0.7)).box(7, 0.04, 5, '#8fa3b5', 5.7, -0.02, -7);
+  // Écran du projecteur : les objectifs, en hausse.
+  k.soft(4.6, 2.3, 0.1, '#20262b', -1.2, 2.1, -4.4, 0.03).box(4.4, 2.1, 0.03, '#ffffff', -1.2, 2.1, -4.34, { glow: true }).box(2.2, 0.14, 0.02, '#23315a', -2.1, 2.9, -4.32, { glow: true });
+  for (let i = 0; i < 6; i++) { const h = 0.3 + i * 0.2; k.box(0.42, h, 0.02, ['#4d8fe0', '#3aa983', '#e8ac3a'][i % 3], -2.9 + i * 0.62, 1.2 + h / 2, -4.32, { glow: true }); } k.box(3.6, 0.07, 0.02, '#e23a2c', -1.2, 2.25, -4.3, { rot: [0, 0, 0.3], glow: true });
+  // Tableau avec des post-it, plantes, et une grande table.
+  k.soft(1.7, 1.5, 0.1, '#f8f9fb', -5.6, 1.95, -4.4, 0.03); for (let i = 0; i < 6; i++) k.box(0.32, 0.32, 0.02, ['#ffe14d', '#ff9ec4', '#9ff0c2'][i % 3], -6.05 + i % 3 * 0.45, 2.25 - (i / 3 | 0) * 0.5, -4.33);
+  plant(k, -6.3, 0, -3.6, 0.95, 9); plant(k, 7, 0, 3.3, 0.95, 9);
+  k.soft(6.6, 0.16, 2.3, '#a8683c', 0, 1, 0.2, 0.075); for (const s of [-1, 1]) k.box(0.4, 0.92, 1.4, '#5b3a25', s * 2.3, 0.46, 0.2);
+  for (const u of [-2.4, -0.8, 0.8, 2.4]) { chair(k, u, 2.15, '#c9454f'); chair(k, u, -1.75, '#c9454f', -1); sheet(k, u + 0.1, 1.09, -0.45, 0.15); sheet(k, u - 0.1, 1.09, 0.85, -0.1); mug(k, u + 0.5, 1.08, u > 0 ? -0.4 : 0.8, ['#ffffff', '#ffd23f', '#7fd0ff'][Math.round(u + 3) % 3]); }
+  k.tube(0.32, 0.38, 0.1, '#262c3c', 0, 1.13, 0.2).tube(0.06, 0.06, 0.02, '#49e08a', 0, 1.19, 0.2, { glow: true });
+  k.at(-2.85, 1.07, 0.2, d => { const c = '#ffd21f'; d.ball(0.36, c, 0, 0.3, 0, { scale: [0.95, 0.78, 1.2] }).ball(0.24, c, 0, 0.66, 0.24).cone(0.1, 0.22, '#ff8a1f', 0, 0.62, 0.53, { rot: [1.57, 0, 0] }); for (const u of [-1, 1]) d.ball(0.04, '#20242c', u * 0.11, 0.73, 0.43); }, [0, 0.6, 0], 0.6); // le canard de Bruno
+  for (const [part, material] of [['solid', new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 })], ['glow', new T.MeshBasicMaterial({ vertexColors: true })]]) { const m = new T.Mesh(k.build(part), material); m.castShadow = m.receiveShadow = part === 'solid'; group.add(m); }
+  const floor = new T.Mesh(new T.PlaneGeometry(15, 9.4).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: parquet(), roughness: 0.9 })); floor.position.set(0.4, 0, 0); floor.receiveShadow = true; group.add(floor);
   return group;
 }

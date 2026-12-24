@@ -50,6 +50,13 @@ export function employee(job, color) {
   if (job === 5) { for (const s of [-1, 1]) b.soft(0.17, 0.52, 0.07, '#23282f', s * 0.19, 0.84, 0.235, 0.03); b.ball(0.035, '#f0c53a', 0.2, 1, 0.28); mug(f.armL, 0, -0.62, 0.1, '#d23b2d', 1.3); }
   return f;
 }
+// Pour l'introduction : Bruno avant sa transformation, et le collègue qui fête son anniversaire.
+export function bruno() { const f = figure({ body: '#e0ac18', skin: '#f0bd95', hair: '#5a4a2a' }); f.body.soft(0.2, 0.13, 0.03, '#ffffff', -0.17, 0.94, 0.25, 0.02); return f; }
+export function baker() {
+  const f = figure({ body: '#f08fb4', skin: '#e8b08a', hair: '#3a2a20' });
+  f.head(h => h.at(0.05, 0.42, 0, c => { c.cone(0.2, 0.5, '#4d8fe0', 0, 0.2, 0).ball(0.07, '#ffe14d', 0, 0.47, 0); for (let i = 0; i < 5; i++) c.ball(0.03, '#ffffff', Math.cos(i * 1.3) * 0.13, 0.05 + i * 0.05, Math.sin(i * 1.3) * 0.13); }, [0, 0, -0.15]));
+  return f;
+}
 // Pistolet à étiquettes, ajouté dans la main droite de ceux qui le portent (bras tendu vers l'avant).
 export const gun = () => new Kit().soft(0.15, 0.2, 0.42, '#ff5340', 0, 0, 0.12, 0.04).soft(0.1, 0.22, 0.12, '#8f2a1d', 0, -0.14, 0, 0.03).tube(0.13, 0.13, 0.1, '#ffffff', 0, 0.14, 0.04, { rot: [0, 0, 1.57] }).box(0.08, 0.06, 0.08, '#ffffff', 0, 0, 0.36);
 

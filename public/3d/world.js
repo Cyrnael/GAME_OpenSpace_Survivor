@@ -9,13 +9,14 @@ import { JOBS, AURA } from '../../src/jobs.js';
 import { MAPS } from '../../src/maps.js';
 import { EVENT, SIGHT } from '../../src/events.js';
 import { Kit } from './kit.js';
-import { JOINTS, employee, zombie, boss, gun } from './people.js';
+import { JOINTS, employee, zombie, boss, gun, bruno, baker } from './people.js';
 import { prop } from './props.js';
-import { buildMap, U } from './decor.js';
+import { buildMap, buildMeeting, U } from './decor.js';
+import { scene as storyAt, SEATS } from '../../src/story.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
 // Nombre maximal d'exemplaires affichés de chaque objet.
-const CAPS = { chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90 };
+const CAPS = { chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90 };
 // Axes de l'image des ombres, vue depuis le soleil.
 const sunX = new T.Vector3(0, 1, 0).cross(SUN).normalize(), sunY = SUN.clone().normalize().cross(sunX);
 const NIGHT = 0.6; // part de lumière qui reste pendant la coupure de courant
@@ -28,7 +29,7 @@ export function createWorld(canvas, ground) {
   const R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   R.setPixelRatio(1); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 0.9;
   const env = new T.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 1, 4, 140), BACK = new T.Color('#141a2c');
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 1, 3, 140), BACK = new T.Color('#141a2c');
   scene.background = BACK; scene.environment = env;
   const sky = new T.HemisphereLight('#cfe0ff', '#8a6a5a', 0.8), sun = new T.DirectionalLight('#ffe2b4', 3); scene.add(sky, sun, sun.target);
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: -30, far: 80 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035;
@@ -54,12 +55,12 @@ export function createWorld(canvas, ground) {
   }
   class Crowd { // un personnage articulé, en plusieurs exemplaires
     constructor(fig, cap, into) { this.bones = Object.keys(JOINTS).filter(k => fig[k]).map(k => ({ name: k, joint: JOINTS[k], batch: new Batch(fig[k], cap, into) })); }
-    put(x, y, z, yaw, s, { walk = 0, arms, tint, lie = 0, tilt = 0, hand } = {}) {
+    put(x, y, z, yaw, s, { walk = 0, arms, tint, lie = 0, tilt = 0, hand, sit } = {}) {
       root.compose(v1.set(x, y, z), q1.setFromEuler(e1.set(lie, yaw, tilt, 'YXZ')), v2.setScalar(s));
       const step = Math.sin(walk) * 0.55, bob = walk ? Math.abs(Math.cos(walk)) * 0.05 : 0;
       for (const { name, joint, batch } of this.bones) {
         const [jx, jy, jz] = joint, left = name.endsWith('L') ? 1 : -1;
-        const rx = name === 'body' ? 0 : name.startsWith('leg') ? step * left : arms === 'zombie' ? -1.42 + step * left * 0.2 : arms === 'aim' && left < 0 ? -1.5 : step * left * -0.9;
+        const rx = name === 'body' ? 0 : name.startsWith('leg') ? (sit ? -1.45 : step * left) : arms === 'hold' ? -1.15 : arms === 'up' ? -2.85 + Math.sin(performance.now() / 60) * 0.2 : arms === 'eat' && left < 0 ? -2.05 : arms === 'point' && left > 0 ? -1.9 + Math.sin(performance.now() / 300) * 0.25 : arms === 'zombie' ? -1.42 + step * left * 0.2 : arms === 'aim' && left < 0 ? -1.5 : step * left * -0.9;
         m2.compose(v1.set(jx, jy + (name.startsWith('leg') ? 0 : bob), jz), q1.setFromEuler(e1.set(rx, 0, name.startsWith('arm') && arms !== 'zombie' ? -left * 0.14 : 0)), one).premultiply(root);
         batch.put(m2, tint);
         if (hand && name === 'armR') hand.put(m1.copy(m2).multiply(GRIP), WHITE);
@@ -127,10 +128,9 @@ export function createWorld(canvas, ground) {
   const project = (x, y, h = 0) => { v1.set(x / U, h, y / U).project(cam); return [(v1.x + 1) * W / 2, (1 - v1.y) * H / 2]; };
   function look(eye) {
     const zoom = clamp(Math.max(W / 1350, H / 800), 0.6, 1.5), vw = W / zoom, vh = H / zoom;
-    const fit = (v, half, size, a, b) => size - half + b < half - a ? size / 2 : clamp(v, half - a, size - half + b);
-    const x = fit(eye.x, vw / 2, WORLD.w, 70, 70), y = fit(eye.y, vh * 0.62, WORLD.h, 90, 60);
+    const { x, y } = eye; // le personnage reste au centre, même contre un mur
     const d = vh / U / (2 * Math.tan(FOV * Math.PI / 360)) * 0.94; unit = H / (2 * Math.tan(FOV * Math.PI / 360) * d);
-    cam.position.set(x / U, 0, y / U).addScaledVector(TILT, d); cam.lookAt(x / U, 0, y / U); cam.updateMatrixWorld();
+    cam.position.set(x / U, 0.9, y / U).addScaledVector(TILT, d); cam.lookAt(x / U, 0.9, y / U); cam.updateMatrixWorld();
     // Le soleil suit la caméra par pas d'un point exact de l'image des ombres : sinon leurs bords tremblent quand on marche.
     const texel = 52 / sun.shadow.mapSize.x, across = v1.set(x / U, 0, y / U).dot(sunX), along = v1.dot(sunY);
     sun.target.position.set(0, 0, 0).addScaledVector(sunX, Math.round(across / texel) * texel).addScaledVector(sunY, Math.round(along / texel) * texel); sun.position.copy(sun.target.position).add(SUN);
@@ -235,11 +235,12 @@ export function createWorld(canvas, ground) {
   function light(i, x, y, color, power) { const l = flashes[i]; if (level < 1 || power < l.intensity) return; l.color.set(color); l.position.set(x / U, 2.4, y / U); l.intensity = power; }
 
   function draw(s) {
+    leave();
     resize(s.W, s.H, s.dpr); const view = look(s.eye); let heads = [], team = [];
     for (let i = 0; i < MAPS.length; i++) if (i === s.map || maps[i]) mapAt(i).visible = i === s.map;
     for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
     const dark = s.ev?.[0] === EVENT.blackout; night += ((dark ? NIGHT : 1) - night) * Math.min(1, s.dt * 6);
-    sun.intensity = 3 * night; sky.intensity = 0.8 * night; scene.environmentIntensity = 0.32 * night; maps[s.map].userData.glow.material.color.setScalar(night);
+    sun.intensity = 3 * night; sky.intensity = 0.8 * night; scene.environmentIntensity = 0.32 * night; maps[s.map].userData.shine.color.setScalar(night);
     if (s.b) { devices(s); items(s); team = people(s); heads = zombies(s, view); effects(s); if (level === 0) { for (const t of team) mark('disc', t.x, t.y + 4, 22, '#05081a', 0.35, 0.02); for (const h of heads.slice(0, 120)) mark('disc', h.x, h.y + 4, 18 * h.size, '#05081a', 0.3, 0.02); } }
     if (yaws.size > 900) yaws.clear();
     flush();
@@ -252,6 +253,31 @@ export function createWorld(canvas, ground) {
     for (const r of [cores, halos]) { r.m.count = r.n; r.m.visible = r.n > 0; if (r.n) send(r.m, r.n); r.m.instanceMatrix.needsUpdate = r.m.instanceColor.needsUpdate = true; r.n = 0; }
     fire.count = fires; fire.visible = fires > 0; if (fires) send(fire, fires); fire.instanceMatrix.needsUpdate = fire.instanceColor.needsUpdate = true; fires = 0;
   }
+
+  // --- Introduction : la salle de réunion, montée loin des cartes le temps de la scène.
+  const FAR = -400; let room = null;
+  function intro({ W: w, H: h, dpr, t, team }) {
+    resize(w, h, dpr); room ??= (() => { const g = buildMeeting(); g.position.x = FAR; scene.add(g); return g; })();
+    for (const m of maps) if (m) m.visible = false; room.visible = true;
+    for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
+    const o = storyAt(t), [cx, cy, cz, far, tip] = o.cam, wide = far * Math.max(1, 1.45 / (w / h)), jolt = Math.sin(t * 70) * 0.05 * o.shake + (o.burst !== null ? Math.sin(t * 90) * 0.1 * (1 - o.burst) : 0);
+    cam.position.set(FAR + cx * 0.8 + jolt, cy + wide * tip, cz + wide * Math.sqrt(1 - tip * tip)); cam.lookAt(FAR + cx + jolt, cy, cz); cam.updateMatrixWorld();
+    sun.target.position.set(FAR, 0, 0); sun.position.copy(sun.target.position).add(SUN); sun.intensity = 2.6; sky.intensity = 0.85; scene.environmentIntensity = 0.34;
+    team.forEach(({ job, color }, i) => { const [x, z, yaw] = SEATS[i], up = o.scare; crowd('p' + job + color, () => employee(job, color), 8).put(FAR + x, 0.2 + up * (0.25 + Math.abs(Math.sin(t * 9 + i)) * 0.3), z + (z < 0 ? -0.35 : 0.35) * up, yaw + Math.sin(t * 0.8 + i * 2) * 0.14 * (1 - up), 1.12, { sit: up < 0.3, arms: up > 0.3 ? 'up' : null, tilt: Math.sin(t * 1.3 + i * 1.7) * 0.02 }); });
+    const { bruno: c, baker: k } = o;
+    if (c.seen) (o.zombie ? crowd('b' + FIRST_BOSS, () => boss(0), 1) : crowd('bruno', bruno, 1)).put(FAR + c.x, 0, c.z, c.yaw, c.size, { walk: c.walk, arms: c.arms, tint: o.shake ? col.set('#ffffff').lerp(new T.Color('#7be05a'), o.shake * (0.5 + 0.5 * Math.sin(t * 22))) : WHITE });
+    if (k.seen) {
+      crowd('baker', baker, 1).put(FAR + k.x, 0, k.z, k.yaw, 1.12, { walk: k.walk, arms: k.arms }); const hold = k.arms === 'hold', bx = Math.sin(k.yaw) * 0.66, bz = Math.cos(k.yaw) * 0.66;
+      if (hold) item('pastry').at(FAR + k.x + bx, 1.05, k.z + bz, 0, k.yaw, 0, 1); else item('pastry').at(FAR - 2.6, 0.16, -1.9, 0, 0.5, 0, 1);
+      if (o.croissant) { const f = o.croissant.k, hx = c.x + Math.sin(c.yaw) * 0.5 - 0.1, hz = c.z + Math.cos(c.yaw) * 0.5, x = k.x + bx, z = k.z + bz; item('croissant').at(FAR + x + (hx - x) * f, 1.25 + (1.55 - 1.25) * f + Math.sin(f * Math.PI) * 0.35, z + (hz - z) * f, 0.4, 0.4, 0, 0.95 * o.croissant.left); }
+    }
+    if (o.shake || o.burst !== null) { const p = o.burst ?? o.shake; for (let j = 0; j < 16; j++) { const q = j * 2.4 + t * (o.burst === null ? 5 : 1), r = o.burst === null ? 1.1 - (t * 1.6 + j / 16) % 1 * 0.5 : 0.5 + p * 3; puff((FAR + c.x + Math.cos(q) * r) * U, 0.3 + (j % 5) * 0.45 + p * 0.5, (c.z + Math.sin(q) * r) * U, 0.2 * (o.burst === null ? o.shake : 1 - p), ['#8be04a', '#c8f56a', '#4fae3a'][j % 3]); } light(0, (FAR + c.x) * U, (c.z + 1) * U, '#8cff4a', 30 * (o.burst === null ? o.shake : 1 - p)); }
+    if (o.burst !== null) { mark('thick', (FAR + c.x) * U, c.z * U, 40 + o.burst * 190, '#d8ff8a', 1 - o.burst, 0.08); for (let j = 0; j < 10; j++) item('chunk').at(FAR + c.x + Math.cos(j) * o.burst * 3, 1 + o.burst * (1 - o.burst) * 6, c.z + Math.sin(j) * o.burst * 3, j + o.burst * 9, j, 0, 0.16); }
+    flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
+    const head = (x, y, z) => { v1.set(FAR + x, y, z).project(cam); return [(v1.x + 1) * W / 2, (1 - v1.y) * H / 2]; };
+    return { state: o, heads: { bruno: head(c.x, o.zombie ? 3.9 : 2.75, c.z), baker: head(k.x, 2.75, k.z) } };
+  }
+  const leave = () => { if (room) room.visible = false; };
 
   // --- Studio : portraits des personnages, sur fond transparent, recopiés dans les pages du menu.
   const studio = new T.Scene(), lens = new T.PerspectiveCamera(20, 1, 1, 60), cast = new Map(); studio.environment = env; studio.environmentIntensity = 0.3;
@@ -289,5 +315,5 @@ export function createWorld(canvas, ground) {
   const gl = R.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   const advice = /swiftshader|llvmpipe|basic render|software/i.test(card) ? -1 : /intel|radeon\(tm\) graphics|vega|mali|adreno|powervr/i.test(card) && !/arc/i.test(card) ? 1 : 2;
   if (advice >= 0) warm();
-  return { advice, renew, card, warm, draw, project, resize, setQuality, shoot, hero, foe, thumb, get unit() { return unit; }, get level() { return level; }, info: R.info, renderer: R };
+  return { advice, renew, intro, card, warm, draw, project, resize, setQuality, shoot, hero, foe, thumb, get unit() { return unit; }, get level() { return level; }, info: R.info, renderer: R };
 }

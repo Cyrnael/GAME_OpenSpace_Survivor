@@ -396,15 +396,28 @@ test('connexions réelles : 8 joueurs, le 9e est refusé, les messages invalides
   expect(all[7].got.r.p.length).toBe(7);
   // Arrivée en cours de partie, et pas de pause en multijoueur.
   const late = await join(10); await Bun.sleep(150); expect(late.got.s.phase).toBe('play'); expect(late.got.s.p.length).toBe(8);
+  for (const c of [...all, late]) if (c.ws.readyState === 1) c.ws.send('{"t":"skip"}'); await Bun.sleep(100); expect(late.got.s.intro).toBeUndefined();
   late.ws.send('{"t":"pause","on":true}'); const t0 = room.game.time; await Bun.sleep(200); expect(room.game.time).toBeGreaterThan(t0);
   late.ws.close();
   // Solo : une partie à part, qui démarre tout de suite et que l'on peut mettre en pause.
   const solo = await join(11, 'solo'); await Bun.sleep(300);
   expect(solo.got.you.solo).toBe(true); expect(solo.got.s.phase).toBe('play'); expect(solo.got.s.p.length).toBe(1);
-  solo.ws.send('{"t":"pause","on":true}'); await Bun.sleep(150); const before = JSON.stringify(solo.got.s.z);
+  solo.ws.send('{"t":"skip"}'); await Bun.sleep(100); solo.ws.send('{"t":"pause","on":true}'); await Bun.sleep(150); const before = JSON.stringify(solo.got.s.z);
   expect(solo.got.s.paused).toBe(true); await Bun.sleep(400); expect(JSON.stringify(solo.got.s.z)).toBe(before);
   solo.ws.send('{"t":"pause","on":false}'); await Bun.sleep(400); expect(JSON.stringify(solo.got.s.z)).not.toBe(before);
   solo.ws.close();
   for (const c of all) c.ws.close();
   room.close(); server.stop(true);
+});
+
+test("l'introduction retarde la partie, se passe à l'unanimité et ne se rejoue pas", async () => {
+  const { Room } = await import('../src/room.js'), room = new Room(false, true); room.close();
+  let last; const join = name => { const m = room.connect(s => { last = JSON.parse(s); }); room.receive(m, { t: 'join', name, v: 1 }); room.receive(m, { t: 'ready', on: true }); return m; };
+  const a = join('A'), b = join('B'), wait = s => { for (let i = 0; i < s * 30; i++) { room.last = performance.now() - 1000 / 30; room.update(); } };
+  room.receive(a, { t: 'start' }); wait(3); expect(room.game.time).toBe(0); expect(last.intro.slice(1, 3)).toEqual([0, 2]);
+  room.receive(a, { t: 'skip' }); wait(1); expect(room.game.time).toBe(0); expect(last.intro[3]).toEqual([a.id]);
+  room.receive(b, { t: 'skip' }); wait(1); expect(room.game.time).toBeGreaterThan(0.5); expect(last.intro).toBeUndefined();
+  const alone = new Room(true, true); alone.close(); const m = alone.connect(() => {}); alone.receive(m, { t: 'join', name: 'C', v: 1 });
+  for (let i = 0; i < 30 * 23; i++) { alone.last = performance.now() - 1000 / 30; alone.update(); } expect(alone.game.time).toBeGreaterThan(0.5); // finit toute seule
+  alone.game.phase = 'over'; alone.receive(m, { t: 'start' }); expect(alone.intro).toBe(null);
 });

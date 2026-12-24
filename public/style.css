@@ -211,3 +211,8 @@ body:has(#panel:not([hidden])) #sound{top:12px;bottom:auto}body:has(#join:not([h
 #wave,#level{text-shadow:0 1px 3px #000c,0 0 10px #0009}#boss-name{text-shadow:0 1px 3px #000c}
 @media(max-width:600px){#team{width:150px}}
 @media(max-width:600px){#team{gap:2px;font-size:12px}#team li{padding:1px 8px}#boss{top:auto;bottom:74px}}
+/* Scène d'introduction */
+#tale{position:fixed;inset:0;z-index:3;pointer-events:none;border:solid #0b0e18;border-width:6vh 0}
+#skip{position:absolute;right:16px;bottom:16px;width:auto;margin:0;padding:12px 20px;pointer-events:auto;color:#23292e;background:#ffd54f;font-size:17px}#skip:hover{background:#ffe07a}#skip:disabled{color:#e8ecf5;background:#2b3350;cursor:default}
+.unseen{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}

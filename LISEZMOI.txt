@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.9.1
+OPEN SPACE SURVIVOR : version 0.10
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -13,6 +13,10 @@ POUR L'HÔTE (Windows 64 bits)
 POUR LES AUTRES
 Ouvrir l'adresse de l'hôte dans un navigateur, sur le même réseau.
 Rien à installer. 8 joueurs au maximum.
+
+INTRODUCTION
+Une courte scène raconte le début de l'histoire. Bouton « Passer », Espace ou
+Échap pour la passer ; à plusieurs, il faut que tout le monde la passe.
 
 COMMANDES
 ZQSD ou flèches pour bouger. Échap met en pause, en solo seulement. Les armes attaquent toutes seules.

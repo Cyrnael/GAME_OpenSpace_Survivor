@@ -5,10 +5,11 @@ import { Game } from './sim.js';
 import { MAX_PLAYERS, COLORS, TICK, VERSION } from './shared.js';
 import { validJob } from './jobs.js';
 import { validMap } from './maps.js';
+import { INTRO } from './story.js';
 
 // Accueil : dirige chaque connexion vers la partie commune, ou vers une partie solo rien que pour elle.
 export class Hall {
-  constructor() { this.multi = new Room(); }
+  constructor() { this.multi = new Room(false, true); }
 
   connect(send) { return { send, room: null, member: null }; }
 
@@ -18,7 +19,7 @@ export class Hall {
     if (!msg || typeof msg !== 'object') return;
     if (!c.room) {
       if (msg.t !== 'join') return;
-      c.room = msg.mode === 'solo' ? new Room(true) : this.multi;
+      c.room = msg.mode === 'solo' ? new Room(true, true) : this.multi;
       c.member = c.room.connect(c.send);
     }
     c.room.receive(c.member, msg);
@@ -32,8 +33,9 @@ export class Hall {
 }
 
 export class Room {
-  constructor(solo = false) {
+  constructor(solo = false, story = false) {
     this.solo = solo;
+    this.story = story;
     this.paused = false;
     this.game = new Game();
     this.urls = [];
@@ -41,6 +43,7 @@ export class Room {
     this.nextId = 1;
     this.last = performance.now();
     this.acc = 0;
+    this.intro = null; // scène d'introduction : { from: instant de départ, skip: joueurs qui l'ont passée }
     this.ticks = 0; // horloge du jeu, envoyée aux joueurs pour un affichage régulier
     this.timer = setInterval(() => this.update(), 1000 / 60);
   }
@@ -50,7 +53,7 @@ export class Room {
   connect(send) { const m = { id: this.nextId++, send, joined: false, ready: false }; this.members.set(m.id, m); return m; }
 
   disconnect(m) {
-    this.members.delete(m.id);
+    this.members.delete(m.id); this.intro?.skip.delete(m.id);
     if (m.joined) { this.game.removePlayer(m.id); this.roster(); }
   }
 
@@ -74,7 +77,8 @@ export class Room {
     else if (msg.t === 'job' && this.game.phase !== 'play') { this.game.players.get(m.id).job = validJob(msg.job); this.roster(); }
     else if (msg.t === 'map' && this.game.phase !== 'play') { this.game.map = validMap(msg.map); this.roster(); }
     else if (msg.t === 'start') this.start();
-    else if (msg.t === 'pause' && this.solo) this.paused = msg.on === true && this.game.phase === 'play';
+    else if (msg.t === 'skip') this.intro?.skip.add(m.id);
+    else if (msg.t === 'pause' && this.solo) this.paused = msg.on === true && this.game.phase === 'play' && !this.intro;
   }
 
   // En multijoueur, tout le monde doit avoir coché « Prêt ».
@@ -83,7 +87,18 @@ export class Room {
     if (this.game.phase === 'play' || (!this.solo && !joined.every(m => m.ready))) return;
     for (const m of joined) m.ready = false;
     this.game.start();
+    if (this.story && !this.told) this.intro = { from: this.ticks, skip: new Set() };
+    this.told = true; // une seule fois par salle : « Rejouer » repart directement
     this.roster();
+  }
+
+  joined() { return [...this.members.values()].filter(m => m.joined); }
+
+  // L'introduction dure jusqu'au bout, ou jusqu'à ce que tous les joueurs l'aient passée.
+  telling() {
+    if (!this.intro) return false;
+    if ((this.ticks - this.intro.from) * TICK < INTRO && !this.joined().every(m => this.intro.skip.has(m.id))) return true;
+    this.intro = null; return false;
   }
 
   roster() {
@@ -100,7 +115,7 @@ export class Room {
     this.acc = Math.min(this.acc + (now - this.last) / 1000, 0.25);
     this.last = now;
     let stepped = false;
-    while (this.acc >= TICK) { if (!this.paused) this.game.step(TICK); this.acc -= TICK; this.ticks++; stepped = true; }
-    if (stepped && this.game.players.size) this.broadcast({ ...this.game.snapshot(), n: this.ticks, paused: this.paused });
+    while (this.acc >= TICK) { if (!this.paused && !this.telling()) this.game.step(TICK); this.acc -= TICK; this.ticks++; stepped = true; }
+    if (stepped && this.game.players.size) this.broadcast({ ...this.game.snapshot(), n: this.ticks, intro: this.intro ? [this.intro.from, this.intro.skip.size, this.joined().length, [...this.intro.skip]] : undefined, paused: this.paused });
   }
 }
