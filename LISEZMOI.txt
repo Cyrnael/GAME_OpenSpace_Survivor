@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.8
+OPEN SPACE SURVIVOR : version 0.9
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -31,6 +31,11 @@ Les cercles rouges au sol annoncent une attaque : sortez-en vite.
 SON
 En haut à droite dans les menus, en bas à droite pendant la partie : couper le
 son (ou touche M), régler le volume, couper la musique seule. Chacun règle le sien, et le jeu s'en souvient.
+
+IMAGE
+À côté du son, une liste règle l'image : 3D belle, légère, mini, ou 2D. En
+« Image auto », le jeu s'allège tout seul si l'ordinateur est trop lent.
+Chacun règle la sienne.
 
 CARTES
 Deux cartes au choix : l'open space et l'entrepôt. À plusieurs, elle se choisit
@@ -75,4 +80,7 @@ La page ne s'ouvre pas chez les autres : le pare-feu ou le Wi-Fi bloque la
 connexion. Évite le Wi-Fi invité, ou essaie un partage de connexion de téléphone.
 
 DEPUIS LE CODE SOURCE
-Installer Bun (https://bun.sh), puis : bun start. Tests : bun test.
+Installer Bun (https://bun.sh), puis : bun install, bun start. Tests : bun test.
+
+L'affichage 3D utilise three.js (threejs.org), sous licence MIT,
+Copyright 2010-2026 three.js authors.

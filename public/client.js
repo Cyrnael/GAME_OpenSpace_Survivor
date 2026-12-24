@@ -8,6 +8,7 @@ import { JOBS, AURA, validJob } from '../src/jobs.js';
 import { MAPS, validMap } from '../src/maps.js';
 import { STATS, award } from '../src/awards.js';
 import { EVENT, EVENTS, SIGHT } from '../src/events.js';
+import { createWorld } from './3d/world.js';
 
 const $ = id => document.getElementById(id);
 const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
@@ -112,8 +113,8 @@ function renderLobby() {
 }
 // Petit portrait d'un joueur, à sa couleur et dans la tenue de son métier.
 function face(job, color) {
-  const c = el('canvas', 'face'), main = g; c.width = c.height = 96;
-  g = c.getContext('2d'); employee2d(51, 55, 29, color, job, 0, true); g = main;
+  const c = el('canvas', 'face'); c.width = c.height = 96;
+  portrait(c, job, color);
   return c;
 }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
@@ -391,16 +392,51 @@ const GROUND = {
   },
 };
 const floors = MAPS.map(m => paintFloor(m.obstacles, GROUND[m.key]));
+
+// --- Qualité de l'image ------------------------------------------------------
+// auto : figurines 3D, allégées tout seul si l'ordinateur peine. flat : affichage 2D, aussi utilisé quand la 3D manque.
+const LEVELS = { belle: 2, legere: 1, mini: 0 };
+let world = null, flat = true, quality = localStorage.getItem('image') ?? 'auto', autoLevel = +(localStorage.getItem('image-auto') ?? 2), pace = 0, paceTime = 0;
+if (!['auto', '2d', ...Object.keys(LEVELS)].includes(quality)) quality = 'auto';
+function setImage(q) {
+  quality = q; pace = paceTime = 0;
+  let level = q === '2d' ? -1 : LEVELS[q] ?? autoLevel;
+  if (level >= 0 && !world) {
+    try { world = createWorld($('gl'), GROUND); $('gl').addEventListener('webglcontextlost', () => { flat = true; refreshImage(); }); }
+    catch (e) { console.warn('Affichage 3D indisponible :', e.message); level = -1; for (const o of $('image').options) o.disabled = o.value !== '2d'; }
+  }
+  flat = level < 0; if (!flat) { world.setQuality(level); world.resize(innerWidth, innerHeight, devicePixelRatio || 1); }
+  $('image').value = !world || (flat && q !== 'auto') ? '2d' : q; $('gl').hidden = flat;
+}
+function refreshImage() {
+  $('gl').hidden = flat;
+  for (const [i, c] of [...document.querySelectorAll('.portrait')].entries()) portrait(c, i, '#4f86c6');
+  for (const [i, c] of [...document.querySelectorAll('#maps canvas')].entries()) if (flat) c.getContext('2d').drawImage(floors[i], 0, 0, c.width, c.height); else world.thumb(c, i);
+  if (joined) renderLobby();
+}
+$('image').onchange = () => { localStorage.setItem('image', $('image').value); autoLevel = 2; localStorage.removeItem('image-auto'); setImage($('image').value); refreshImage(); $('image').blur(); };
+// Mesure la fluidité pendant la partie ; après trois secondes trop lentes, descend d'un cran.
+function watchPace(ms) {
+  if (quality !== 'auto' || flat || document.hidden || ms > 1000) return;
+  pace++; paceTime += ms;
+  if (paceTime < 3000) return;
+  const slow = paceTime / pace > (autoLevel ? 36 : 60); pace = paceTime = 0;
+  if (!slow) return;
+  autoLevel--; localStorage.setItem('image-auto', autoLevel); setImage('auto');
+  if (flat) refreshImage();
+  announce('Image allégée pour que le jeu reste fluide.');
+}
 map = validMap(+(localStorage.getItem('carte') ?? 0));
 $('maps').append(...MAPS.map((m, i) => {
   const label = document.createElement('label'), radio = document.createElement('input'), view = document.createElement('canvas'), nm = document.createElement('span');
   Object.assign(radio, { type: 'radio', name: 'map', value: i, checked: i === map });
   radio.onchange = () => { map = i; localStorage.setItem('carte', i); mark('maps'); send({ t: 'map', map }); };
-  view.width = 288; view.height = 192; view.getContext('2d').drawImage(floors[i], 0, 0, 288, 192); nm.textContent = m.name;
+  view.width = 288; view.height = 192; nm.textContent = m.name;
   label.append(radio, view, nm);
   return label;
 }));
 mark('maps');
+setImage(quality);
 
 function lerpMap(a, b, k, i) { // entité i de b, interpolée depuis a
   const e = b[1], p = a?.get(i);
@@ -452,8 +488,14 @@ function employee2d(x, y, r, color, job, walk, right) {
   }
   g.restore();
 }
-for (const [i, c] of [...document.querySelectorAll('.portrait')].entries()) {
-  const main = g; g = c.getContext('2d'); employee2d(76, 82, 44, '#4f86c6', i, 0, true); g = main;
+// Portrait en buste, en figurine 3D ou dessiné selon l'affichage. Les figurines déjà faites sont gardées.
+const faces = new Map();
+function portrait(c, job, color) {
+  const key = [job, color, c.width].join();
+  if (!flat && !faces.has(key)) { const copy = document.createElement('canvas'); copy.width = copy.height = c.width; world.shoot(copy, [world.hero(job, color, { yaw: 0.3 })], { h: 1.38, d: 4.6 }); faces.set(key, copy); }
+  const main = g; g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+  if (flat) employee2d(c.width * 0.53, c.width * 0.57, c.width * 0.305, color, job, 0, true); else g.drawImage(faces.get(key), 0, 0);
+  g = main;
 }
 
 // Les zombies de l'entreprise, reconnaissables à leur costume ou à leur objet.
@@ -686,12 +728,13 @@ function noSignal(x, y) {
 }
 // Coupure de courant : un voile noir, percé autour des joueurs et de ce qui brille.
 let veil;
-function darkness(b, k, a, left, now, z, ox, oy) {
+// at : point du jeu vers pixels de l'image ; z : pixels par point ; squash : écrasement des cercles en perspective.
+function darkness(b, k, a, left, now, at, z, squash = 1) {
   const q = 4, w = Math.ceil(cv.width / q), h = Math.ceil(cv.height / q), fade = left > 15 ? (Math.floor(now / 90) % 3 ? 0.95 : 0.45) : left <= 1 ? (Math.floor(now / 90) % 2 ? 0.5 : 0.95) : 0.95;
   veil ??= document.createElement('canvas'); if (veil.width !== w || veil.height !== h) { veil.width = w; veil.height = h; }
   const c = veil.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, w, h); c.fillStyle = '#070a1a'; c.fillRect(0, 0, w, h);
-  c.setTransform(z / q, 0, 0, z / q, ox * z / q, oy * z / q); c.globalCompositeOperation = 'destination-out';
-  const hole = (x, y, r, force = 1) => { const s = c.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, `rgba(0,0,0,${force})`); s.addColorStop(0.55, `rgba(0,0,0,${force * 0.85})`); s.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = s; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  c.globalCompositeOperation = 'destination-out';
+  const hole = (px, py, r, force = 1) => { const [u, v] = at(px, py), x = 0, y = 0; c.setTransform(z / q, 0, 0, z / q * squash, u / q, v / q); const s = c.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, `rgba(0,0,0,${force})`); s.addColorStop(0.55, `rgba(0,0,0,${force * 0.85})`); s.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = s; c.fillRect(x - r, y - r, r * 2, r * 2); };
   for (const p of b.p) if (p[10] !== -1) { let [x, y] = lerpMap(a.P, [0, p], k, p[0]); if (p[0] === me && mine?.alive) ({ x, y } = mine); hole(x, y, p[0] === me ? SIGHT : p[4] ? SIGHT * 0.8 : 90); }
   for (const e of b.b) hole(e[1], e[2], 60, 0.7);
   for (const l of b.l) hole(l[1], l[2], 80, 0.8);
@@ -700,12 +743,16 @@ function darkness(b, k, a, left, now, z, ox, oy) {
   for (const e of b.w) hole(e[1], e[2], e[3] * 1.25);
   for (const e of [...b.o, ...b.k]) hole(e[1], e[2], 55, 0.8);
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = fade; g.imageSmoothingEnabled = true; g.drawImage(veil, 0, 0, cv.width, cv.height); g.restore();
+  if (!flat) return;
   // Les yeux des zombies luisent dans le noir.
   for (const e of b.z) { if (e[3] === DUCK || e[5] === 4) continue; const [x, y] = lerpMap(a.Z, [0, e], k, e[0]), r = ZOMBIES[e[3]].r, f = nearestPlayer(b.p, x, y) > x ? 1 : -1; for (const u of [0.12, 0.42]) disc(g, x + f * u * r, y - r * 0.7, Math.max(1.8, r * 0.12), '#ffe95c'); }
 }
 
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
 let prevT = performance.now();
+refreshImage();
 // Écran d'accueil : le joueur en grand sur son badge, et une petite horde qui le poursuit au-dessus.
+let homeT = 0; // l'accueil en 3D se contente de 30 images par seconde
 function home(now) {
   const main = g, size = el => {
     const r = Math.min(devicePixelRatio || 1, 2), w = el.clientWidth, h = el.clientHeight;
@@ -713,6 +760,7 @@ function home(now) {
     g = el.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.lineJoin = 'round';
     return [w, h];
   };
+  if (!flat) { $('gl').hidden = true; if (now - homeT > 30) { homeT = now; home3d(calm.matches ? 0 : now, size); } return; }
   const t = calm.matches ? 0 : now, [w, h] = size($('me')), m = Math.min(w, h);
   employee2d(w / 2 + m * 0.04, h * 0.6, m * 0.31, '#4f86c6', job, 0, true);
   const [sw, sh] = size($('scene')), r = sh * 0.24, ground = sh - r * 1.05, gap = r * 3.1;
@@ -723,10 +771,23 @@ function home(now) {
   }
   g = main;
 }
-const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const HORDE = [[TEMP, 0.95], [TEMP, 0.95], [BARCODE, 1], [TERMINAL, 1], [PALLET, 1.15], [DEADZONE, 0.95], [FIVES, 1], [DUCK, 1.1]];
+function home3d(t, size) {
+  const main = g; size($('me')); world.shoot($('me'), [world.hero(job, '#4f86c6', { yaw: 0.35 + Math.sin(t / 1400) * 0.3 })], { h: 1.05, d: 6.4 });
+  const [w, h] = size($('scene'));
+  if (h) {
+    const wide = 2.75 * w / h, n = clamp(Math.floor((wide - 3.4) / 1.75), 2, HORDE.length);
+    world.shoot($('scene'), [
+      ...HORDE.slice(0, n).map(([type, s], i) => world.foe(type, { x: wide / 2 - 4.1 - i * 1.75 + Math.sin(t / 700 + i * 2) * 0.14, z: i % 2 * -0.5, yaw: 0.95, s, walk: t / 150 + i * 2, tilt: Math.sin(t / 300 + i) * 0.05 })),
+      world.hero(job, '#4f86c6', { x: wide / 2 - 1.3, yaw: 1.05, walk: t / 85 }),
+    ], { h: 1.12, d: 7.8 });
+  }
+  g = main;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   if (!joined) home(now);
+  if (joined && phase === 'play' && !picking && !paused) watchPace(now - prevT); else pace = paceTime = 0;
   const dt = Math.min(0.05, (now - prevT) / 1000); prevT = now;
   const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
@@ -745,6 +806,7 @@ function frame(now) {
   // Un joueur à terre suit un collègue encore debout.
   let eye = mine ?? { x: WORLD.w / 2, y: WORLD.h / 2 };
   if (mine && !mine.alive && b) { const q = b.p.find(p => p[4]); if (q) { const [x, y] = lerpMap(a.P, [0, q], k, q[0]); eye = { x, y }; } }
+  if (!flat) return frame3d({ W, H, dpr, eye, b, a, k, now, dt });
   const zoom = Math.max(0.6, Math.min(1.5, Math.max(W / 1350, H / 800)));
   const vw = W / zoom, vh = H / zoom;
   const cam = (v, half, size) => size < half * 2 ? size / 2 : clamp(v, half - 30, size - half + 30);
@@ -873,7 +935,7 @@ function frame(now) {
   for (const d of devices) if (d[3] === DEVICE.drone) offline ? drone(d[1], d[2] - 8, 0, d[2]) : drone(d[1], d[2] - 46, now, d[2]);
   if (offline) for (const d of devices) if (d[3] === DEVICE.drone || d[3] === DEVICE.gate) noSignal(d[1], d[2] - 44);
   effects(dt);
-  if (ev?.[0] === EVENT.blackout) darkness(b, k, a, ev[1], now, z, ox, oy);
+  if (ev?.[0] === EVENT.blackout) darkness(b, k, a, ev[1], now, (x, y) => [(x + ox) * z, (y + oy) * z], z);
   if (ev && (ev[0] === EVENT.delivery || ev[0] === EVENT.drill)) pointer(ev[2], ev[3], ev[0] === EVENT.drill ? '#2fbf71' : '#ffb347', eye, ox, oy, vw, vh);
   // Flèche au bord de l'écran quand le boss est hors champ.
   const far = b.boss && b.z.find(e => e[3] >= FIRST_BOSS);
@@ -901,4 +963,61 @@ function frame(now) {
   g.globalAlpha = 1;
 }
 function nearestPlayer(ps, x, y) { let bd = Infinity, bx = x; for (const p of ps) { const d = (p[1] - x) ** 2 + (p[2] - y) ** 2; if (p[4] && d < bd) { bd = d; bx = p[1]; } } return bx; }
+
+// --- Affichage 3D : la scène d'un côté, les textes et les jauges dessinés par-dessus ---------
+function frame3d({ W, H, dpr, eye, b, a, k, now, dt }) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+  $('gl').hidden = !joined || !$('panel').hidden; // le menu couvre tout l'écran
+  if ($('gl').hidden) return;
+  fx = fx.filter(e => (e.life -= dt) > 0); rings = rings.filter(q => (q.life -= dt) > 0); parts = parts.filter(p => (p.life -= dt) > 0);
+  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; }
+  const at = (m, e) => lerpMap(m, [0, e], k, e[0]), ev = b?.ev, offline = ev?.[0] === EVENT.wifi;
+  const dev = b ? b.d.map(d => [d[0], ...at(a.D, d), ...d.slice(3)]) : [], orbit = !b || picking || paused || b === a || b.orbit < a.orbit ? b?.orbit ?? 0 : a.orbit + (b.orbit - a.orbit) * k;
+  const jolt = () => (Math.random() - 0.5) * shake;
+  const { team, heads } = world.draw({ W, H, dpr, eye: { x: eye.x + jolt(), y: eye.y + jolt() }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, fx, rings, parts });
+  if (!b) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineJoin = 'round';
+  const to = world.project, u = world.unit, q = clamp(u / 34, 0.72, 1.35); // u : pixels par unité 3D
+  const text = (t, x, y, size, color, weight = 700) => { g.font = `${weight} ${Math.round(size * q)}px "Segoe UI",system-ui,sans-serif`; g.textAlign = 'center'; g.lineWidth = 4 * q; g.strokeStyle = '#161b2c'; g.fillStyle = color; g.strokeText(t, x, y); g.fillText(t, x, y); };
+  const bar = (x, y, w, h, f, color) => { box(g, x - w / 2 - 2, y - 2, w + 4, h + 4, h / 2 + 2, '#161b2cd9'); if (f > 0) box(g, x - w / 2, y, Math.max(h, w * f), h, h / 2, color); };
+  if (ev?.[0] === EVENT.blackout) {
+    darkness(b, k, a, ev[1], now, (x, y) => to(x, y, 0.6).map(v => v * dpr), u / 40 * dpr, 0.8);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const h of heads) if (h.type !== DUCK && h.state !== 4 && Math.cos(h.yaw) > -0.3) { const [x, y] = to(h.x, h.y, 1.5 * h.size), s = h.size * u; for (const e of [-0.15, 0.15]) disc(g, x + (e * Math.cos(h.yaw) + 0.38 * Math.sin(h.yaw)) * s, y, Math.max(1.8, s * 0.075), '#ffe95c'); }
+  }
+  for (const h of heads) {
+    const boss = h.type >= FIRST_BOSS, [x, y] = to(h.x, h.y, (boss ? 2.55 : h.type === DUCK ? 1.05 : 2.2) * h.size);
+    if (boss) { text(BOSSES[h.type - FIRST_BOSS].name, x, y - 6, 19, '#ffe14d', 800); continue; }
+    if (h.type === FIVES) text(FIVE_S[h.n], x, y - 8 * q, 13, '#fff');
+    if (h.hp < 100) bar(x, y, u * 0.8 * h.size, 3.5 * q, h.hp / 100, '#ff6b57');
+  }
+  for (const { p, x: px, y: py, r } of team) {
+    const name = r?.name ?? '', up = p[4], [x, y] = to(px, py, up ? 2.75 : 1.5), w = 54 * q;
+    text(name, x, y, 15, '#fff'); const half = g.measureText(name).width / 2;
+    if (up) bar(x, y + 6 * q, w, 5 * q, p[3] / 100, p[3] > 35 ? '#5fe08f' : '#ff6b57');
+    else if (p[10] !== -1) {
+      const [cx, cy] = to(px, py, 0.4), R = u * 0.95; g.lineWidth = 6 * q; g.strokeStyle = '#161b2ca6'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
+      g.strokeStyle = p[8] ? '#5fe08f' : '#ff6b57'; g.beginPath(); g.arc(cx, cy, R, -1.57, -1.57 + (p[8] ? p[8] / 100 : p[10] / 60) * 6.283); g.stroke(); text(p[10] + ' s', cx, cy + R + 22 * q, 19, p[10] <= 15 ? '#ff8f80' : '#fff', 800);
+    }
+    if (up && p[12]) jammed(x + half + 14 * q, y - 2, q);
+    if (up && p[11]) { const l = x - half - 13 * q; g.fillStyle = '#ffd54f'; g.strokeStyle = '#161b2c'; g.lineWidth = 3; g.beginPath(); g.moveTo(l, y - 13 * q); g.lineTo(l + 8 * q, y - q); g.lineTo(l - 8 * q, y - q); g.closePath(); g.stroke(); g.fill(); }
+  }
+  if (offline) for (const d of dev) if (d[3] === DEVICE.drone || d[3] === DEVICE.gate) noSignal(...to(d[1], d[2], 1.9));
+  for (const { f, life } of fx) {
+    g.globalAlpha = Math.min(1, life / 0.2);
+    if (f[0] === 'h') { const [x, y] = to(f[1], f[2], 2.9 + (0.9 - life)); text('+' + f[3], x, y, 21, '#6ff0a0', 800); }
+    if (f[0] === 'm') { const [x, y] = to(f[1], f[2], 2.4 + (0.3 - life) * 2); text('Illisible', x, y, 12, '#e6ecf5'); }
+  }
+  for (const r of rings) if (r.danger === 0) { const [x, y] = to(r.x, r.y, 2.2); g.save(); g.globalAlpha = Math.min(1, r.life / 0.2); g.translate(x, y); g.rotate(-0.16); text('NON CONFORME', 0, 0, 23, '#ff5a70', 800); g.restore(); }
+  g.globalAlpha = 1;
+  const arrow = (x, y, color) => pointer(...to(x, y), color, { x: W / 2, y: H / 2 }, 0, 0, W, H);
+  if (ev?.[0] === EVENT.delivery || ev?.[0] === EVENT.drill) arrow(ev[2], ev[3], ev[0] === EVENT.drill ? '#2fbf71' : '#ffb347');
+  const far = b.boss && b.z.find(e => e[3] >= FIRST_BOSS);
+  if (far) arrow(far[1], far[2], BOSSES[b.boss[0]].color);
+}
+// Wi-Fi barré à côté du pseudo d'un joueur gêné par une zone blanche.
+function jammed(x, y, q) {
+  g.lineWidth = 2 * q; g.strokeStyle = '#fff'; for (const r of [4, 8]) { g.beginPath(); g.arc(x, y, r * q, -2.3, -0.84); g.stroke(); }
+  g.strokeStyle = '#ff5a4a'; g.beginPath(); g.moveTo(x - 7 * q, y + 1); g.lineTo(x + 7 * q, y - 9 * q); g.stroke();
+}
 requestAnimationFrame(frame);

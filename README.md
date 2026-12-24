@@ -2,11 +2,13 @@
 
 **Open Space Survivor** : un jeu coopératif dans le navigateur, façon *Vampire Survivors*. Des employés défendent leur open space contre une invasion de zombies, de 1 à 8 joueurs sur le même réseau.
 
+![Une partie à huit](docs/partie.jpg)
+
 ![Les armes](docs/armes.png)
 
 ## Jouer
 
-**[Télécharger la version Windows (v0.8)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.8.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
+**[Télécharger la version Windows (v0.9)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.9.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
 
 Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En multijoueur, les autres ouvrent dans leur navigateur l'adresse affichée, sans rien installer. La partie se lance quand tout le monde a coché « Prêt », et on peut aussi la rejoindre en cours. Le détail est dans [LISEZMOI.txt](LISEZMOI.txt).
 
@@ -20,6 +22,7 @@ Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En mu
 - **Zombies :** neuf sortes, dont la Palette vivante, la Zone blanche et les 5S, qui arrivent au fil des vagues.
 - **Événements surprises :** panne de Wi-Fi, coupure de courant, inventaire surprise, livraison express, exercice incendie et pause café.
 - **Son :** bruitages et musique créés par le jeu lui-même, avec volume réglable. La touche M coupe tout.
+- **Image :** en 3D, allégée automatiquement si l'ordinateur est trop lent. Le réglage est à côté du son, avec un mode 2D.
 - **But :** battre les cinq boss, un toutes les trois vagues.
 - **Fin de partie :** un tableau compare les joueurs et décerne huit titres, comme « Employé du mois » ou « En télétravail ».
 
@@ -31,9 +34,10 @@ Le jeu est gratuit. Si vous l'aimez, vous pouvez m'offrir un café avec PayPal :
 
 ## Développer
 
-Il faut [Bun](https://bun.sh). Le jeu n'a aucune autre dépendance.
+Il faut [Bun](https://bun.sh). La seule bibliothèque utilisée est [three.js](https://threejs.org) (licence MIT), pour l'affichage 3D.
 
 ```sh
+bun install              # récupère three.js
 bun start                # lance le jeu sur http://localhost:3000
 bun test                 # lance les tests
 bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
@@ -52,11 +56,13 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `src/shared.js` | Carte et réglages communs au serveur et au navigateur |
 | `src/room.js` | Joueurs connectés et messages |
 | `src/server.js` | Programme de l'hôte et connexion réseau |
-| `public/` | Affichage dans le navigateur, icônes et styles |
+| `public/3d/` | Figurines, cartes et mise en scène 3D |
+| `public/` | Reste de l'affichage : menus, textes, icônes, styles et mode 2D de secours |
 | `test/` | Tests automatiques |
 
 ## Versions
 
+- **0.9 :** tout le jeu passe en figurines 3D : personnages, boss, armes, effets, cartes et accueil. La qualité de l'image s'adapte à l'ordinateur, avec un mode 2D.
 - **0.8 :** six événements surprises pendant la partie.
 - **0.7.1 :** un onglet resté ouvert depuis une ancienne version se met à jour tout seul, métier choisi mieux signalé sur les navigateurs anciens, changement de métier plus visible en fin de partie.
 - **0.7 :** six métiers, un pouvoir ultime par arme, six nouveaux zombies, carte « entrepôt », sons et musique, tableau de fin avec huit titres, écran d'accueil et salle d'attente refaits, vie affichée sous le nom, type de carte affiché (arme, bonus passif ou soin).

@@ -205,3 +205,9 @@ body:has(#panel:not([hidden])) #sound{top:12px;bottom:auto}body:has(#join:not([h
 @keyframes event-in{from{transform:translateX(-50%) scale(.6);opacity:0}}
 @media(max-width:760px){#event{top:112px;gap:8px;padding:6px 10px 10px 8px;font-size:13px}#event strong{font-size:16px}#event-icon .icon{width:32px;height:32px}#event-left{font-size:19px;min-width:42px}#hud:has(#event:not([hidden])) #news{top:180px}}
 @media(prefers-reduced-motion:reduce){#event{animation:none}#event-bar{transition:none}}
+#sound select{width:auto;margin:0;padding:6px 4px;border:0;border-radius:5px;background:#20262b;color:#fff;font:600 14px/1.2 inherit;font-family:inherit;cursor:pointer}#sound select:hover{background:#39434a}
+/* Sur la scène 3D, plus colorée : fonds discrets sous les textes. */
+#team{gap:3px;width:206px}#team li{padding:3px 10px;border-radius:5px;background:#161b2cb0}
+#wave,#level{text-shadow:0 1px 3px #000c,0 0 10px #0009}#boss-name{text-shadow:0 1px 3px #000c}
+@media(max-width:600px){#team{width:150px}}
+@media(max-width:600px){#team{gap:2px;font-size:12px}#team li{padding:1px 8px}#boss{top:auto;bottom:74px}}

@@ -1,0 +1,267 @@
+// Affichage 3D : reçoit l'état du jeu à chaque image et le met en scène. Les textes restent dessinés à plat, par-dessus.
+import * as T from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { WORLD, PLAYER, ZOMBIES, ORBIT, DUCK, PALLET, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, clamp } from '../../src/shared.js';
+import { BOSSES } from '../../src/bosses.js';
+import { DEVICE } from '../../src/devices.js';
+import { UP, isUltimate } from '../../src/upgrades.js';
+import { JOBS, AURA } from '../../src/jobs.js';
+import { MAPS } from '../../src/maps.js';
+import { EVENT, SIGHT } from '../../src/events.js';
+import { Kit } from './kit.js';
+import { JOINTS, employee, zombie, boss, gun } from './people.js';
+import { prop } from './props.js';
+import { buildMap, U } from './decor.js';
+
+const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
+const NIGHT = 0.6; // part de lumière qui reste pendant la coupure de courant
+const FONT = '"Segoe UI",system-ui,sans-serif';
+const yawOf = a => Math.PI / 2 - a; // angle du jeu vers rotation d'un modèle tourné vers +z
+
+const m1 = new T.Matrix4(), m2 = new T.Matrix4(), root = new T.Matrix4(), v1 = new T.Vector3(), v2 = new T.Vector3(), q1 = new T.Quaternion(), e1 = new T.Euler(), one = new T.Vector3(1, 1, 1), col = new T.Color(), WHITE = new T.Color('#fff');
+
+export function createWorld(canvas, ground) {
+  const R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  R.setPixelRatio(1); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 0.9;
+  const env = new T.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 1, 4, 140), BACK = new T.Color('#141a2c');
+  scene.background = BACK; scene.environment = env;
+  const sky = new T.HemisphereLight('#cfe0ff', '#8a6a5a', 0.8), sun = new T.DirectionalLight('#ffe2b4', 3); scene.add(sky, sun, sun.target);
+  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 22, bottom: -22, near: 2, far: 62 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035;
+  const flashes = [0, 1].map(() => { const l = new T.PointLight('#ff9a3c', 0, 13, 1.7); scene.add(l); return l; });
+  const solid = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.58 }), glow = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+
+  // --- Lots : une seule commande d'affichage pour tous les exemplaires d'une même pièce.
+  class Batch {
+    constructor(kit, cap, into = scene) {
+      this.cap = cap; this.n = 0; this.meshes = [];
+      for (const part of ['solid', 'glow']) {
+        const geo = kit.build(part); if (!geo) continue;
+        const m = new T.InstancedMesh(geo, part === 'solid' ? solid : glow, cap); m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = part === 'solid';
+        m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.setColorAt(0, WHITE); m.instanceColor.setUsage(T.DynamicDrawUsage); into.add(m); this.meshes.push(m);
+      }
+    }
+    put(matrix, tint = WHITE) { if (this.n >= this.cap) return; for (const m of this.meshes) { m.setMatrixAt(this.n, matrix); m.setColorAt(this.n, tint); } this.n++; }
+    // Position, rotation (ordre YXZ) et taille ; s peut être un nombre ou un vecteur.
+    at(x, y, z, rx, ry, rz, s, tint) { this.put(m1.compose(v1.set(x, y, z), q1.setFromEuler(e1.set(rx, ry, rz, 'YXZ')), typeof s === 'number' ? v2.setScalar(s) : s), tint); }
+    end() { for (const m of this.meshes) { m.count = this.n; m.visible = this.n > 0; if (this.n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } this.n = 0; }
+  }
+  class Crowd { // un personnage articulé, en plusieurs exemplaires
+    constructor(fig, cap, into) { this.bones = Object.keys(JOINTS).filter(k => fig[k]).map(k => ({ name: k, joint: JOINTS[k], batch: new Batch(fig[k], cap, into) })); }
+    put(x, y, z, yaw, s, { walk = 0, arms, tint, lie = 0, tilt = 0, hand } = {}) {
+      root.compose(v1.set(x, y, z), q1.setFromEuler(e1.set(lie, yaw, tilt, 'YXZ')), v2.setScalar(s));
+      const step = Math.sin(walk) * 0.55, bob = walk ? Math.abs(Math.cos(walk)) * 0.05 : 0;
+      for (const { name, joint, batch } of this.bones) {
+        const [jx, jy, jz] = joint, left = name.endsWith('L') ? 1 : -1;
+        const rx = name === 'body' ? 0 : name.startsWith('leg') ? step * left : arms === 'zombie' ? -1.42 + step * left * 0.2 : arms === 'aim' && left < 0 ? -1.5 : step * left * -0.9;
+        m2.compose(v1.set(jx, jy + (name.startsWith('leg') ? 0 : bob), jz), q1.setFromEuler(e1.set(rx, 0, name.startsWith('arm') && arms !== 'zombie' ? -left * 0.14 : 0)), one).premultiply(root);
+        batch.put(m2, tint);
+        if (hand && name === 'armR') hand.put(m1.copy(m2).multiply(GRIP), WHITE);
+      }
+    }
+    end() { for (const b of this.bones) b.batch.end(); }
+  }
+  const GRIP = new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -0.55, 0.06);
+  const made = new Map(), crowd = (key, make, cap) => { if (!made.has(key)) made.set(key, new Crowd(make(), cap)); return made.get(key); };
+  const props = {}, item = (name, cap = 24) => props[name] ??= new Batch(prop(name).body, cap);
+  const guns = new Batch(gun(), 8);
+
+  // --- Marques au sol et lueurs : petits objets transparents réutilisés d'une image à l'autre.
+  const flatGeo = { disc: new T.CircleGeometry(1, 48), thin: new T.RingGeometry(0.975, 1, 72), ring: new T.RingGeometry(0.93, 1, 56), thick: new T.RingGeometry(0.82, 1, 40), square: new T.PlaneGeometry(2, 2) };
+  { const seg = []; for (let i = 0; i < 24; i++) { const g = new T.RingGeometry(0.955, 1, 4, 1, i * Math.PI / 12, Math.PI / 21).toNonIndexed(); seg.push(...g.attributes.position.array); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(seg, 3)); flatGeo.dash = g; }
+  for (const g of Object.values(flatGeo)) g.rotateX(-Math.PI / 2);
+  const pool = [], fresh = () => { const m = new T.Mesh(flatGeo.disc, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })); scene.add(m); pool.push(m); return m; };
+  let used = 0;
+  function mark(shape, x, y, r, color, opacity, h = 0.03, turn = 0, map = null, add = false) {
+    if (opacity <= 0.01) return; const m = pool[used] ?? fresh(); used++;
+    m.visible = true; m.geometry = typeof shape === 'string' ? flatGeo[shape] : shape; m.position.set(x / U, h + used * 0.0004, y / U); m.rotation.y = turn; m.scale.set(r / U, 1, r / U);
+    m.material.color.set(color); m.material.opacity = opacity; if (m.material.map !== map) { m.material.map = map; m.material.needsUpdate = true; } m.material.blending = add ? T.AdditiveBlending : T.NormalBlending; m.renderOrder = used;
+  }
+  const tube = new T.CylinderGeometry(1, 1, 1, 7, 1, true), ray = opacity => { const m = new T.InstancedMesh(tube, new T.MeshBasicMaterial({ transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }), 700); m.frustumCulled = false; m.setColorAt(0, WHITE); scene.add(m); return { m, n: 0 }; };
+  const cores = ray(1), halos = ray(0.5), UPV = new T.Vector3(0, 1, 0), pa = new T.Vector3(), pb = new T.Vector3();
+  function beam(ax, ah, ay, bx, bh, by, w, color, core = '#ffffff') {
+    pa.set(ax / U, ah, ay / U); pb.set(bx / U, bh, by / U); const len = pa.distanceTo(pb); if (len < 0.01) return;
+    q1.setFromUnitVectors(UPV, v1.copy(pb).sub(pa).divideScalar(len)); pa.lerp(pb, 0.5);
+    for (const [r, k, c] of [[halos, w, color], [cores, w * 0.36, core]]) if (r.n < 700) { r.m.setMatrixAt(r.n, m1.compose(pa, q1, v2.set(k, len, k))); r.m.setColorAt(r.n, col.set(c)); r.n++; }
+  }
+  // Boules de feu et fumée des explosions
+  const heat = document.createElement('canvas'); heat.width = heat.height = 64;
+  { const g = heat.getContext('2d'), r = g.createRadialGradient(28, 24, 2, 32, 32, 34); r.addColorStop(0, '#ffffff'); r.addColorStop(0.45, '#ffe9c4'); r.addColorStop(1, '#a8583c'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }
+  const heatMap = new T.CanvasTexture(heat); heatMap.colorSpace = T.SRGBColorSpace;
+  const fire = new T.InstancedMesh(new T.IcosahedronGeometry(1, 2), new T.MeshMatcapMaterial({ matcap: heatMap, toneMapped: false }), 420); fire.frustumCulled = false; fire.setColorAt(0, WHITE); scene.add(fire);
+  let fires = 0, booms = [];
+  const puff = (x, h, y, r, c) => { if (fires >= 420 || r <= 0) return; fire.setMatrixAt(fires, m1.compose(v1.set(x / U, h, y / U), q1.identity(), v2.setScalar(r))); fire.setColorAt(fires++, col.set(c)); };
+
+  // --- Textures dessinées : QR codes et point de rassemblement
+  const drawn = (n, fn) => { const c = document.createElement('canvas'); c.width = c.height = n; fn(c.getContext('2d')); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+  const codes = [1, 2, 3].map(id => drawn(170, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 170, 170); g.fillStyle = '#14181b'; for (let u = 0; u < 17; u++) for (let v = 0; v < 17; v++) { const cu = u > 11 ? u - 12 : u, cv = v > 11 ? v - 12 : v, eye = cu < 6 && cv < 6 && (u < 6 || v < 6) && !(u > 5 && u < 12) && !(v > 5 && v < 12), h = Math.sin(u * 12.9898 + v * 78.233 + id) * 43758.5; if (eye ? cu < 5 && cv < 5 && (cu % 4 === 0 || cv % 4 === 0 || (cu === 2 && cv === 2)) : h - Math.floor(h) < 0.48) g.fillRect(u * 10, v * 10, 10, 10); } }));
+  const meet = drawn(256, g => { g.fillStyle = '#12a05a'; g.beginPath(); g.roundRect(4, 4, 248, 248, 26); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 9; g.strokeRect(22, 22, 212, 212); g.fillStyle = '#fff'; for (const [u, v] of [[-34, 6], [34, 6], [0, 22]]) { g.beginPath(); g.arc(128 + u, 92 + v, 16, 0, 7); g.fill(); g.beginPath(); g.roundRect(110 + u, 112 + v, 36, 46, 12); g.fill(); } for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.beginPath(); g.moveTo(128 + a * 58, 128 + b * 58); g.lineTo(128 + a * 94, 128 + b * 66); g.lineTo(128 + a * 66, 128 + b * 94); g.fill(); } });
+  const fans = new Map(), fan = half => { if (!fans.has(half)) fans.set(half, new T.CircleGeometry(1, 20, -half, half * 2).rotateX(-Math.PI / 2)); return fans.get(half); };
+
+  // --- Cartes, construites à la première utilisation
+  const maps = [];
+  const mapAt = i => maps[i] ??= (() => { const m = buildMap(MAPS[i], ground[MAPS[i].key]); m.visible = false; scene.add(m); return m; })();
+
+  let level = 2, W = 1, H = 1, scale = 1, night = 1, unit = 30;
+  const yaws = new Map();
+  function setQuality(n) {
+    level = n; const s = n === 2 ? 2048 : 1024; sun.castShadow = n > 0;
+    if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    W = 0; // force un nouveau calcul de la taille
+  }
+  function resize(w, h, dpr) {
+    const k = level === 2 ? Math.min(dpr, 1.5) : level === 1 ? 1 : 0.7;
+    if (w === W && h === H && k === scale) return;
+    W = w; H = h; scale = k; R.setSize(Math.round(w * k), Math.round(h * k), false); cam.aspect = w / h; cam.updateProjectionMatrix();
+  }
+  // Point du jeu vers pixels de la page. h : hauteur au-dessus du sol.
+  const project = (x, y, h = 0) => { v1.set(x / U, h, y / U).project(cam); return [(v1.x + 1) * W / 2, (1 - v1.y) * H / 2]; };
+  function look(eye) {
+    const zoom = clamp(Math.max(W / 1350, H / 800), 0.6, 1.5), vw = W / zoom, vh = H / zoom;
+    const fit = (v, half, size, a, b) => size - half + b < half - a ? size / 2 : clamp(v, half - a, size - half + b);
+    const x = fit(eye.x, vw / 2, WORLD.w, 70, 70), y = fit(eye.y, vh * 0.62, WORLD.h, 90, 60);
+    const d = vh / U / (2 * Math.tan(FOV * Math.PI / 360)) * 0.94; unit = H / (2 * Math.tan(FOV * Math.PI / 360) * d);
+    cam.position.set(x / U, 0, y / U).addScaledVector(TILT, d); cam.lookAt(x / U, 0, y / U); cam.updateMatrixWorld();
+    // Le soleil suit la caméra par pas entiers : les ombres ne tremblent pas.
+    sun.target.position.set(Math.round(x / U), 0, Math.round(y / U)); sun.position.copy(sun.target.position).add(SUN);
+    return { x, y, vw, vh };
+  }
+  const turn = (key, goal, dt) => { const old = yaws.get(key) ?? goal, d = Math.atan2(Math.sin(goal - old), Math.cos(goal - old)), y = old + d * Math.min(1, dt * 12); yaws.set(key, y); return y; };
+  const nearest = (ps, x, y) => { let best = null, bd = Infinity; for (const p of ps) { const d = (p[1] - x) ** 2 + (p[2] - y) ** 2; if (p[4] && d < bd) { bd = d; best = p; } } return best; };
+
+  function zombies(s, view) {
+    const { b, a, k, now, dt, at } = s, heads = [];
+    for (const e of b.z) {
+      const [x, y] = at(a.Z, e); if (Math.abs(x - view.x) > view.vw * 0.75 + 120 || y < view.y - view.vh * 1.05 - 120 || y > view.y + view.vh * 0.8 + 120) continue;
+      const [id, , , type, hp, state, n] = e, t = ZOMBIES[type], big = type >= FIRST_BOSS, old = a.Z.get(id), p = nearest(b.p, x, y);
+      const moved = type === FIVES && old && Math.hypot(e[1] - old[1], e[2] - old[2]) > 1 ? Math.atan2(e[1] - old[1], e[2] - old[2]) : p ? Math.atan2(p[1] - x, p[2] - y) : 0;
+      const yaw = turn(id, moved, dt), size = big ? t.r / 14.1 : type === DUCK ? t.r / 12 : type === PALLET ? t.r / 17 : t.r / 14;
+      const kind = big ? crowd('b' + type, () => boss(type - FIRST_BOSS), 1) : crowd('z' + type + (type === FIVES ? n % 2 : ''), () => zombie(type, n), 250);
+      const held = state === 2, off = state === 4, shake = state === 1 ? Math.sin(now / 18) * 0.12 : 0;
+      kind.put(x / U + shake, off ? 0.3 : type === DUCK ? Math.abs(Math.sin(now / 90 + id)) * 0.12 : 0, y / U, yaw, size, { walk: held || off ? 0.01 : now / (big ? 160 : 130) + id, arms: 'zombie', lie: off ? -1.4 : 0, tilt: held || off ? 0 : Math.sin(now / 260 + id) * 0.05, tint: held ? col.set('#a9d8ff') : state === 3 ? col.set('#d0ecff') : state === 1 ? col.set('#ffb0a0') : off ? col.set('#8a93a0') : WHITE });
+      if (held) item('film', 60).at(x / U, 0, y / U, 0, yaw, 0, size);
+      if (big) mark('ring', x, y, t.r * 1.5, BOSSES[type - FIRST_BOSS].color, 0.8, 0.04);
+      heads.push({ x, y, type, hp, size, n, state, yaw });
+    }
+    return heads;
+  }
+  function people(s) {
+    const { b, a, now, dt, at, me, mine, roster, dir, orbit } = s, out = [];
+    for (const p of b.p) {
+      let [x, y] = at(a.P, p); if (p[0] === me && mine?.alive) ({ x, y } = mine);
+      const r = roster.get(p[0]), color = r?.color ?? '#999999', job = r?.job ?? 0, old = a.P.get(p[0]);
+      const dx = p[0] === me ? dir.x : old ? p[1] - old[1] : 0, dy = p[0] === me ? dir.y : old ? p[2] - old[2] : 0, moving = Math.hypot(dx, dy) > 0.01, armed = !!p[9][UP.gun];
+      const yaw = turn('p' + p[0], moving ? Math.atan2(dx, dy) : armed ? yawOf(p[5]) : yaws.get('p' + p[0]) ?? 0, dt), X = x / U, Z = y / U;
+      out.push({ p, x, y, r });
+      if (p[10] === -1) { item('tomb', 8).at(X, 0, Z, 0, 0.15, 0, 1); mark('thick', x, y, 26, color, 0.9); continue; }
+      const kind = crowd('p' + job + color, () => employee(job, color), 8);
+      if (!p[4]) { kind.put(X, 0.32, Z + 0.5, yaw, 1.12, { lie: -1.5, tint: col.set('#b9c0cc') }); mark('disc', x, y, 44, '#ff4a3a', 0.16 + Math.sin(now / 200) * 0.06); continue; }
+      kind.put(X, 0, Z, yaw, 1.12, { walk: moving ? now / 75 : 0, arms: armed ? 'aim' : null, hand: armed ? guns : null });
+      mark('thick', x, y, 25, color, 0.95, 0.035);
+      if (p[10] === -2) mark('ring', x, y, 38, '#ffe14d', 0.9, 0.04);
+      if (b.p.length > 1 && JOBS[job].aura) mark('dash', x, y, AURA, '#ffd54f', 0.55, 0.03, now / 9000);
+      for (let j = 0, n = terminals(p[9][UP.pda]); j < n; j++) {
+        const spin = (t, r) => item('pda', 70).at(X + Math.cos(t) * r / U, 0.95 + Math.sin(now / 200 + j) * 0.06, Z + Math.sin(t) * r / U, 0, -t, 0, 1);
+        spin(orbit + j * Math.PI * 2 / n, ORBIT.r); if (isUltimate({ up: p[9] }, 'pda')) spin(-orbit + j * Math.PI * 2 / n, ORBIT.outer);
+      }
+    }
+    for (const [id, tx, ty, heat] of b.l) { const o = out.find(o => o.p[0] === id); if (o) { beam(o.x, 1.15, o.y, tx, 0.9, ty, 0.07 + heat / 700, '#ff1a30', heat > 70 ? '#fff4e0' : '#ffc4c4'); mark('disc', tx, ty, 18 + heat / 8, '#ff5a3a', 0.4, 0.9, 0, null, true); } }
+    return out;
+  }
+  function devices(s) {
+    const { b, now, dev, offline } = s;
+    for (const [id, x, y, kind, ang, size, done] of dev) {
+      const X = x / U, Z = y / U;
+      if (kind === DEVICE.ink) { for (let j = 0; j < 6; j++) mark('disc', x + Math.cos(j * 1.05 + id) * size * 0.68, y + Math.sin(j * 1.05 + id) * size * 0.68, size * 0.3, '#15121f', 0.8, 0.02); mark('disc', x, y, size * 0.84, '#15121f', 0.85, 0.02); for (let j = 0; j < 5; j++) { const h = (now / 700 + j / 5 + id * 0.37) % 1; puff(x + Math.sin(j * 2.4 + id) * size * 0.55, h * 1.3, y + Math.cos(j * 3.1 + id) * size * 0.5, 0.16 * (1 - h), j % 2 ? '#ff7a2a' : '#ffc04a'); } }
+      else if (kind === DEVICE.printer) item('turret').at(X, 0, Z, 0, yawOf(ang), 0, 1);
+      else if (kind === DEVICE.jack) item('jack').at(X, 0, Z, 0, yawOf(ang), 0, 1.05);
+      else if (kind === DEVICE.parcel) item('parcel', 90).at(X, 0, Z, 0, id % 5 * 0.3 - 0.6, 0, (size < 70 ? 0.6 : 1) * (1 + Math.max(0, Math.sin(now / 120 + id)) * 0.06));
+      else if (kind === DEVICE.drone) { const h = offline ? 0.45 : 2.5 + Math.sin(now / 260 + id) * 0.12; item('drone').at(X, h, Z, offline ? 0.15 : 0.05, now / 1400 + id, 0, 1); for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const c = Math.cos(now / 1400 + id), q = Math.sin(now / 1400 + id); item('rotor', 100).at(X + (u * c + v * q) * 0.5, h + 0.17, Z + (v * c - u * q) * 0.5, 0, offline ? u : now / 22 + u, 0, 1); } }
+      else if (kind === DEVICE.gate) {
+        const c = Math.cos(ang) * size / 2, d = Math.sin(ang) * size / 2; for (const u of [-1, 1]) item('post', 60).at(X + c * u / U, 0, Z + d * u / U, 0, -ang, 0, 1);
+        if (!offline) for (const h of [0.45, 0.95, 1.4]) { let px = x - c, py = y - d, ph = h; for (let j = 1; j <= 6; j++) { const t = j / 3 - 1, w = j < 6 ? (Math.random() - 0.5) * 16 : 0, nx = x + c * t + w * 0.4, ny = y + d * t + w * 0.4, nh = h + w / 70; beam(px, ph, py, nx, nh, ny, 0.07, '#1f7bff', '#d8f0ff'); px = nx; py = ny; ph = nh; } }
+      } else if (kind === DEVICE.qr) { const l = y - size + size * 2 * done / 100; mark('square', x, y, size, '#ffffff', 0.85, 0.03, 0, codes[id % 3]); beam(x - size, 0.12, l, x + size, 0.12, l, 0.12, '#14ff7a', '#e0fff0'); }
+    }
+  }
+  function items(s) {
+    const { b, a, now, at, ev } = s;
+    for (const e of b.g) { const [x, y] = at(a.G, e), big = e[3] >= 6, w = e[4] ? 0.42 : big ? 0.5 : 0.35, bob = Math.sin(now / 300 + e[0]) * 0.05; item('note', 260).at(x / U, 0.2 + bob, y / U, 0.35, e[0] % 7 * 0.2 - 0.6, 0.12, w, col.set(e[4] ? '#38b6ff' : big ? '#ff6aa8' : '#ffdc2e')); if (e[4]) mark('disc', x, y, 24, '#3db8ff', 0.4); }
+    for (const [id, x, y, left] of b.o) if (left > 10 || now % 500 > 180) { item('donut').at(x / U, 0.62 + Math.sin(now / 250 + id) * 0.09, y / U, -0.35, now / 900 + id, 0, 1.15); mark('disc', x, y, 26, '#ff9ecb', 0.35); }
+    for (const [id, x, y] of b.k) { item('trap', 30).at(x / U, 0, y / U, 0, 0.2, 0, 1); mark('ring', x, y, 27 + Math.sin(now / 150 + id) * 4, '#ff3b30', 0.9); }
+    for (const q of b.w) { const f = clamp(1 - q[4] / 1.6, 0, 1); mark('disc', q[1], q[2], q[3], '#ff2a20', 0.28); mark('disc', q[1], q[2], q[3] * f, '#ff2a20', 0.4); mark('ring', q[1], q[2], q[3], '#ff5a4a', 1); }
+    for (const e of b.z) if (e[3] === DEADZONE) { const [x, y] = at(a.Z, e); mark('disc', x, y, ZOMBIES[DEADZONE].jam, '#1b222c', 0.32); mark('dash', x, y, ZOMBIES[DEADZONE].jam, '#d6dde2', 0.8, 0.03, now / 5000); }
+    if (ev?.[0] === EVENT.drill) { mark('disc', ev[2], ev[3], ev[4], '#1fd07a', 0.3); mark('dash', ev[2], ev[3], ev[4], '#d9ffe8', 1, 0.03, now / 1500); mark('square', ev[2], ev[3], 40, '#ffffff', 1, 0.03, 0, meet); }
+    if (ev?.[0] === EVENT.delivery) { const open = ev[5] >= ev[6]; item('crate', 1).at(ev[2] / U, open ? Math.abs(Math.sin(now / 180)) * 0.25 : 0, ev[3] / U, 0, 0.2, 0, 1); mark('disc', ev[2], ev[3], 64, open ? '#6ff0a0' : '#ffb347', 0.3); mark('ring', ev[2], ev[3], 64 + Math.sin(now / 200) * 3, open ? '#6ff0a0' : '#ffb347', 1); if (open) beam(ev[2], 0, ev[3], ev[2], 7, ev[3], 0.5, '#2ee67a', '#0c4a28'); }
+    for (const e of b.b) {
+      const [x, y] = at(a.B, e), yaw = yawOf(e[3]);
+      if (e[4] === 0) { item('label', 200).at(x / U, 1.1, y / U, 0, yaw, 0, 1); beam(x - Math.cos(e[3]) * 26, 1.1, y - Math.sin(e[3]) * 26, x, 1.1, y, 0.05, '#ffb84a', '#fff0c0'); }
+      else if (e[4] === 1) item('plane', 60).at(x / U, 1.1, y / U, 0, yaw, Math.sin(now / 150 + e[0]) * 0.15, 1.15);
+      else item('roll', 40).at(x / U, 0.7, y / U, 0, now / 70, 0, 1 + Math.max(0, (e[5] || 10) - 10) / 22);
+    }
+    for (const e of b.h) { const [x, y] = at(a.H, e), k = e[4]; mark('disc', x, y, 19, '#ff2a20', 0.45); item('shot' + k, 90).at(x / U, 0.85, y / U, k === 4 ? 0.9 : 0, k === 1 ? 0 : k === 0 || k === 3 ? yawOf(e[3]) : now / 160, 0, 1.05); }
+  }
+  function effects(s) {
+    const { fx, rings, parts, dt, now } = s;
+    for (const { f, life } of fx) {
+      const o = Math.min(1, life / 0.2);
+      if (f[0] === 'z') for (let j = 1; j < f[1].length; j++) { const [ax, ay] = f[1][j - 1], [bx, by] = f[1][j]; let px = ax, py = ay, ph = 1.1; for (let q = 1; q <= 5; q++) { const w = q < 5 ? 1 : 0, nx = ax + (bx - ax) * q / 5 + (Math.random() - 0.5) * 26 * w, ny = ay + (by - ay) * q / 5 + (Math.random() - 0.5) * 26 * w, nh = 1 + (Math.random() - 0.5) * 0.7 * w; beam(px, ph, py, nx, nh, ny, 0.13 * o, '#2a86ff', '#eaf6ff'); px = nx; py = ny; ph = nh; } mark('disc', bx, by, 34, '#6ab8ff', 0.6 * o, 0.05, 0, null, true); light(1, bx, by, '#7cc4ff', 26 * o); }
+      if (f[0] === 'c') { const g = fan(f[5]); mark(g, f[1], f[2], f[4], '#bfeeff', 0.4 * o, 0.5, -f[3]); mark(g, f[1], f[2], f[4] * (1.05 - life), '#ffffff', 0.25 * o, 0.6, -f[3]); }
+      if (f[0] === 'q') mark('square', f[1], f[2], f[3], '#8dffc0', 0.8 * o, 0.06, 0, null, true);
+    }
+    for (const q of rings) {
+      const f = 1 - q.life / 0.35;
+      if (q.danger === 2 && !q.seen) { q.seen = true; if (booms.length < 14) booms.push({ x: q.x, y: q.y, r: q.r, t: 0 }); }
+      if (q.danger === 3) { mark('disc', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ff9a30', (1 - f) * 0.4, 0.1, 0, null, true); mark('ring', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ffe2a8', 1 - f, 0.12); for (let j = 0; j < 6; j++) { const t = j * 1.05 + q.x, d = q.r * f * 0.9; item('label', 200).at((q.x + Math.cos(t) * d) / U, 0.6 + f * (1 - f) * 4, (q.y + Math.sin(t) * d) / U, t + f * 9, t, 0, 0.7); } }
+      if (q.danger < 2) { mark('thick', q.x, q.y, q.r * (0.4 + 0.6 * f), q.danger ? '#ff4a30' : '#ff3d6a', 1 - f, 0.08); mark('disc', q.x, q.y, q.r * (0.4 + 0.6 * f), q.danger ? '#ff6a30' : '#ff6a90', (1 - f) * 0.35, 0.07); }
+    }
+    booms = booms.filter(o => (o.t += dt / 0.55) < 1);
+    for (const o of booms) {
+      const e = 1 - (1 - o.t) ** 3, R1 = o.r / U; light(0, o.x, o.y, '#ff8a2c', 70 * (1 - o.t)); mark('thick', o.x, o.y, o.r * (0.5 + e * 0.6), '#ffd28a', (1 - o.t) * 0.8, 0.08);
+      for (let j = 0; j < 20; j++) { const t = j * 2.4 + o.x, d = o.r * (0.12 + j % 6 * 0.14) * e, late = o.t > 0.5 + j % 4 * 0.08; puff(o.x + Math.cos(t) * d, 0.3 + e * (0.35 + j % 5 * 0.32), o.y + Math.sin(t) * d, R1 * (0.27 - j % 4 * 0.045) * Math.sin(Math.min(1, 0.25 + o.t * 1.1) * Math.PI) + 0.02, late ? ['#c86a3c', '#7d6a66', '#5d5050'][j % 3] : ['#ff7a20', '#ffab35', '#ffe27a'][j % 3]); }
+      for (let j = 0; j < 7; j++) { const t = j * 0.9 + o.x, d = o.r * (0.2 + 1.1 * e); item('chunk', 110).at((o.x + Math.cos(t) * d) / U, 0.3 + o.t * (1 - o.t) * 7, (o.y + Math.sin(t) * d) / U, t + o.t * 9, t, o.t * 6, 0.24 * (1 - o.t * 0.5)); }
+    }
+    for (const p of parts) { const t = 1 - p.life * 2; item('drop', 420).at(p.x / U, 0.7 + t * (1 - t) * 3 - t * 0.55, p.y / U, 0, 0, 0, p.r / U * 1.7 * (1 - t * 0.6), col.set('#7ed04a')); }
+  }
+  function light(i, x, y, color, power) { const l = flashes[i]; if (level < 1 || power < l.intensity) return; l.color.set(color); l.position.set(x / U, 2.4, y / U); l.intensity = power; }
+
+  function draw(s) {
+    resize(s.W, s.H, s.dpr); const view = look(s.eye); let heads = [], team = [];
+    for (let i = 0; i < MAPS.length; i++) if (i === s.map || maps[i]) mapAt(i).visible = i === s.map;
+    for (const l of flashes) l.intensity = 0; used = 0;
+    const dark = s.ev?.[0] === EVENT.blackout; night += ((dark ? NIGHT : 1) - night) * Math.min(1, s.dt * 6);
+    sun.intensity = 3 * night; sky.intensity = 0.8 * night; scene.environmentIntensity = 0.32 * night; maps[s.map].userData.glow.material.color.setScalar(night);
+    if (s.b) { devices(s); items(s); team = people(s); heads = zombies(s, view); effects(s); if (level === 0) { for (const t of team) mark('disc', t.x, t.y + 4, 22, '#05081a', 0.35, 0.02); for (const h of heads.slice(0, 120)) mark('disc', h.x, h.y + 4, 18 * h.size, '#05081a', 0.3, 0.02); } }
+    if (yaws.size > 900) yaws.clear();
+    for (const c of made.values()) c.end(); for (const p of Object.values(props)) p.end(); guns.end();
+    for (let i = used; i < pool.length; i++) pool[i].visible = false;
+    for (const r of [cores, halos]) { r.m.count = r.n; r.m.visible = r.n > 0; r.m.instanceMatrix.needsUpdate = r.m.instanceColor.needsUpdate = true; r.n = 0; }
+    fire.count = fires; fire.visible = fires > 0; fire.instanceMatrix.needsUpdate = fire.instanceColor.needsUpdate = true; fires = 0;
+    R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
+    return { team, heads, view };
+  }
+
+  // --- Studio : portraits des personnages, sur fond transparent, recopiés dans les pages du menu.
+  const studio = new T.Scene(), lens = new T.PerspectiveCamera(20, 1, 1, 60), cast = new Map(); studio.environment = env; studio.environmentIntensity = 0.3;
+  { const key = new T.DirectionalLight('#ffe9c8', 2.5), rim = new T.DirectionalLight('#8fc0ff', 1.6); key.position.set(-4, 7, 7); rim.position.set(5, 4, -6); studio.add(new T.HemisphereLight('#dfeaff', '#8a7a70', 0.7), key, rim); }
+  const actor = (key, make) => { if (!cast.has(key)) { Kit.detail(true); cast.set(key, new Crowd(make(), 6, studio)); Kit.detail(false); } return cast.get(key); };
+  // actors : [{ key, make, x, yaw, s, walk, arms }], from : hauteur visée et distance.
+  function shoot(target, actors, { h = 1.05, d = 7, side = 0 } = {}) {
+    const w = Math.min(target.width, canvas.width), t = Math.min(target.height, canvas.height); if (!w || !t) return;
+    for (const a of actors) actor(a.key, a.make).put(a.x ?? 0, a.y ?? 0, a.z ?? 0, a.yaw ?? 0, a.s ?? 1, a);
+    for (const c of cast.values()) c.end();
+    lens.aspect = target.width / target.height; lens.position.set(side, h + d * 0.2, d); lens.lookAt(side, h, 0); lens.updateProjectionMatrix();
+    R.setScissorTest(true); R.setScissor(0, 0, w, t); R.setViewport(0, 0, w, t); R.setClearColor(0, 0); R.render(studio, lens); R.setScissorTest(false);
+    const g = target.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, target.width, target.height); g.drawImage(canvas, 0, canvas.height - t, w, t, 0, 0, target.width, target.height);
+  }
+  const hero = (job, color, o) => ({ key: 'p' + job + color, make: () => employee(job, color), ...o });
+  const foe = (type, o) => ({ key: 'z' + type, make: () => zombie(type), arms: 'zombie', ...o });
+  // Vue d'ensemble d'une carte, pour sa vignette.
+  function thumb(target, i) {
+    const w = Math.min(target.width, canvas.width), t = Math.min(target.height, canvas.height), shown = maps.map(m => m?.visible); for (const [j, m] of maps.entries()) if (m) m.visible = j === i; mapAt(i).visible = true;
+    const c = new T.PerspectiveCamera(24, target.width / target.height, 4, 300), x = i ? 26 : 30, z = i ? 17 : 20; c.position.set(x, 44, z + 40); c.lookAt(x, 0, z); sun.target.position.set(x, 0, z); sun.position.copy(sun.target.position).add(SUN);
+    R.setScissorTest(true); R.setScissor(0, 0, w, t); R.setViewport(0, 0, w, t); R.render(scene, c); R.setScissorTest(false);
+    target.getContext('2d').drawImage(canvas, 0, canvas.height - t, w, t, 0, 0, target.width, target.height); for (const [j, m] of maps.entries()) if (m) m.visible = shown[j] ?? false;
+  }
+  setQuality(2); mapAt(0);
+  return { draw, project, resize, setQuality, shoot, hero, foe, thumb, get unit() { return unit; }, get level() { return level; }, info: R.info, renderer: R };
+}
