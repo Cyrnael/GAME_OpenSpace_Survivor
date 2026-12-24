@@ -115,8 +115,8 @@ function choice(s) {
   $('cards').replaceChildren(...(mineOffers ?? []).map((u, i) => {
     const b = document.createElement('button'), n = document.createElement('strong'), l = document.createElement('span'), t = document.createElement('span'), lvl = up?.[u] ?? 0, max = UPGRADES[u].max, last = lvl + 1 === max;
     n.textContent = UPGRADES[u].name; t.textContent = describe(UPGRADES[u], lvl + 1);
-    l.className = 'lvl'; l.textContent = `${i + 1} · ` + (u === UP.snack ? 'Soin' : last ? 'Niveau ultime' : lvl ? 'Amélioration' : UPGRADES[u].weapon ? 'Nouvelle arme' : 'Nouveau bonus');
-    if (!last) b.style.borderTopColor = UPGRADES[u].color; b.append(icon(UPGRADES[u].key), l, n, t);
+    l.className = 'lvl'; l.textContent = u === UP.snack ? 'Effet immédiat' : last ? 'Niveau ultime' : lvl ? 'Amélioration' : 'Nouveau';
+    b.append(band(u, i + 1), icon(UPGRADES[u].key), l, n, t);
     b.classList.toggle('ultimate', last);
     if (u !== UP.snack) b.append(steps(lvl + 1, max));
     b.onclick = () => send({ t: 'pick', i });
@@ -137,6 +137,13 @@ function bossHud(s) {
   $('intro-name').textContent = info.name; $('intro-title').textContent = info.title; $('intro-line').textContent = `« ${info.line} »`;
   $('intro').style.borderColor = info.color; $('intro').hidden = false;
   clearTimeout(introTimer); introTimer = setTimeout(() => { $('intro').hidden = true; }, 3500);
+}
+// Bandeau en haut de la carte : arme, bonus passif ou soin, avec la touche du clavier à droite.
+function band(u, key) {
+  const kind = UPGRADES[u].weapon ? 'weapon' : u === UP.snack ? 'heal' : 'passive', box = document.createElement('span'), text = document.createElement('span'), k = document.createElement('kbd');
+  box.className = `band ${kind}`; text.textContent = { weapon: 'Arme', passive: 'Bonus passif', heal: 'Soin' }[kind]; k.textContent = key;
+  box.append(icon(kind), text, k);
+  return box;
 }
 // « 3 sur 6 », avec une case par niveau ; la case du niveau proposé est mise en avant.
 function steps(at, max) {

@@ -21,6 +21,9 @@ const ICONS = {
   overtime: `<circle cx="32" cy="34" r="24" fill="#fff"/><path d="M32 34V16A18 18 0 1 1 14 34z" fill="#ffc45c" stroke="none"/><path d="M32 18v16l11 7" fill="none" stroke-width="4"/><path d="M10 8 4 15M54 8l6 7" stroke-width="4"/><circle cx="32" cy="34" r="24" fill="none"/>`,
   badge: `<path d="M12 8h13v25a7 7 0 0 0 14 0V8h13v25c0 27-40 27-40 0z" fill="#e0382e"/><path d="M12 8h13v10H12zM39 8h13v10H39z" fill="#e8edf0"/><path d="M4 24h3M57 24h3M6 40l3-1M55 39l3 1" stroke="#d09a10" stroke-width="3"/><path d="M27 2h10v9H27z" fill="#ffe14d"/>`,
   snack: `<rect x="10" y="4" width="44" height="52" rx="4" fill="#2f7fb8"/><path d="M15 10h24v29H15z" fill="#e6f5fb"/><path d="M15 20h24M15 30h24"/><path d="M19 13h4v7h-4zM29 13h5v7h-5z" fill="#e8485a" stroke="none"/><path d="M19 24h5v6h-5zM31 23h4v7h-4z" fill="#ffc21f" stroke="none"/><path d="M18 34h6v5h-6zM30 33h4v6h-4z" fill="#35a06a" stroke="none"/><path d="M15 45h24v6H15z" fill="#1c2226"/><path d="M45 13h4M45 19h4M45 25h4" stroke="#fff" stroke-width="3"/><path d="M15 56v4M49 56v4" stroke-width="4"/>`,
+  weapon: `<g fill="none" stroke="#fff" stroke-width="6"><circle cx="32" cy="32" r="18"/><path d="M32 4v16M32 44v16M4 32h16M44 32h16"/></g>`,
+  passive: `<path d="M32 5 56 30H42v27H22V30H8z" fill="#fff" stroke="none"/>`,
+  heal: `<path d="M23 6h18v17h17v18H41v17H23V41H6V23h17z" fill="#fff" stroke="none"/>`,
 };
 
 export function icon(key) {
