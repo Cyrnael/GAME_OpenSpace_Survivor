@@ -86,8 +86,9 @@ function renderLobby() {
     return li;
   }));
   // Le choix du métier suit le joueur : écran d'accueil, puis lobby et écran de fin.
-  const slot = joined ? $('job-slot') : $('join');
-  if (!slot.contains($('job'))) for (const id of ['job', 'map']) joined ? slot.append($(id)) : slot.insertBefore($(id), $('modes'));
+  const slot = $(joined ? 'job-slot' : 'picks');
+  if (!slot.contains($('job'))) { slot.append($('job'), $('map')); (joined ? $('job') : $('info-home')).append($('job-info')); }
+  $('panel').classList.toggle('home', !joined);
   for (const radio of $('maps').querySelectorAll('input')) radio.checked = +radio.value === map;
   $('ready').checked = !!roster.get(me)?.ready;
   $('start').disabled = !solo && waited.length > 0;
@@ -197,9 +198,9 @@ function hud(s) {
   note(s.phase !== 'play' || !p || p[4] ? '' : p[10] === -1 ? "Tu n'as pas survécu. Si l'équipe bat un boss, il a une chance sur deux de donner une vie." : p[8] ? `On te relève… ${p[8]} %` : `Tu es à terre. Un collègue a ${p[10]} s pour te relever, en restant à côté de toi.`);
 }
 function showJob() {
-  const j = JOBS[job], w = UPGRADES[UP[j.weapon]], text = document.createElement('span'), start = document.createElement('span');
-  text.textContent = j.text; start.className = 'first'; start.append(icon(w.key), `Commence avec : ${w.name}`);
-  $('job-info').replaceChildren(text, start);
+  const j = JOBS[job], w = UPGRADES[UP[j.weapon]], title = document.createElement('strong'), text = document.createElement('span'), start = document.createElement('span');
+  title.textContent = j.name; text.textContent = j.text; start.className = 'first'; start.append(icon(w.key), `Arme : ${w.name}`);
+  $('job-info').replaceChildren(title, text, start);
 }
 job = validJob(+(localStorage.getItem('metier') ?? 0));
 $('jobs').append(...JOBS.map((j, i) => {
@@ -224,6 +225,7 @@ $('join').onsubmit = e => {
 $('ready').onchange = e => { e.target.blur(); send({ t: 'ready', on: e.target.checked }); };
 $('start').onclick = e => { e.target.blur(); send({ t: 'start' }); };
 $('leave').onclick = $('quit').onclick = () => goHome();
+$('rules-open').onclick = () => $('rules').showModal();
 $('resume').onclick = () => send({ t: 'pause', on: false });
 addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && joined && mode === 'solo' && phase === 'play') { e.preventDefault(); send({ t: 'pause', on: !paused }); } });
 
@@ -598,8 +600,28 @@ function effects(dt) {
 }
 
 let prevT = performance.now();
+// Écran d'accueil : le joueur en grand sur son badge, et une petite horde qui le poursuit au-dessus.
+function home(now) {
+  const main = g, size = el => {
+    const r = Math.min(devicePixelRatio || 1, 2), w = el.clientWidth, h = el.clientHeight;
+    if (el.width !== Math.round(w * r) || el.height !== Math.round(h * r)) { el.width = Math.round(w * r); el.height = Math.round(h * r); }
+    g = el.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.lineJoin = 'round';
+    return [w, h];
+  };
+  const t = calm.matches ? 0 : now, [w, h] = size($('me')), m = Math.min(w, h);
+  employee2d(w / 2 + m * 0.04, h * 0.6, m * 0.31, '#4f86c6', job, 0, true);
+  const [sw, sh] = size($('scene')), r = sh * 0.24, ground = sh - r * 1.05, gap = r * 3.1;
+  if (sh) {
+    const horde = [[TEMP, 0.86], [TEMP, 0.86], [BARCODE, 1], [TERMINAL, 1.02], [PALLET, 1.45], [DEADZONE, 1.05], [FIVES, 1], [FIVES, 1]], n = Math.min(horde.length, Math.max(2, Math.floor((sw - r * 6) / gap)));
+    for (let i = n; i--;) { const [type, k] = horde[i]; staff2d(sw - r * 6 - i * gap + Math.sin(t / 700 + i * 2) * r * 0.25, ground - (k - 1) * r, r * k, [i * 3, 0, 0, type, 0, 0, i % 5], t, true); }
+    employee2d(sw - r * 1.7, ground, r, '#4f86c6', job, t / 75, true);
+  }
+  g = main;
+}
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!joined) home(now);
   const dt = Math.min(0.05, (now - prevT) / 1000); prevT = now;
   const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }

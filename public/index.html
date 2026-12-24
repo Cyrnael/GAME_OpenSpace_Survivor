@@ -23,30 +23,29 @@
   <div id="cards"></div>
   <p id="timer"></p>
 </section>
-<main id="panel">
+<main id="panel" class="home">
   <h1>Open Space Survivor</h1>
   <form id="join">
-    <p id="intro-line-home">La réunion de 9 h a mal tourné. Survivez avec vos collègues.</p>
-    <label for="name">Ton nom sur le badge</label>
-    <input id="name" maxlength="14" autocomplete="off" placeholder="Camille">
-    <fieldset id="job">
-      <legend>Ton métier</legend>
-      <div id="jobs"></div>
-      <div id="job-info" aria-live="polite"></div>
-    </fieldset>
-    <fieldset id="map">
-      <legend>Carte</legend>
-      <div id="maps"></div>
-    </fieldset>
-    <div id="modes">
-      <button id="solo" value="solo"><strong>Jouer en solo</strong><span>Seul contre tous, avec pause</span></button>
-      <button id="multi" value="multi"><strong>Multijoueur</strong><span>Jusqu'à 8 sur le même réseau</span></button>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div id="desk">
+      <div id="badge">
+        <canvas id="me" aria-hidden="true"></canvas>
+        <div>
+          <label for="name">Ton nom</label>
+          <input id="name" maxlength="14" autocomplete="off" placeholder="Camille">
+          <div id="info-home"><div id="job-info" aria-live="polite"></div></div>
+        </div>
+      </div>
+      <div id="picks">
+        <fieldset id="job"><legend>Choisis ton métier</legend><div id="jobs"></div></fieldset>
+        <fieldset id="map"><legend>Choisis la carte</legend><div id="maps"></div></fieldset>
+      </div>
     </div>
-    <details><summary>Comment jouer</summary>
-      <p>Déplace-toi avec ZQSD ou les flèches. Tes armes attaquent toutes seules.</p>
-      <p>Ramasse les post-it pour gagner des niveaux. Les donuts soignent. Un boss arrive toutes les trois vagues : bats les cinq pour gagner.</p>
-      <p>À plusieurs, reste à côté d'un collègue à terre pour le relever : au bout d'une minute, il meurt. Un boss battu a une chance sur deux de donner une vie au groupe.</p>
-    </details>
+    <div id="modes">
+      <button id="solo" value="solo"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="15" r="9"/><path d="M7 43c0-11 7-17 17-17s17 6 17 17z"/></svg><span><strong>Jouer en solo</strong>Seul contre tous, avec pause</span></button>
+      <button id="multi" value="multi"><svg viewBox="0 0 64 48" aria-hidden="true"><circle cx="13" cy="19" r="7"/><circle cx="51" cy="19" r="7"/><path d="M0 43c0-9 5-14 13-14 3 0 5 1 7 2-4 3-6 7-6 12zM64 43c0-9-5-14-13-14-3 0-5 1-7 2 4 3 6 7 6 12z"/><circle cx="32" cy="14" r="9"/><path d="M17 43c0-11 6-16 15-16s15 5 15 16z"/></svg><span><strong>Multijoueur</strong>Jusqu'à 8 sur le même réseau</span></button>
+    </div>
+    <div id="help"><span><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou les flèches pour bouger. Tes armes attaquent toutes seules.</span><button id="rules-open" type="button">Voir les règles</button></div>
   </form>
   <section id="lobby" hidden>
     <p id="result" hidden></p>
@@ -61,6 +60,16 @@
     <button id="leave" class="plain">Retour au menu</button>
   </section>
 </main>
+<dialog id="rules" aria-labelledby="rules-title">
+  <h2 id="rules-title">Les règles</h2>
+  <dl>
+    <dt>Progresser</dt><dd>Ramasse les post-it pour gagner des niveaux, puis choisis une carte. Les donuts soignent.</dd>
+    <dt>Gagner</dt><dd>Un boss arrive toutes les trois vagues. Bats les cinq.</dd>
+    <dt>S'entraider</dt><dd>Reste à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.</dd>
+    <dt>Revenir</dt><dd>Un boss battu a une chance sur deux de donner une vie au groupe.</dd>
+  </dl>
+  <form method="dialog"><button>J'ai compris</button></form>
+</dialog>
 <section id="pause" role="dialog" aria-labelledby="pause-title" hidden>
   <div>
     <h2 id="pause-title">Pause</h2>
