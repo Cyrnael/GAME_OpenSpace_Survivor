@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.12
+OPEN SPACE SURVIVOR : version 0.12.1
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -68,8 +68,9 @@ d'un boss.
 - Inventaire surprise : ramassez tous les post-it bleus pour gagner des donuts.
 - Livraison express : éliminez les gardiens du colis pour gagner un niveau.
 - Exercice incendie : le feu part des murs et se referme sur le point de
-  rassemblement. Cinq secondes dans les flammes et tu tombes. Si toute l'équipe
-  est au point à la fin, tout le monde est soigné.
+  rassemblement. Cinq secondes dans les flammes et tu tombes ; les zombies,
+  eux, y avancent deux fois moins vite. Si toute l'équipe est au point à la
+  fin, tout le monde est soigné.
 - Pause café : 10 secondes sans nouveau zombie.
 
 MÉTIERS

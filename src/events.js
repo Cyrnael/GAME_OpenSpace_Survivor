@@ -16,7 +16,8 @@ const FIRST = 40, REST = [32, 24]; // délai avant le premier, puis entre deux :
 const GUARDED = 270;
 // Exercice incendie : rayon du point de rassemblement, secondes avant que le feu n'avance, secondes pour se refermer,
 // et temps passé dans les flammes qui suffit à vider toute la vie d'un joueur.
-export const DRILL = { r: 120, wait: 2, close: 18, hold: 1, burn: 5 };
+// slow : part de leur vitesse que gardent les zombies et les boss dans les flammes.
+export const DRILL = { r: 120, wait: 2, close: 18, hold: 1, burn: 5, slow: 0.5 };
 
 // Zone encore épargnée par le feu : toute la salle au départ (k = 0), le cercle de rassemblement à la fin (k = 1).
 export function safeArea(x, y, r, k) {
@@ -26,6 +27,8 @@ export function safeArea(x, y, r, k) {
 export const inFire = (s, x, y) => Math.hypot(x - clamp(x, s.l + s.c, s.r - s.c), y - clamp(y, s.t + s.c, s.b - s.c)) > s.c + 1e-6;
 
 export const running = (g, kind) => g.event?.kind === kind;
+// Zone sans feu pendant l'exercice, sinon rien.
+export const refuge = g => running(g, EVENT.drill) ? safeArea(g.event.x, g.event.y, g.event.r, g.event.k) : null;
 export const firstDelay = () => FIRST;
 
 // Un point libre, à une distance donnée d'un joueur debout pris au hasard.
@@ -68,7 +71,7 @@ const STEP = {
   },
   [EVENT.drill](g, e, alive, dt) {
     e.k = clamp((EVENTS[EVENT.drill].time - e.left - DRILL.wait) / DRILL.close, 0, 1);
-    const area = safeArea(e.x, e.y, e.r, e.k);
+    const area = refuge(g);
     for (const p of alive) if (p.alive && inFire(area, p.x, p.y)) g.lose(p, p.maxHp / DRILL.burn * dt);
     const up = alive.filter(p => p.alive);
     e.n = up.filter(p => Math.hypot(p.x - e.x, p.y - e.y) <= e.r).length; e.total = up.length;

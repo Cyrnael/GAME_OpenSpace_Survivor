@@ -5,8 +5,8 @@ import { moveCircle } from './shared.js';
 export const BELT = { half: 45, speed: 70, crazy: 430, gap: 185, crate: 22 };
 // Chaque chemin entre par un mur et ressort par un autre.
 const PATHS = [
-  [[0, 610], [1940, 610], [1940, 210], [2300, 210], [2300, 1004], [2400, 1004]],
-  [[240, 1600], [240, 1110], [1480, 1110], [1480, 1600]],
+  [[0, 610], [1940, 610], [1940, 210], [2300, 210], [2300, 740], [2400, 740]],
+  [[0, 1112], [1640, 1112], [1640, 1600]],
 ];
 export const TRACKS = PATHS.map(points => {
   let from = 0;
@@ -14,7 +14,7 @@ export const TRACKS = PATHS.map(points => {
   return { parts, len: from };
 });
 // Passages dans les murs, au format des allées : axe suivi, position sur l'autre axe, côté (0 : début, 1 : fin).
-export const PORTS = PATHS.flatMap(p => [p[0], p.at(-1)]).map(([x, y]) => x === 0 || x === 2400 ? { axis: 'x', at: y, end: x ? 1 : 0 } : { axis: 'y', at: x, end: y ? 1 : 0 });
+export const PORTS = PATHS.flatMap(p => [p[0], p.at(-1)]).map(([x, y]) => x === 0 || x === 2400 ? { axis: 'x', at: y, end: x ? 1 : 0, belt: true } : { axis: 'y', at: x, end: y ? 1 : 0, belt: true });
 
 export function along(track, d) {
   const s = track.parts.findLast(s => d >= s.from) ?? track.parts[0], u = d - s.from;

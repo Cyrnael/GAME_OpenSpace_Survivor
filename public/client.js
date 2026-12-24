@@ -71,7 +71,7 @@ function receive(m) {
   }
   if (m.phase !== 'play') met.clear();
   else for (const z of m.z) if (ZOMBIES[z[3]].hint && !met.has(z[3])) { met.add(z[3]); announce(`${ZOMBIES[z[3]].name} : ${ZOMBIES[z[3]].hint}`); }
-  if (m.phase === 'play' && m.v && !snaps.at(-2)?.v) announce(map ? 'Attention, un transpalette arrive ! Quitte son allée.' : 'Course de chaises à roulettes ! Quitte leur allée.');
+  if (m.phase === 'play' && m.v && !snaps.at(-2)?.v) announce(map ? 'Attention, un transpalette arrive ! Quitte son allée.' : 'Course de chaises à roulettes ! Mets-toi entre les deux groupes.');
   if (m.phase === 'play' && m.gag && !snaps.at(-2)?.gag) announce(GAGS[m.gag[0]].text);
   picking = !!m.c || !!m.dice;
   if (paused !== m.paused) { paused = m.paused; menu(paused); }
@@ -447,20 +447,20 @@ function paintFloor(obstacles, paintGround) {
 const GROUND = {
   bureau(c) {
     for (let y = 0; y < WORLD.h; y += 80) for (let x = 0; x < WORLD.w; x += 80) { c.fillStyle = (x + y) / 80 % 2 ? '#76858c' : '#707f86'; c.fillRect(x, y, 80, 80); }
-    box(c, 980, 660, 440, 280, 14, '#8a7f6c');
+    box(c, 1000, 670, 400, 260, 14, '#8a7f6c');
   },
   entrepot(c) {
     c.fillStyle = '#868a88'; c.fillRect(0, 0, WORLD.w, WORLD.h);
     c.strokeStyle = '#7b7f7d'; c.lineWidth = 3; c.beginPath(); for (let x = 300; x < WORLD.w; x += 300) { c.moveTo(x, 0); c.lineTo(x, WORLD.h); } for (let y = 267; y < WORLD.h; y += 267) { c.moveTo(0, y); c.lineTo(WORLD.w, y); } c.stroke();
-    // Allées de circulation, marquées en jaune.
-    c.strokeStyle = '#e3b72f'; c.lineWidth = 7; c.strokeRect(150, 130, 1690, 920); c.strokeRect(820, 690, 660, 300);
-    c.save(); c.beginPath(); c.rect(820, 690, 660, 300); c.clip(); c.strokeStyle = '#e3b72f2e'; c.lineWidth = 16; for (let u = 300; u < 1600; u += 70) { c.beginPath(); c.moveTo(u, 1050); c.lineTo(u + 440, 610); c.stroke(); } c.restore();
+    // Zone des racks, zone de préparation et emplacement hachuré, marqués en jaune, sans toucher aux convoyeurs.
+    c.strokeStyle = '#e3b72f'; c.lineWidth = 7; c.strokeRect(150, 170, 1690, 380); c.strokeRect(150, 674, 1546, 368); c.strokeRect(820, 725, 660, 268);
+    c.save(); c.beginPath(); c.rect(820, 725, 660, 268); c.clip(); c.strokeStyle = '#e3b72f2e'; c.lineWidth = 16; for (let u = 300; u < 1600; u += 70) { c.beginPath(); c.moveTo(u, 1050); c.lineTo(u + 440, 610); c.stroke(); } c.restore();
     // Quais de chargement sur le mur du bas.
     c.textAlign = 'center';
     for (const [i, x] of DOCKS.entries()) {
       box(c, x - 105, 1478, 210, 122, 4, '#2f373c'); for (let v = 0; v < 5; v++) box(c, x - 92, 1490 + v * 21, 184, 17, 1, '#c3cacd');
       for (const u of [-125, 108]) for (let v = 0; v < 6; v++) box(c, x + u, 1478 + v * 20, 17, 20, 0, v % 2 ? '#20262b' : '#f2c21f');
-      c.font = '800 34px "Segoe UI",system-ui,sans-serif'; c.fillStyle = '#f4f1e4'; c.fillText(`QUAI ${i + 1}`, x + [125, 0, 0, -118][i], 1462); // à côté du convoyeur quand il y en a un
+      c.font = '800 34px "Segoe UI",system-ui,sans-serif'; c.fillStyle = '#f4f1e4'; c.fillText(`QUAI ${i + 1}`, x, 1462);
     }
     // Salle SAV : carrelage clair.
     for (let y = 1072; y < WORLD.h; y += 48) for (let x = 1732; x < WORLD.w; x += 48) { c.fillStyle = (Math.round((x - 1732) / 48) + Math.round((y - 1072) / 48)) % 2 ? '#a9b8bb' : '#b4c2c5'; c.fillRect(x, y, 48, 48); }
@@ -559,12 +559,12 @@ function common2d(x, y, r, type, walk, right) {
 function ride2d([axis, lane, u, dir, state], now) {
   const size = axis ? WORLD.h : WORLD.w, chairs = map === 0; g.save(); g.beginPath(); g.rect(0, 0, WORLD.w, WORLD.h); g.clip();
   g.translate(axis ? lane : 0, axis ? 0 : lane); if (axis) g.transform(0, 1, 1, 0, 0, 0); // l'allée suit maintenant l'axe horizontal
-  if (state < RIDE.stop) for (let d = 60; d < size; d += 90) { const q = dir > 0 ? d : size - d; if (state && (q - u) * dir < 0) continue; g.globalAlpha = state ? 0.35 : 0.4 + 0.35 * Math.sin(now / 110 - d / 120); g.strokeStyle = chairs ? '#1f9fd6' : '#ffb21a'; g.lineWidth = 11; g.beginPath(); g.moveTo(q - 12 * dir, -28); g.lineTo(q + 12 * dir, 0); g.lineTo(q - 12 * dir, 28); g.stroke(); }
+  if (state < RIDE.stop) for (let d = 60; d < size; d += 90) { const q = dir > 0 ? d : size - d; if (state && (q - u) * dir < 0) continue; g.globalAlpha = state ? 0.35 : 0.4 + 0.35 * Math.sin(now / 110 - d / 120); g.strokeStyle = chairs ? '#1f9fd6' : '#ffb21a'; g.lineWidth = 11; for (const v of RIDES[map].rows) { g.beginPath(); g.moveTo(q - 12 * dir, v - 28); g.lineTo(q + 12 * dir, v); g.lineTo(q - 12 * dir, v + 28); g.stroke(); } }
   g.globalAlpha = 1; g.translate(u, 0);
   if (chairs) RIDES[0].seats.forEach((seat, j) => {
     g.save(); g.translate(0, seat); g.scale(dir, 1); g.rotate(state === RIDE.stop ? now / 160 + j : Math.sin(now / (state ? 90 : 35) + j) * 0.1);
     if (state === RIDE.go) for (let n = -1; n < 2; n++) box(g, -54, n * 11 - 1, 26, 2, 1, '#8fa3ad');
-    box(g, -17, -16, 36, 36, 9, '#0003'); box(g, -16, -17, 34, 34, 8, ['#e8584a', '#f2c21f', '#2fa8dc'][j]); box(g, -21, -17, 9, 34, 4, '#39434a'); box(g, -8, -20, 20, 5, 2, '#20262b'); box(g, -8, 15, 20, 5, 2, '#20262b'); g.restore();
+    box(g, -17, -16, 36, 36, 9, '#0003'); box(g, -16, -17, 34, 34, 8, ['#e8584a', '#f2c21f', '#2fa8dc'][j % 3]); box(g, -21, -17, 9, 34, 4, '#39434a'); box(g, -8, -20, 20, 5, 2, '#20262b'); box(g, -8, 15, 20, 5, 2, '#20262b'); g.restore();
   });
   else {
     g.scale(dir, 1); const { half: h, side: w } = RIDES[1];
@@ -575,9 +575,11 @@ function ride2d([axis, lane, u, dir, state], now) {
 }
 // Tapis des convoyeurs et leurs caisses.
 function belts2d([off, speed]) {
+  g.save(); g.beginPath(); g.rect(4, 4, WORLD.w - 8, WORLD.h - 8); g.clip(); // rien ne déborde sur les murs
   const mad = speed > BELT.speed * 1.5;
   for (const p of slats(off)) { p.dx ? box(g, p.x - p.len / 2, p.y - 45, Math.max(0.5, p.len - 8), 90, 0, mad ? '#8a5a4c' : '#59656c') : box(g, p.x - 45, p.y - p.len / 2, 90, Math.max(0.5, p.len - 8), 0, mad ? '#8a5a4c' : '#59656c'); }
   for (const b of crates(off)) { const { x, y } = b; box(g, x - 19, y - 16, 42, 42, 3, '#0003'); box(g, x - 21, y - 21, 42, 42, 2, b.k & 1 ? '#c99a5e' : '#b98549'); box(g, x - 3, y - 21, 6, 42, 0, '#e2c48d'); box(g, x + 6, y + 8, 11, 8, 0, '#fff'); }
+  g.restore();
 }
 // Allées barrées par un rack tombé : le rack couché en travers, et ses cartons d'un bord à l'autre.
 function fallen2d([i, side], gag) {
@@ -731,22 +733,27 @@ function boss2d(x, y, n, now, right, charging, r = BOSSES[n].r) {
   const f = right ? 1 : -1, bob = Math.sin(now / 180) * 2;
   if (charging) x += (Math.random() - 0.5) * 7;
   if (n === 4) { g.fillStyle = '#4b1f33'; g.beginPath(); g.moveTo(x - r * 0.5, y - r * 0.4); g.lineTo(x + r * 0.5, y - r * 0.4); g.lineTo(x + r * 1.05, y + r * 0.95); g.lineTo(x - r * 1.05, y + r * 0.95); g.fill(); }
-  person2d(x, y, r, ['#d9a514', '#31508f', '#66733f', '#357b88', '#332a45'][n], ['#9cc06f', '#a9c79a', '#c2c79c', '#93c3b4', '#a99bc4'][n], ['#5a4a2a', '#22262e', '#6b6356', '#e6e6e6', null][n], now / 160, right);
+  person2d(x, y, r, ['#d9a514', '#31508f', '#66733f', '#357b88', '#332a45'][n], ['#9cc06f', '#a9c79a', '#c2c79c', '#93c3b4', '#a99bc4'][n], ['#5a4a2a', '#22262e', '#4a3a2c', '#e6e6e6', null][n], now / 160, right);
   for (const e of [0.12, 0.4]) disc(g, x + f * r * e, y - r * 0.7, r * 0.1, charging ? '#ffea00' : '#e0282e');
   g.save(); g.translate(x, y);
-  if (n === 0) { // bouée canard et canard sur la tête
+  if (n === 0) { // clé plate, bouée canard et canard sur la tête
+    g.save(); g.translate(-f * r * 0.98, -r * 0.1); g.rotate(-f * 0.18); g.strokeStyle = '#c3ccd1'; g.lineWidth = r * 0.16; g.beginPath(); g.moveTo(0, r * 0.5); g.lineTo(0, -r * 0.42); g.stroke(); g.beginPath(); g.arc(0, -r * 0.62, r * 0.2, -0.75, Math.PI + 0.75); g.stroke(); g.restore();
     g.strokeStyle = '#ffd21f'; g.lineWidth = r * 0.3; g.beginPath(); g.ellipse(0, r * 0.4, r * 0.95, r * 0.36, 0, 0, 7); g.stroke();
     duck(f * r * 0.95, r * 0.22, r * 0.34, right); duck(0, -r * 1.55 + bob, r * 0.36, right);
-  } else if (n === 1) { // casque-micro et porte-voix
+  } else if (n === 1) { // casque-micro et mallette qui déborde de courrier
     g.strokeStyle = '#1c2226'; g.lineWidth = 4; g.beginPath(); g.arc(0, -r * 0.8, r * 0.68, Math.PI, 0); g.stroke();
     box(g, -r * 0.8, -r * 0.95, r * 0.24, r * 0.4, 4, '#1c2226'); box(g, r * 0.56, -r * 0.95, r * 0.24, r * 0.4, 4, '#1c2226');
-    g.scale(f, 1); g.fillStyle = '#e8614d'; g.beginPath(); g.moveTo(r * 0.55, r * 0.1); g.lineTo(r * 1.35, -r * 0.3); g.lineTo(r * 1.35, r * 0.65); g.lineTo(r * 0.55, r * 0.35); g.fill();
-  } else if (n === 2) { // os dans les cheveux, os rongé en main
+    g.scale(f, 1); g.translate(r * 0.98, r * 0.12);
+    for (const [u, a] of [[-0.26, -0.3], [0.26, 0.25]]) { g.save(); g.translate(u * r, r * 0.1); g.rotate(a); box(g, -r * 0.2, -r * 0.16, r * 0.4, r * 0.3, 2, '#fff'); g.strokeStyle = '#3b5fa8'; g.lineWidth = 2; g.beginPath(); g.moveTo(-r * 0.18, -r * 0.14); g.lineTo(0, r * 0.02); g.lineTo(r * 0.18, -r * 0.14); g.stroke(); g.restore(); }
+    box(g, -r * 0.17, -r * 0.04, r * 0.34, r * 0.22, 4, '#3a2114'); box(g, -r * 0.09, r * 0.04, r * 0.18, r * 0.14, 2, '#31508f');
+    box(g, -r * 0.5, r * 0.14, r, r * 0.62, 5, '#8a4f2a'); box(g, -r * 0.5, r * 0.3, r, r * 0.05, 0, '#5d3219'); for (const u of [-0.32, 0.2]) box(g, u * r, r * 0.25, r * 0.12, r * 0.15, 1, '#f0c53a');
+  } else if (n === 2) { // os dans le chignon, gros os en main
     g.save(); g.scale(f, 1); // barbe brune en pointe et moustache
     g.fillStyle = '#4a3a2c'; g.beginPath(); g.moveTo(-r * 0.5, -r * 0.66); g.quadraticCurveTo(-r * 0.5, -r * 0.1, r * 0.05, r * 0.3); g.quadraticCurveTo(r * 0.6, -r * 0.1, r * 0.56, -r * 0.6);
     g.quadraticCurveTo(r * 0.45, -r * 0.47, r * 0.27, -r * 0.5); g.quadraticCurveTo(-r * 0.2, -r * 0.46, -r * 0.5, -r * 0.66); g.fill();
     g.strokeStyle = '#e9dcc4'; g.lineWidth = 3; g.beginPath(); g.moveTo(r * 0.13, -r * 0.3); g.lineTo(r * 0.42, -r * 0.32); g.stroke(); g.restore();
-    bone(0, -r * 1.35, 0.25, r * 1.1); bone(f * r * 0.95, r * 0.15, -0.7 * f, r * 1.05);
+    g.fillStyle = '#4a3a2c'; g.beginPath(); g.moveTo(-r * 0.24, -r * 1.2); for (const [u, v] of [[-0.42, -1.72], [-0.17, -1.62], [0, -1.95], [0.17, -1.62], [0.42, -1.72], [0.24, -1.2]]) g.lineTo(u * r, v * r); g.fill(); // chignon traversé par un os
+    box(g, -r * 0.24, -r * 1.3, r * 0.48, r * 0.12, 2, '#c8402f'); bone(0, -r * 1.48, 0, r * 0.95); bone(f * r * 1.02, -r * 0.05, -1.35 * f, r * 1.25);
   } else if (n === 3) { // bonnet de nuit, lunettes, barbe et tasse géante
     g.scale(f, 1); // dessiné tourné vers la droite, puis retourné d'un bloc
     g.fillStyle = '#8b8f94'; g.beginPath(); g.moveTo(-r * 0.5, -r * 0.62); g.quadraticCurveTo(-r * 0.5, r * 0.12, r * 0.12, r * 0.1); g.quadraticCurveTo(r * 0.6, r * 0.06, r * 0.57, -r * 0.62);
@@ -757,14 +764,15 @@ function boss2d(x, y, n, now, right, charging, r = BOSSES[n].r) {
     g.fillStyle = '#5c6fc4'; g.beginPath(); g.moveTo(r * 0.64, -r * 0.95); g.quadraticCurveTo(r * 0.45, -r * 1.75, -r * 0.35, -r * 1.75); g.quadraticCurveTo(-r * 0.95, -r * 1.75, -r * 1.1, -r * 1.25 + bob);
     g.quadraticCurveTo(-r * 0.75, -r * 1.4, -r * 0.64, -r * 0.95); g.fill();
     disc(g, -r * 1.1, -r * 1.2 + bob, r * 0.17, '#fff'); box(g, -r * 0.68, -r * 1.1, r * 1.36, r * 0.22, 5, '#eef1ff');
-    box(g, r * 0.67, -r * 0.05, r * 0.56, r * 0.6, 4, '#fff'); box(g, r * 0.73, -r * 0.05, r * 0.44, r * 0.14, 2, '#5a3420');
+    g.strokeStyle = '#fff'; g.lineWidth = r * 0.11; g.beginPath(); g.arc(r * 0.72, r * 0.27, r * 0.17, 0, 7); g.stroke(); // tasse droite, tenue par l'anse
+    box(g, r * 0.78, -r * 0.05, r * 0.56, r * 0.64, 5, '#fff'); box(g, r * 0.78, r * 0.2, r * 0.56, r * 0.13, 0, '#e8872a'); box(g, r * 0.83, -r * 0.05, r * 0.46, r * 0.12, 2, '#5a3420');
   } else { // couronne et sceptre
     // Crâne chauve et brillant, avec une petite couronne posée de travers.
     g.fillStyle = '#ffffff8c'; g.beginPath(); g.ellipse(f * r * 0.24, -r * 1.12, r * 0.17, r * 0.08, f * 0.5, 0, 7); g.fill();
     g.save(); g.translate(-f * r * 0.24, -r * 1.24); g.rotate(-f * 0.32); g.fillStyle = '#f0c53a'; g.beginPath(); g.moveTo(-r * 0.32, 0);
     for (const [u, v] of [[-0.38, -0.42], [-0.16, -0.2], [0, -0.52], [0.16, -0.2], [0.38, -0.42], [0.32, 0]]) g.lineTo(u * r, v * r);
     g.fill(); disc(g, 0, -r * 0.12, r * 0.07, '#d8304a'); g.restore();
-    box(g, f * r * 0.98 - 3, -r * 0.6, 6, r * 1.5, 3, '#f0c53a'); disc(g, f * r * 0.98, -r * 0.7, r * 0.2, '#eee7d5'); disc(g, f * r * 0.98 - 4, -r * 0.72, 2.5, '#1c2226'); disc(g, f * r * 0.98 + 4, -r * 0.72, 2.5, '#1c2226');
+    box(g, f * r * 0.98 - 3, -r * 0.6, 6, r * 1.5, 3, '#f0c53a'); disc(g, f * r * 0.98, -r * 0.7, r * 0.2, '#eee7d5'); disc(g, f * r * 0.98 - 4, -r * 0.72, 2.5, '#1c2226'); disc(g, f * r * 0.98 + 4, -r * 0.72, 2.5, '#1c2226'); box(g, f * r * 0.98 - r * 0.1, -r * 0.58, r * 0.2, r * 0.12, 2, '#eee7d5');
   }
   g.restore();
   if (!$('tale').hidden) return;

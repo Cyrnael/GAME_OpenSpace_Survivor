@@ -268,9 +268,9 @@ export function createWorld(canvas, ground) {
     if (s.map === 1) item('spool').at(1622 / U, 0.05, 997 / U, 0, s.gag?.[0] === GAG.wrapper ? now / (s.gag[4] ? 70 : 200) : 0.6, 0, 1);
     if (s.ride) { // l'allée clignote, puis les chaises ou le transpalette passent
       const [axis, lane, u, dir, state] = s.ride, chairs = s.map === 0, size = axis ? WORLD.h : WORLD.w, x = axis ? lane : u, y = axis ? u : lane, yaw = axis ? (dir > 0 ? 0 : Math.PI) : dir * Math.PI / 2;
-      if (state < RIDE.stop) for (let d = 60; d < size; d += 120) { const o = state ? 0.35 : 0.35 + 0.35 * Math.sin(now / 110 - d / 160), q = dir > 0 ? d : size - d; if (state && (q - u) * dir < 0) continue; mark(chevron, axis ? lane : q, axis ? q : lane, chairs ? 46 : 34, chairs ? '#3fd0ff' : '#ffb21a', o, 0.04, yaw); }
+      if (state < RIDE.stop) for (let d = 60; d < size; d += 120) { const o = state ? 0.35 : 0.35 + 0.35 * Math.sin(now / 110 - d / 160), q = dir > 0 ? d : size - d; if (state && (q - u) * dir < 0) continue; for (const v of RIDES[s.map].rows) mark(chevron, axis ? lane + v : q, axis ? q : lane + v, chairs ? 46 : 34, chairs ? '#3fd0ff' : '#ffb21a', o, 0.04, yaw); }
       if (chairs) RIDES[0].seats.forEach((seat, j) => { // elles tremblent, filent, puis tournoient contre le mur
-        const spin = state === RIDE.stop ? now / 160 + j : state === RIDE.go ? Math.sin(now / 90 + j * 2) * 0.12 : Math.sin(now / 35 + j) * 0.1; item('seat').at((axis ? x + seat : x) / U, 0, (axis ? y : y + seat) / U, 0, yaw + Math.PI + spin, 0, 1.1, col.set(['#ff6b57', '#ffd23f', '#3fd0ff'][j]));
+        const spin = state === RIDE.stop ? now / 160 + j : state === RIDE.go ? Math.sin(now / 90 + j * 2) * 0.12 : Math.sin(now / 35 + j) * 0.1; item('seat').at((axis ? x + seat : x) / U, 0, (axis ? y : y + seat) / U, 0, yaw + Math.PI + spin, 0, 1.1, col.set(['#ff6b57', '#ffd23f', '#3fd0ff'][j % 3]));
         if (state === RIDE.go) for (let n = 1; n < 4; n++) puff(x + (axis ? seat : -dir * (n * 26 + 14)), 0.18, y + (axis ? -dir * (n * 26 + 14) : seat), 0.2 - n * 0.04, '#d9e2ea'); });
       else { item('truck').at(x / U, state === RIDE.go ? Math.abs(Math.sin(now / 45)) * 0.03 : 0, y / U, 0, yaw, 0, 1); if (state < RIDE.back) { mark('disc', x, y, 78, '#ff3a20', 0.18 + 0.14 * Math.sin(now / 90), 0.05, 0, null, true); light(1, x, y, '#ff3a20', 30 + 25 * Math.sin(now / 90)); } }
     }

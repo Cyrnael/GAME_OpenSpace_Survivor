@@ -11,7 +11,7 @@ import { createSound } from '../public/sound.js';
 import { EVENT, EVENTS, DRILL, startEvent, eventView } from '../src/events.js';
 import { award, STATS, TITLES } from '../src/awards.js';
 import { DEVICE } from '../src/devices.js';
-import { RIDE, RIDES, starting } from '../src/traffic.js';
+import { RIDE, RIDES, reach, starting } from '../src/traffic.js';
 import { GAG, GAGS, LORRY, planGags } from '../src/gags.js';
 import { PORTS, BELT, TRACKS, along, slats, under } from '../src/belts.js';
 import { openDice, roll } from '../src/dice.js';
@@ -258,7 +258,7 @@ test('comportements propres aux nouvelles armes', () => {
   // Puce : cinq zombies alignés, quatre touchés.
   [g, p] = setup('chip', 1, [1, 2, 3, 4, 5].map(i => [700 + i * 100, 460])); const five = g.zombies; run(g, 0.05); expect(five.filter(o => o.hp < o.max).length).toBe(4);
   // Transpalette : pousse le zombie et l'écrase contre un meuble.
-  [g, p, [z]] = setup('jack', 1, [[700, 400]]); run(g, 1.5); expect(z.y).toBeLessThan(380); expect(z.max - z.hp).toBeCloseTo(72, 0);
+  [g, p, [z]] = setup('jack', 1, [[700, 500]]); p.y = 560; let top = z.y; run(g, 1.5, () => { top = Math.min(top, z.y); }); expect(top).toBeLessThan(470); expect(z.max - z.hp).toBeCloseTo(72, 0);
   // Douchette : les dégâts montent sur la même cible.
   [g, p, [z]] = setup('scanner', 1, [[850, 460, 1e6, 2]]); run(g, 0.5); const a = z.max - z.hp; run(g, 2); const b = z.hp; run(g, 0.5); expect(b - z.hp).toBeGreaterThan(a * 2);
   // Portique : ralentit et blesse. Tourelle, colis, drone et QR code : dégâts à distance du joueur.
@@ -482,10 +482,10 @@ const until = (g, done, n = 900) => { while (n-- > 0 && !done()) g.step(1 / 30);
 
 test('chaises à roulettes et transpalette : ils préviennent, emportent joueurs et zombies contre le mur, puis disparaissent', () => {
   for (const m of [0, 1]) {
-    const { lanes, obstacles } = MAPS[m], { side, hurt } = RIDES[m];
+    const { lanes, obstacles } = MAPS[m], { hurt, rows } = RIDES[m], side = reach(RIDES[m]);
     for (const l of lanes) for (const f of obstacles) { const [a, b] = l.axis === 'x' ? [f.y, f.y + f.h] : [f.x, f.x + f.w]; expect(l.at + side <= a || l.at - side >= b).toBe(true); } // aucune allée ne traverse un meuble
     for (const lane of lanes) for (const dir of [1, -1]) {
-      const [g, a, b] = calm(); g.map = m; const size = lane.axis === 'x' ? WORLD.w : WORLD.h, other = lane.axis === 'x' ? 'y' : 'x', spot = f => ({ [lane.axis]: dir > 0 ? size * f : size * (1 - f), [other]: lane.at });
+      const [g, a, b] = calm(); g.map = m; const size = lane.axis === 'x' ? WORLD.w : WORLD.h, other = lane.axis === 'x' ? 'y' : 'x', spot = f => ({ [lane.axis]: dir > 0 ? size * f : size * (1 - f), [other]: lane.at + rows[0] });
       Object.assign(a, spot(0.5)); Object.assign(b, { x: 1200, y: 640 }); g.zombies = []; const z = g.add(0, spot(0.55)); z.hp = z.max = 1000; z.cool = 1e9; z.stun = 1e9;
       launch(g, lane, dir); const was = a[lane.axis]; for (let i = 0; i < 60; i++) g.step(1 / 30); expect(a[lane.axis]).toBe(was); Object.assign(z, spot(0.55)); // deux secondes pour partir
       let flag = 0; expect(until(g, () => { flag = Math.max(flag, g.snapshot().p[0][13]); return g.ride.state === RIDE.stop; })).toBe(true);
@@ -494,8 +494,10 @@ test('chaises à roulettes et transpalette : ils préviennent, emportent joueurs
       expect(until(g, () => !g.ride)).toBe(true);
     }
     // Presque plus de vie : le choc ne tue pas.
-    const [g, a] = calm(); g.map = m; a.hp = 5; Object.assign(a, { x: 1200, y: lanes[0].at }); launch(g, lanes[0], 1); until(g, () => g.ride.state === RIDE.stop); expect(a.alive).toBe(true); expect(a.hp).toBeCloseTo(1, 0);
+    const [g, a] = calm(); g.map = m; a.hp = 5; Object.assign(a, { x: 1200, y: lanes[0].at + rows[0] }); launch(g, lanes[0], 1); until(g, () => g.ride.state === RIDE.stop); expect(a.alive).toBe(true); expect(a.hp).toBeCloseTo(1, 0);
   }
+  // Entre les deux groupes de trois chaises, on n'est pas touché, même à deux de front.
+  { const lane = MAPS[0].lanes[0], [g, a, b] = calm(); g.zombies = []; Object.assign(a, { x: 1200, y: lane.at - 25 }); Object.assign(b, { x: 1200, y: lane.at + 25 }); launch(g, lane, 1); expect(until(g, () => g.ride?.state === RIDE.stop)).toBe(true); for (const p of [a, b]) { expect(p.x).toBe(1200); expect(p.hp).toBe(100); } }
   // Un ou deux passages par partie.
   for (let i = 1; i < 60; i++) { const n = new Game(rng(i)).rides.length; expect(n === 1 || n === 2).toBe(true); }
 });
@@ -521,7 +523,7 @@ test("convoyeurs de l'entrepôt : libres de tout meuble, ils emportent les perso
   for (let i = 0; i < 30; i++) g.step(1 / 30); expect(a.x).toBeGreaterThan(1060); expect(a.x).toBeLessThan(1110); expect(z.x).toBeGreaterThan(660); expect(b.x).toBe(1000);
   g.gags = [{ kind: GAG.belt, at: 0 }]; until(g, () => g.gag?.on); const x = a.x; for (let i = 0; i < 45; i++) g.step(1 / 30); expect(a.x - x).toBeGreaterThan(250); expect(g.snapshot().bt[1]).toBe(BELT.crazy);
   // Emporté jusqu'au bout du chemin, virages compris, sans jamais rester coincé.
-  g.gags = []; for (const [t, end] of [[TRACKS[0], [2384, 1004]], [TRACKS[1], [1480, 1584]]]) { Object.assign(a, along(t, 30)); g.gag = { kind: GAG.belt, on: true, left: 1e9, r: 0, x: 0, y: 0, was: [] }; for (let i = 0; i < 600; i++) { g.waveLeft = 99; a.hp = 100; a.alive = true; g.event = null; g.eventIn = 99; g.step(1 / 30); } expect(Math.hypot(a.x - end[0], a.y - end[1])).toBeLessThan(75); }
+  g.gags = []; for (const [t, end] of [[TRACKS[0], [2384, 740]], [TRACKS[1], [1640, 1584]]]) { Object.assign(a, along(t, 30)); g.gag = { kind: GAG.belt, on: true, left: 1e9, r: 0, x: 0, y: 0, was: [] }; for (let i = 0; i < 600; i++) { g.waveLeft = 99; a.hp = 100; a.alive = true; g.event = null; g.eventIn = 99; g.step(1 / 30); } expect(Math.hypot(a.x - end[0], a.y - end[1])).toBeLessThan(75); }
 });
 
 test("surprises de l'entrepôt : rack qui tombe, camion fou, filmeuse", () => {
@@ -578,5 +580,11 @@ test("murs de l'entrepôt : portes et quais ne se chevauchent pas", () => {
   const doors = [...LANES.flatMap(l => [0, 1].map(end => ({ ...l, end }))), ...PORTS];
   for (const [i, a] of doors.entries()) for (const b of doors.slice(i + 1)) if (a.axis === b.axis && a.end === b.end) expect(Math.abs(a.at - b.at)).toBeGreaterThanOrEqual(108);
   for (const l of LANES) if (l.axis === 'y') for (const d of DOCKS) expect(Math.abs(l.at - d)).toBeGreaterThanOrEqual(174);
-  for (const p of PORTS) if (p.axis === 'y') expect(DOCKS).toContain(p.at);
+  for (const [i, d] of DOCKS.entries()) { for (const p of PORTS) if (p.axis === 'y') expect(Math.abs(p.at - d)).toBeGreaterThanOrEqual(174); if (i) expect(d - DOCKS[i - 1]).toBeGreaterThanOrEqual(250); }
+});
+
+test('exercice incendie : un zombie avance deux fois moins vite dans le feu', () => {
+  const walk = k => { const [g, a] = calm(); g.map = 1; g.rides = []; g.gags = []; Object.assign(a, { x: 1200, y: 120 }); g.zombies = []; const z = g.add(0, { x: 700, y: 120 }); z.hp = z.max = 1e6; z.cool = 1e9;
+    startEvent(g, EVENT.drill, [a]); Object.assign(g.event, { x: 1200, y: 800 }); g.event.left = EVENTS[EVENT.drill].time - DRILL.wait - k * DRILL.close; g.step(1 / 30); let way = 0; for (let i = 0; i < 15; i++) { const { x, y } = z; a.hp = 100; g.step(1 / 30); way += Math.hypot(z.x - x, z.y - y); } return way; };
+  const free = walk(-0.1), burnt = walk(0.5); expect(free).toBeGreaterThan(10); expect(burnt / free).toBeCloseTo(0.5, 1);
 });

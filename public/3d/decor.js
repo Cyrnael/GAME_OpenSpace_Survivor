@@ -76,7 +76,7 @@ const MAKE = {
     for (let i = 0; i <= 4; i++) for (const s of [-1, 1]) k.box(0.14, 2.3, 0.14, '#2a4d86', -w / 2 + 0.07 + i * (w - 0.14) / 4, 1.15, s * (d / 2 - 0.07));
     for (const y of [0.12, 1.12]) { for (const s of [-1, 1]) k.box(w, 0.14, 0.08, '#f07a2a', 0, y, s * (d / 2 - 0.05)); k.box(w - 0.2, 0.05, d - 0.2, '#b48a58', 0, y + 0.06, 0); }
     for (const y of [0.21, 1.21]) for (let u = -w / 2 + 0.25, i = Math.floor(rnd() * 9); u < w / 2 - 0.8; i++) {
-      const cw = 0.7 + i * 17 % 7 / 10, ch = 0.45 + i * 11 % 4 / 10; if (i % 9 !== 4) i % 5 === 3 ? k.soft(cw, 0.45, d - 0.5, '#3f6fb5', u + cw / 2, y + 0.23, 0, 0.05).box(cw * 0.5, 0.16, 0.02, '#ffffff', u + cw / 2, y + 0.25, d / 2 - 0.24) : carton(k, u + cw / 2, y, (i % 3 - 1) * 0.1, cw, ch, d - 0.6, i);
+      const cw = 0.7 + i * 17 % 7 / 10, ch = 0.45 + i * 11 % 4 / 10; if (i % 9 !== 4 && u + cw < w / 2 - 0.1) i % 5 === 3 ? k.soft(cw, 0.45, d - 0.5, '#3f6fb5', u + cw / 2, y + 0.23, 0, 0.05).box(cw * 0.5, 0.16, 0.02, '#ffffff', u + cw / 2, y + 0.25, d / 2 - 0.24) : carton(k, u + cw / 2, y, (i % 3 - 1) * 0.1, cw, ch, d - 0.6, i);
       u += cw + 0.12;
     }
   },
@@ -121,8 +121,14 @@ function walls(k, office) {
       k.box(p.dx ? l : 0.14, 0.16, p.dx ? 0.14 : l, '#e3b72f', (p.x + p.dx * c - p.dy * side * m) / U, 0.08, (p.y + p.dy * c + p.dx * side * m) / U);
     }
     // Passages du transpalette et des convoyeurs dans les murs : rideau sombre et poteaux rayés
-    for (const { axis, at, end } of [...LANES.flatMap(l => [{ ...l, end: 0 }, { ...l, end: 1 }]), ...PORTS]) {
-      const u = at / U, tall = axis === 'y' ? (end ? 0.62 : 2.9) : 2.12; k.at(axis === 'y' ? u : end * W, 0, axis === 'y' ? end * H : u, g => { g.box(2.3, tall, 0.66, '#23292f', 0, tall / 2, end ? 0.27 : -0.27); for (let i = 0; i < 5; i++) g.box(0.03, tall, 0.68, '#59656c', -0.84 + i * 0.42, tall / 2, end ? 0.27 : -0.27); for (const s of [-1, 1]) for (let j = 0; j < Math.ceil(tall / 0.3); j++) g.box(0.18, 0.3, 0.74, j % 2 ? '#20262b' : '#f2c21f', s * 1.24, 0.15 + j * 0.3, end ? 0.27 : -0.27); }, [0, axis === 'y' ? 0 : Math.PI / 2, 0]);
+    // Le transpalette a des poteaux rayés ; un convoyeur, un cadre jaune uni comme ses rebords.
+    for (const { axis, at, end, belt } of [...LANES.flatMap(l => [{ ...l, end: 0 }, { ...l, end: 1 }]), ...PORTS]) {
+      const u = at / U, tall = axis === 'y' ? (end ? (belt ? 1.2 : 0.62) : 2.7) : 2.12, v = end ? 0.25 : -0.25;
+      k.at(axis === 'y' ? u : end * W, 0, axis === 'y' ? end * H : u, g => {
+        g.box(2.3, tall, 0.66, '#23292f', 0, tall / 2, v); for (let i = 0; i < 6; i++) g.box(0.03, tall, 0.68, '#4b565d', -0.95 + i * 0.38, tall / 2, v);
+        const n = Math.round(tall / 0.3); for (const s of [-1, 1]) if (belt) g.box(0.2, tall + 0.1, 0.74, '#e3b72f', s * 1.24, tall / 2 + 0.05, v); else for (let j = 0; j < n; j++) g.box(0.2, tall / n, 0.74, j % 2 ? '#20262b' : '#f2c21f', s * 1.24, (j + 0.5) * tall / n, v);
+        g.box(2.68, 0.14, 0.76, belt ? '#e3b72f' : '#20262b', 0, tall + 0.07, v);
+      }, [0, axis === 'y' ? 0 : Math.PI / 2, 0]);
     }
     for (const x of DOCKS) { const u = x / U; k.box(5.4, 0.9, 0.3, '#2f373c', u, 0.45, H + 0.1); for (const s of [-1, 1]) for (let j = 0; j < 4; j++) k.box(0.4, 0.24, 0.42, j % 2 ? '#20262b' : '#f2c21f', u + s * 2.8, 0.12 + j * 0.24, H - 0.05); }
   }
@@ -141,7 +147,7 @@ function outside(sides, office) {
   const { north, south, west, east } = sides;
   // Trottoir tout autour, puis rangées d'arbres sur les côtés et au nord.
   const path = office ? '#c9c3b6' : '#9aa2a6';
-  for (const [k, w, d, x, z] of [[north, W + 7, 3, W / 2, -2], [south, W + 7, 3, W / 2, H + 2], [west, 3, H + 7, -2, H / 2], [east, 3, H + 7, W + 2, H / 2]]) k.box(w, 0.06, d, path, x, -0.02, z);
+  for (const [k, w, d, x, z] of [[north, W + 7, 3, W / 2, -2], [south, W + 7, 3, W / 2, H + 2], [west, 3, H + 1, -2, H / 2], [east, 3, H + 1, W + 2, H / 2]]) k.box(w, 0.06, d, path, x, -0.02, z);
   for (let i = 0; i < 14; i++) { tree(north, -8 + i * 5.7, -7.5 - i % 3 * 2.2, 0.9 + i % 4 * 0.12); if (i % 2) bush(north, -6 + i * 5.7, -4.6); }
   for (let i = 0; i < 8; i++) for (const k of [west, east]) { const x = k === east ? W + 7.5 + i % 2 * 3.5 : -7.5 - i % 2 * 3.5; tree(k, x, 1 + i * 5.6, 0.95 + i % 3 * 0.12); bush(k, k === east ? W + 4.6 : -4.6, 3.5 + i * 5.6); }
   const k = south;
@@ -152,7 +158,7 @@ function outside(sides, office) {
     for (let i = 0; i < 12; i++) bush(k, 2 + i * 5.2, H + 4.2);
   } else { // cour des camions au sud, avec des conteneurs
     k.box(W + 40, 0.05, 24, '#6b7076', W / 2, -0.03, H + 15.4);
-    for (const [i, x] of DOCKS.entries()) { for (const s of [-1, 1]) k.box(0.14, 0.02, 12, '#f2c21f', x / U + s * 2.6, 0.02, H + 7); if (i === 0 || i === 3) truck(k, x / U, H + 3.6, TINTS[i * 2 % 6]); }
+    for (const [i, x] of DOCKS.entries()) { for (const s of [-1, 1]) k.box(0.14, 0.02, 12, '#f2c21f', x / U + s * 2.6, 0.02, H + 7); if (i === 0 || i === 3) truck(k, x / U, H + 1.5, TINTS[i * 2 % 6]); }
     for (let i = 0; i < 5; i++) k.box(5.5, 2.4, 2.3, TINTS[i], 45 + i % 2 * 6.4, 1.2, H + 6 + (i >> 1) * 3.2); car(k, 57, H + 7, '#e8ac3a', 0.4);
   }
 }
@@ -170,8 +176,10 @@ export function buildMap({ key, obstacles }, ground) {
     rack.userData.lean = a => { const e = Math.sign(a) * h / U / 2; rack.position.set((x + w / 2) / U, 0, (y + h / 2) / U + e); inner.position.z = -e; rack.rotation.x = a; }; rack.userData.lean(0); group.userData.racks.set(i, rack);
   }
   // Papiers et taches au sol, jamais sous un meuble ni sur un tapis roulant.
-  const bare = (x, z, m) => obstacles.every(f => x * U < f.x - m || x * U > f.x + f.w + m || z * U < f.y - m || z * U > f.y + f.h + m) && (office || [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].every(([a, b]) => !under({ x: x * U + a, y: z * U + b })));
-  for (let i = 0; i < 70; i++) { const x = 1 + rnd() * (W - 2), z = 1 + rnd() * (H - 2), turn = rnd() * 6; if (bare(x, z, 22)) sheet(k, x, 0.02 + i * 0.0002, z, turn, 0.85); }
+  // Zones à laisser propres : chaises des bureaux et parquet, quais et inscriptions au sol.
+  const clear = [...obstacles, ...obstacles.filter(f => f.kind === 'desk').map(f => ({ x: f.x, y: f.y, w: f.w, h: f.h + 60 })), ...(office ? [{ x: 1000, y: 670, w: 400, h: 260 }] : [{ x: 1770, y: 1290, w: 185, h: 70 }, ...DOCKS.map(x => ({ x: x - 130, y: 1430, w: 260, h: 170 }))])];
+  const bare = (x, z, m) => clear.every(f => x * U < f.x - m || x * U > f.x + f.w + m || z * U < f.y - m || z * U > f.y + f.h + m) && (office || [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].every(([a, b]) => !under({ x: x * U + a, y: z * U + b })));
+  for (let i = 0; i < 70; i++) { const x = 1 + rnd() * (W - 2), z = 1 + rnd() * (H - 2), turn = rnd() * 6; if (bare(x, z, 26)) sheet(k, x, 0.02 + i * 0.0002, z, turn, 0.85); }
   for (let i = 0; i < 16; i++) { const x = 2 + rnd() * (W - 4), z = 2 + rnd() * (H - 4), s = 0.6 + rnd() * 0.5; if (bare(x, z, 62)) for (let j = 0; j < 7; j++) { const d = j ? 0.75 * s : 0, q = j ? 0.3 + j % 3 * 0.25 : 1.5; k.ball(0.4, '#79d447', x + Math.cos(j * 2.2 + i) * d, 0.01, z + Math.sin(j * 2.2 + i) * d * 0.7, { scale: [q * s, 0.08, q * s * 0.8] }); } }
   const paintwork = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), shine = new T.MeshBasicMaterial({ vertexColors: true });
   const sides = { north: new Kit(), south: new Kit(), west: new Kit(), east: new Kit() }; outside(sides, office);
@@ -179,7 +187,7 @@ export function buildMap({ key, obstacles }, ground) {
   for (const kit of [k, ...Object.values(sides)]) for (const [part, material] of [['solid', paintwork], ['glow', shine]]) { const geo = kit.build(part); if (geo) { const m = new T.Mesh(geo, material); m.castShadow = m.receiveShadow = part === 'solid'; group.add(m); } }
   const flat = (w, h, map, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map, roughness: 0.9 })); m.position.set(x, y, z); m.receiveShadow = true; group.add(m); };
   flat(W + 110, H + 110, lawn(), W / 2, -0.06, H / 2);
-  if (office) { flat(W, H, carpet(), W / 2, 0, H / 2); flat(11.2, 7.2, parquet(), 1200 / U, 0.012, 800 / U); }
+  if (office) { flat(W, H, carpet(), W / 2, 0, H / 2); flat(10, 6.5, parquet(), 1200 / U, 0.012, 800 / U); }
   else flat(W, H, paint(WORLD.w, WORLD.h, g => { ground(g); speckle(g, WORLD.w, WORLD.h, 90000); }), W / 2, 0, H / 2);
   group.userData.shine = shine;
   return group;

@@ -24,7 +24,7 @@ function figure({ body, skin, hair, zombie, pants = zombie ? '#3f4450' : '#2b3a5
     }
     if (zombie) h.soft(0.2, 0.08, 0.05, '#3a1a18', 0.02, -0.17, 0.36, 0.02).box(0.04, 0.045, 0.03, '#efe9c9', -0.03, -0.145, 0.385);
     else h.ring(0.08, 0.014, '#8c3f30', 0, -0.12, 0.375, { arc: Math.PI, rot: [0, 0, Math.PI] });
-    if (hair) { h.dome(0.45, hair, 0, 0.04, -0.035, 1.22, { rot: [-0.5, 0, 0] }); if (!zombie) h.ball(0.13, hair, 0.12, 0.36, 0.2, { scale: [1, 0.7, 1] }); }
+    if (hair) { h.dome(0.445, hair, 0, 0.02, -0.02, 1.42, { rot: [-0.62, 0, 0] }); if (!zombie) h.ball(0.13, hair, 0.12, 0.36, 0.2, { scale: [1, 0.7, 1] }); }
   });
   return f;
 }
@@ -127,30 +127,52 @@ export function zombie(type, s = 0, depot = false) {
 
 // Chaque boss se reconnaît à ses accessoires : ce sont des personnages inventés.
 export function boss(n) {
-  const f = figure({ zombie: true, torn: false, body: ['#e0ac18', '#31508f', '#66733f', '#357b88', '#332a45'][n], skin: ['#9cc06f', '#a9c79a', '#c2c79c', '#93c3b4', '#a99bc4'][n], hair: ['#5a4a2a', '#22262e', '#6b6356', '#e6e6e6', null][n], pants: '#2b2e3a' }), b = f.body;
+  const f = figure({ zombie: true, torn: false, body: ['#e0ac18', '#31508f', '#66733f', '#357b88', '#332a45'][n], skin: ['#9cc06f', '#a9c79a', '#c2c79c', '#93c3b4', '#a99bc4'][n], hair: ['#5a4a2a', '#22262e', '#4a3a2c', '#e6e6e6', null][n], pants: '#2b2e3a' }), b = f.body;
   const quack = (k, x, y, z, s) => k.at(x, y, z, d => { const c = '#ffd21f'; d.ball(0.36, c, 0, 0.3, 0, { scale: [0.95, 0.78, 1.2] }).ball(0.24, c, 0, 0.66, 0.24).cone(0.1, 0.22, '#ff8a1f', 0, 0.62, 0.53, { rot: [1.57, 0, 0] }); for (const u of [-1, 1]) d.ball(0.04, '#20242c', u * 0.11, 0.73, 0.43); }, undefined, s);
-  const bone = (k, x, y, z, l, rot) => k.at(x, y, z, o => { o.tube(0.05, 0.05, l, '#f3ecd6'); for (const u of [-1, 1]) for (const v of [-1, 1]) o.ball(0.075, '#f3ecd6', v * 0.06, u * l / 2, 0); }, rot);
+  // Les zombies tendent les bras devant eux : dans ce repère, posé sur la main, le haut est vraiment le haut et l'objet reste droit.
+  const held = fn => f.armR.at(0, -0.47, 0, fn, [1.42, 0, 0]);
+  if (n === 0) held(k => k.at(0, 0, 0.02, w => { // clé plate de responsable technique
+    w.soft(0.11, 0.66, 0.07, '#c3ccd1', 0, 0.26, 0, 0.03).box(0.045, 0.42, 0.075, '#8f9ba2', 0, 0.28, 0).ring(0.15, 0.06, '#c3ccd1', 0, 0.7, 0, { arc: 4.5, rot: [0, 0, 2.46] });
+  }, [0, 0, -0.18]));
   if (n === 0) { b.ring(0.5, 0.17, '#ffd21f', 0, 0.72, 0, { rot: [1.57, 0, 0] }); quack(b, 0, 0.7, 0.55, 0.55); f.head(h => quack(h, 0, 0.42, 0, 0.62)); }
-  if (n === 1) { // casque-micro et porte-voix
+  if (n === 1) { // casque-micro et mallette qui déborde de courrier
     f.head(h => { h.ring(0.48, 0.05, '#1c2226', 0, 0.03, 0, { arc: Math.PI }); for (const s of [-1, 1]) h.tube(0.15, 0.15, 0.12, '#1c2226', s * 0.47, -0.02, 0, { rot: [0, 0, 1.57] }); });
-    f.armR.tube(0.07, 0.3, 0.6, '#e8614d', 0, -0.75, 0, { rot: [Math.PI, 0, 0] }).tube(0.31, 0.31, 0.05, '#ffffff', 0, -1.05, 0).tube(0.04, 0.04, 0.2, '#20262b', 0, -0.5, 0.1);
+    held(k => {
+      for (const [x, y, a] of [[-0.21, -0.1, 0.3], [0.23, -0.12, -0.25]]) k.at(x, y, -0.01, e => { e.box(0.3, 0.24, 0.03, '#ffffff'); for (const s of [-1, 1]) e.box(0.17, 0.025, 0.035, '#3b5fa8', s * 0.07, 0.05, 0, { rot: [0, 0, s * 0.62] }); }, [0, 0, a]);
+      k.soft(0.82, 0.52, 0.2, '#8a4f2a', 0, -0.43, 0, 0.05).box(0.83, 0.035, 0.21, '#5d3219', 0, -0.33, 0); // corps et couvercle
+      for (const s of [-1, 1]) k.box(0.1, 0.12, 0.03, '#f0c53a', s * 0.24, -0.33, 0.105).box(0.05, 0.12, 0.05, '#3a2114', s * 0.13, -0.12, 0);
+      k.soft(0.32, 0.06, 0.07, '#3a2114', 0, -0.05, 0, 0.02);
+    });
   }
-  if (n === 2) { // barbe brune en pointe, moustache, os dans les cheveux et os rongé en main
-    f.head(h => { h.ball(0.3, '#4a3a2c', 0, -0.24, 0.16, { scale: [1.05, 0.85, 0.85] }).cone(0.2, 0.42, '#4a3a2c', 0, -0.5, 0.26, { rot: [Math.PI - 0.15, 0, 0] }).soft(0.32, 0.07, 0.08, '#4a3a2c', 0, -0.09, 0.4, 0.03).soft(0.16, 0.04, 0.05, '#e9dcc4', 0, -0.17, 0.42, 0.015); bone(h, 0, 0.46, 0, 0.85, [0, 0, 1.35]); });
-    bone(f.armR, 0, -0.6, 0.05, 0.75, [1.2, 0, 0]);
+  if (n === 2) { // barbe brune en pointe, moustache, os dans le chignon et os rongé en main
+    f.head(h => { h.ball(0.3, '#4a3a2c', 0, -0.24, 0.16, { scale: [1.05, 0.85, 0.85] }).cone(0.2, 0.42, '#4a3a2c', 0, -0.5, 0.26, { rot: [Math.PI - 0.15, 0, 0] }).soft(0.32, 0.07, 0.08, '#4a3a2c', 0, -0.09, 0.4, 0.03).soft(0.16, 0.04, 0.05, '#e9dcc4', 0, -0.17, 0.42, 0.015);
+      // chignon d'homme des cavernes, traversé par un os
+      h.ball(0.22, '#4a3a2c', 0, 0.52, -0.04, { scale: [1, 0.95, 1] }).tube(0.13, 0.15, 0.07, '#c8402f', 0, 0.4, -0.04); for (let i = 0; i < 5; i++) h.at(0, 0.64, -0.04, c => c.cone(0.09, 0.26, '#4a3a2c', 0, 0.13, 0), [i === 4 ? 0 : Math.sin(i * 1.57) * 0.75, 0, i === 4 ? 0 : Math.cos(i * 1.57) * 0.75]);
+      h.at(0, 0.54, 0.02, o => { o.tube(0.068, 0.068, 0.9, '#f3ecd6', 0, 0, 0); for (const u of [-1, 1]) for (const v of [-1, 1]) o.ball(0.1, '#f3ecd6', v * 0.085, u * 0.47, 0); }, [0, 0, 1.5]);
+    });
+    held(k => k.at(0, 0, 0.02, o => { // gros os brandi comme une massue
+      o.tube(0.085, 0.075, 0.85, '#f3ecd6', 0, 0.25, 0); for (const [y, r] of [[0.7, 0.14], [-0.19, 0.11]]) for (const s of [-1, 1]) o.ball(r, '#f3ecd6', s * r * 0.8, y, 0);
+    }, [0, 0, -0.2]));
   }
   if (n === 3) { // bonnet de nuit, lunettes rondes, barbe grise et tasse géante
     f.head(h => {
       h.ball(0.31, '#8b8f94', 0, -0.23, 0.15, { scale: [1.1, 0.8, 0.85] }).soft(0.17, 0.045, 0.05, '#5a2f2a', 0, -0.16, 0.42, 0.015);
       for (const s of [-1, 1]) h.ring(0.13, 0.024, '#1c2226', s * 0.155, 0.04, 0.42); h.box(0.07, 0.025, 0.03, '#1c2226', 0, 0.06, 0.45);
-      h.dome(0.475, '#5c6fc4', 0, 0.12, -0.02, 1.4).tube(0.49, 0.49, 0.12, '#eef1ff', 0, 0.16, -0.01).cone(0.3, 0.6, '#5c6fc4', -0.16, 0.62, -0.08, { rot: [-0.2, 0, 0.55] }).cone(0.15, 0.45, '#5c6fc4', -0.42, 0.68, -0.13, { rot: [0, 0, 1.9] }).ball(0.12, '#ffffff', -0.62, 0.57, -0.13);
+      h.dome(0.475, '#5c6fc4', 0, 0.12, -0.02, 1.4).tube(0.49, 0.49, 0.12, '#eef1ff', 0, 0.16, -0.01).tube(0.13, 0.32, 0.42, '#5c6fc4', -0.112, 0.543, -0.05, { rot: [0, 0, 0.55] }).ball(0.133, '#5c6fc4', -0.22, 0.72, -0.05).cone(0.13, 0.45, '#5c6fc4', -0.43, 0.642, -0.05, { rot: [0, 0, 1.93] }).ball(0.12, '#ffffff', -0.62, 0.57, -0.05);
     });
-    mug(f.armR, 0, -0.72, 0.06, '#ffffff', 2.6);
+    held(k => { // tasse bien droite, tenue par l'anse
+      k.tube(0.25, 0.22, 0.5, '#ffffff', -0.34, 0.03, 0.04).tube(0.255, 0.255, 0.05, '#e3e8ee', -0.34, 0.27, 0.04).tube(0.215, 0.215, 0.02, '#4a2916', -0.34, 0.295, 0.04).tube(0.242, 0.237, 0.1, '#e8872a', -0.34, 0.03, 0.04);
+      k.ring(0.14, 0.04, '#ffffff', -0.07, 0.03, 0.04);
+    });
   }
   if (n === 4) { // chauve, couronne de travers, cape et sceptre
     f.head(h => { h.ball(0.09, '#d9cfee', 0.16, 0.37, 0.18, { scale: [1.4, 0.4, 0.9] }); h.at(-0.13, 0.4, 0, c => { c.tube(0.25, 0.22, 0.13, '#f0c53a'); for (let i = 0; i < 6; i++) c.cone(0.07, 0.2, '#f0c53a', Math.cos(i * 1.047) * 0.21, 0.15, Math.sin(i * 1.047) * 0.21).ball(0.03, i % 2 ? '#ff4a5a' : '#5cc8ff', Math.cos(i * 1.047) * 0.21, 0.26, Math.sin(i * 1.047) * 0.21, { glow: true }); }, [0, 0, 0.32]); });
     b.at(0, 0.72, -0.12, k => k.tube(0.3, 0.6, 1.05, '#7a2748', 0, 0, -0.05, { scale: [1, 1, 0.55] }).tube(0.36, 0.36, 0.12, '#f3efe6', 0, 0.5, 0.06, { scale: [1, 1, 0.85] })); b.pill(0.33, 0.3, '#332a45', 0, 0.8, 0.09, { scale: [1, 1, 0.75] }).soft(0.09, 0.36, 0.05, '#c9a227', 0, 0.86, 0.33, 0.02);
-    f.armR.tube(0.035, 0.035, 1.5, '#f0c53a', 0, -0.5, 0.1, { rot: [1.5, 0, 0] }).ball(0.16, '#eee7d5', 0, -0.44, 0.92); for (const s of [-1, 1]) f.armR.ball(0.04, '#ff4a5a', s * 0.06, -0.58, 0.95, { glow: true });
+    held(k => { // sceptre tenu à la verticale, surmonté d'un crâne
+      k.tube(0.045, 0.045, 1.5, '#f0c53a', 0, 0, 0.02).ball(0.075, '#c9a227', 0, -0.76, 0.02).tube(0.075, 0.075, 0.2, '#7a2748', 0, 0, 0.02).tube(0.14, 0.07, 0.1, '#f0c53a', 0, 0.76, 0.02);
+      k.ball(0.19, '#f4eeda', 0, 0.96, 0.02).soft(0.2, 0.12, 0.2, '#f4eeda', 0, 0.83, 0.07, 0.03).box(0.03, 0.05, 0.02, '#3a3040', 0, 0.9, 0.205);
+      for (const s of [-1, 1]) k.ball(0.055, '#3a3040', s * 0.075, 0.97, 0.17).ball(0.028, '#ff4a5a', s * 0.075, 0.97, 0.215, { glow: true }).box(0.015, 0.08, 0.02, '#3a3040', s * 0.035, 0.81, 0.17);
+    });
   }
   return f;
 }

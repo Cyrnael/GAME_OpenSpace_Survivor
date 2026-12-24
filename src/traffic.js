@@ -1,15 +1,16 @@
 // Ce qui traverse la salle de temps en temps, et emporte tout sur son passage jusqu'au mur d'en face :
-// une rangée de chaises à roulettes au bureau (on se retrouve assis dessus), un transpalette à l'entrepôt (il pousse).
+// une rangée de chaises à roulettes au bureau (on se retrouve assis dessus ; trois chaises, un espace où s'abriter, trois chaises), un transpalette à l'entrepôt (il pousse).
 import { PLAYER, WORLD, ZOMBIES, clamp } from './shared.js';
 import { EVENT, running } from './events.js';
 import { MAPS } from './maps.js';
 
 export const RIDE = { wait: 0, go: 1, stop: 2, back: 3 };
-// half, side : demi-longueur et demi-largeur ; from : départ, au-delà du mur (négatif) ou devant ; hurt : part de la vie perdue par un joueur contre le mur.
+// half, side : demi-longueur et demi-largeur d'un groupe ; rows : centre de chaque groupe, en largeur ; from : départ, au-delà du mur (négatif) ou devant ; hurt : part de la vie perdue par un joueur contre le mur.
 export const RIDES = [
-  { key: 'chairs', half: 24, side: 60, from: 30, speed: 470, hold: 1.3, hurt: 0.2, seats: [-42, 0, 42] },
-  { key: 'truck', half: 62, side: 34, from: -82, speed: 430, hold: 1, hurt: 0.3, back: 0.6 },
+  { key: 'chairs', half: 24, side: 60, rows: [-126, 126], from: 30, speed: 470, hold: 1.3, hurt: 0.2, seats: [-168, -126, -84, 84, 126, 168] },
+  { key: 'truck', half: 62, side: 34, rows: [0], from: -82, speed: 430, hold: 1, hurt: 0.3, back: 0.6 },
 ];
+export const reach = kind => kind.side + Math.max(...kind.rows); // demi-largeur de tout le passage
 const WARN = 2.2, GAP = PLAYER.r * 2, ZOMBIE = { hurt: 0.6, stun: 1.2 };
 
 // Une fois par partie, et une seconde plus tard un peu plus d'une fois sur deux.
@@ -23,7 +24,7 @@ export const starting = (map, lane, dir) => dir > 0 ? RIDES[map].from : long(lan
 
 // Une allée au hasard, plus souvent là où se trouve un joueur.
 function pick(g, alive, lanes) {
-  const { side } = RIDES[g.map], clear = lanes.filter(l => !g.fallen.length || g.obstacles.every(f => l.axis === 'x' ? l.at + side <= f.y || l.at - side >= f.y + f.h : l.at + side <= f.x || l.at - side >= f.x + f.w)); // un rack tombé barre parfois le passage
+  const side = reach(RIDES[g.map]), clear = lanes.filter(l => !g.fallen.length || g.obstacles.every(f => l.axis === 'x' ? l.at + side <= f.y || l.at - side >= f.y + f.h : l.at + side <= f.x || l.at - side >= f.x + f.w)); // un rack tombé barre parfois le passage
   const busy = clear.filter(l => alive.some(p => Math.abs(p[other(l)] - l.at) < 260)), list = busy.length && g.random() < 0.75 ? busy : clear;
   return list[(g.random() * list.length) | 0];
 }
@@ -52,13 +53,14 @@ export function stepTraffic(g, alive, dt) {
     const seat = t.load.get(o);
     if (seat !== undefined && seat !== null) { o[along] = t.u; o[across] = lane.at + seat; return; } // déjà assis : on ne descend plus avant le mur
     t.load.delete(o);
-    const off = o[across] - lane.at, ahead = (o[along] - t.u) * dir, reach = half + r; // ahead : devant si positif
-    if (Math.abs(off) > side + r * 0.6 || ahead >= reach || ahead < -half - Math.abs(t.u - from)) return;
+    const at = kind.rows.reduce((a, b) => Math.abs(o[across] - lane.at - b) < Math.abs(o[across] - lane.at - a) ? b : a); // le groupe le plus proche
+    const off = o[across] - lane.at - at, ahead = (o[along] - t.u) * dir, front = half + r; // ahead : devant si positif
+    if (Math.abs(off) > side + r * 0.6 || ahead >= front || ahead < -half - Math.abs(t.u - from)) return;
     if (kind.seats) {
-      const taken = new Set(t.load.values()), free = kind.seats.filter(s => !taken.has(s)).sort((a, b) => Math.abs(a - off) - Math.abs(b - off))[0];
+      const taken = new Set(t.load.values()), free = kind.seats.filter(s => Math.abs(s - at) <= side && !taken.has(s)).sort((a, b) => Math.abs(a - at - off) - Math.abs(b - at - off))[0];
       if (free !== undefined) { t.load.set(o, free); o[along] = t.u; o[across] = lane.at + free; return; }
-    } else if (ahead < 0) { o[across] = clamp(lane.at + (off < 0 ? -1 : 1) * (side + r), r, wide - r); return; } // touché sur le côté : on est écarté
-    o[along] = clamp(t.u + dir * reach, r, size - r); t.load.set(o, null);
+    } else if (ahead < 0) { o[across] = clamp(lane.at + at + (off < 0 ? -1 : 1) * (side + r), r, wide - r); return; } // touché sur le côté : on est écarté
+    o[along] = clamp(t.u + dir * front, r, size - r); t.load.set(o, null);
   };
   for (const o of t.load.keys()) if (o.up ? !o.alive : o.hp <= 0) t.load.delete(o);
   for (const p of alive) if (p.alive) shove(p, PLAYER.r);

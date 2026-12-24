@@ -10,7 +10,7 @@ import { planRides, stepTraffic, carried, rideView } from './traffic.js';
 import { planGags, stepGags, stepBelts, glide, slips, wrapped, gagView } from './gags.js';
 import { openDice, stepDice, diceView } from './dice.js';
 import { BELT } from './belts.js';
-import { EVENT, running, firstDelay, stepEvents, onGuard, eventView } from './events.js';
+import { EVENT, DRILL, running, refuge, inFire, firstDelay, stepEvents, onGuard, eventView } from './events.js';
 
 const WEAPON_KEYS = UPGRADES.filter(u => u.weapon).map(u => u.key);
 const CELL = 40, GW = WORLD.w / CELL, GH = WORLD.h / CELL;
@@ -519,7 +519,7 @@ export class Game {
   }
 
   moveZombies(alive, dt) {
-    const grid = new Map(), blocked = this.shut ?? BLOCKED[this.map];
+    const grid = new Map(), blocked = this.shut ?? BLOCKED[this.map], area = refuge(this);
     for (const z of this.zombies) { const c = cellOf(z); grid.has(c) ? grid.get(c).push(z) : grid.set(c, [z]); }
     for (const z of this.zombies) {
       if (z.hp <= 0) continue;
@@ -530,7 +530,7 @@ export class Game {
       if (z.stun > this.time && !t.boss) continue;
       if (onGuard(z, gap)) continue;
       const acts = t.boss && this.bossActs(z, p, dt);
-      const speed = (t.boss ? t.speed : Math.min(PLAYER.speed * 0.95, t.speed * (1 + 0.04 * (this.wave - 1)))) * (z.slow > this.time ? (t.boss ? 0.75 : 0.45) : 1);
+      const speed = (t.boss ? t.speed : Math.min(PLAYER.speed * 0.95, t.speed * (1 + 0.04 * (this.wave - 1)))) * Math.min(z.slow > this.time ? (t.boss ? 0.75 : 0.45) : 1, area && inFire(area, z.x, z.y) ? DRILL.slow : 1);
       if (z.type === PALLET && (z.drop = (z.drop ?? 2) - dt) <= 0) {
         z.drop = TRAP.every;
         if (this.traps.length < TRAP.max) this.traps.push({ id: this.nextId++, x: z.x, y: z.y, arm: 0.8, life: TRAP.life });
