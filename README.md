@@ -6,7 +6,7 @@
 
 ## Jouer
 
-**[Télécharger la version Windows (v0.6)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.6.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
+**[Télécharger la version Windows (v0.7)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.7.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
 
 Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En multijoueur, les autres ouvrent dans leur navigateur l'adresse affichée, sans rien installer. La partie se lance quand tout le monde a coché « Prêt », et on peut aussi la rejoindre en cours. Le détail est dans [LISEZMOI.txt](LISEZMOI.txt).
 
@@ -20,6 +20,7 @@ Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En mu
 - **Zombies :** neuf sortes, dont la Palette vivante, la Zone blanche et les 5S, qui arrivent au fil des vagues.
 - **Son :** bruitages et musique créés par le jeu lui-même, avec volume réglable. La touche M coupe tout.
 - **But :** battre les cinq boss, un toutes les trois vagues.
+- **Fin de partie :** un tableau compare les joueurs et décerne huit titres, comme « Employé du mois » ou « En télétravail ».
 
 ## Soutenir le jeu
 
@@ -43,6 +44,9 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `src/weapons.js` | Les 15 armes |
 | `src/upgrades.js` | Noms, textes et niveaux des armes et des bonus |
 | `src/bosses.js` | Les cinq boss |
+| `src/jobs.js` | Les six métiers |
+| `src/maps.js` | Les deux cartes |
+| `src/awards.js` | Bilan de fin de partie et titres |
 | `src/shared.js` | Carte et réglages communs au serveur et au navigateur |
 | `src/room.js` | Joueurs connectés et messages |
 | `src/server.js` | Programme de l'hôte et connexion réseau |
@@ -51,6 +55,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.7 :** six métiers, un pouvoir ultime par arme, six nouveaux zombies, carte « entrepôt », sons et musique, tableau de fin avec huit titres, écran d'accueil et salle d'attente refaits, vie affichée sous le nom, type de carte affiché (arme, bonus passif ou soin).
 - **0.6 :** menu solo et multijoueur, salle d'attente avec « Prêt », pause en solo, difficulté adaptée au nombre de joueurs.
 - **0.5 :** une minute pour relever un joueur, vies de groupe, niveaux affichés sur les cartes, cadre doré au niveau ultime, donuts limités à une minute, nouveaux détails sur deux boss.
 - **0.4.3 :** le premier boss s'appelle maintenant Bruno COIN-COIN.

@@ -24,7 +24,7 @@
   <p id="timer"></p>
 </section>
 <main id="panel" class="home">
-  <h1>Open Space Survivor</h1>
+  <h1 id="heading">Open Space Survivor</h1>
   <form id="join">
     <canvas id="scene" aria-hidden="true"></canvas>
     <div id="desk">
@@ -49,15 +49,20 @@
   </form>
   <section id="lobby" hidden>
     <p id="result" hidden></p>
-    <div id="team-room">
-      <ul id="roster"></ul>
-      <div id="invite"><p>Tes collègues ouvrent cette adresse dans leur navigateur, sur le même réseau :</p><div id="urls"></div></div>
+    <div id="board" hidden></div>
+    <div id="room">
+      <div id="team-room">
+        <h2>L'équipe <span id="count"></span></h2>
+        <ul id="roster"></ul>
+        <div id="invite"><p>Pour rejoindre, tes collègues ouvrent cette adresse sur le même réseau :</p><div id="urls"></div></div>
+      </div>
+      <div id="job-slot"></div>
     </div>
-    <div id="job-slot"></div>
-    <label id="ready-box"><input type="checkbox" id="ready"> Prêt</label>
-    <button id="start"></button>
-    <p id="waiting" role="status"></p>
-    <button id="leave" class="plain">Retour au menu</button>
+    <div id="go">
+      <label id="ready-box"><input type="checkbox" id="ready"> <span id="ready-text"></span></label>
+      <button id="start"><strong id="start-text"></strong><span id="waiting" role="status"></span></button>
+    </div>
+    <div id="foot"><button id="leave" type="button">Retour au menu</button><button id="swap" type="button" hidden></button></div>
   </section>
 </main>
 <dialog id="rules" aria-labelledby="rules-title">

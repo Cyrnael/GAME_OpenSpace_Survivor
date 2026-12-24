@@ -8,6 +8,7 @@ import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
 import { JOBS } from '../src/jobs.js';
 import { MAPS } from '../src/maps.js';
 import { createSound } from '../public/sound.js';
+import { award, STATS, TITLES } from '../src/awards.js';
 import { DEVICE } from '../src/devices.js';
 
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
@@ -151,6 +152,26 @@ test('les deux cartes : tout le sol est accessible, même pour le plus gros boss
   while (g.phase === 'play' && g.time < 1500) { if (g.choice) for (const id of [...g.choice.offers.keys()]) g.pick(id, 0); for (const p of g.players.values()) flee(g, p); g.step(1 / 30); }
   expect(g.phase).toBe('over'); expect(g.wave).toBeGreaterThan(2);
 }, 30000);
+
+test('bilan de fin : chaque action est comptée pour le bon joueur', () => {
+  const [g, a, b, run] = calm(); const of = p => { const phase = g.phase; g.phase = 'over'; g.board = null; const row = g.snapshot().board.find(r => r[0] === p.id).slice(4); g.phase = phase; return Object.fromEntries(STATS.map((s, i) => [s.key, row[i]])); };
+  g.hit({ type: 0, x: 0, y: 0, hp: 30 }, 100, a); expect(of(a)).toMatchObject({ kills: 1, damage: 30, boss: 0 }); // pas plus que la vie du zombie
+  g.hit({ type: FIRST_BOSS, x: 0, y: 0, hp: 500 }, 100, b); expect(of(b)).toMatchObject({ kills: 0, damage: 100, boss: 100 });
+  g.gems = [{ id: 1, x: a.x, y: a.y, v: 6 }]; a.hp = 40; g.donuts = [{ id: 2, x: a.x, y: a.y, life: 60 }]; run(0.1); expect(of(a)).toMatchObject({ notes: 1, donuts: 1 });
+  g.hurt(b, 1e4); expect(of(b)).toMatchObject({ downs: 1, taken: 100 }); b.x = a.x + 30; b.y = a.y; run(3); expect(b.alive).toBe(true); expect(of(a).revives).toBe(1); expect(of(b).revives).toBe(0);
+  g.removePlayer(1); const back = g.addPlayer(9, 'A', 0); expect(of(back)).toMatchObject({ kills: 1, revives: 1 }); // reconnexion
+  expect(g.snapshot().board).toBe(undefined); g.phase = 'over'; const before = g.snapshot().board.length; g.addPlayer(10, 'Tard', 2); expect(g.snapshot().board.length).toBe(before); g.start(); expect(g.board).toBe(null); expect(back.stats.damage).toBe(0);
+});
+
+test('les huit titres vont à ceux qui les méritent', () => {
+  const row = (kills, damage, boss, revives, downs, notes, donuts, taken) => ({ kills, damage, boss, revives, downs, notes, donuts, taken }), names = rows => award(rows).map(l => l.map(t => t.name));
+  expect(TITLES.length).toBe(8);
+  expect(names([row(90, 900, 10, 0, 0, 5, 1, 50), row(40, 500, 80, 1, 3, 9, 0, 300), row(10, 100, 5, 4, 1, 2, 3, 20)])).toEqual([
+    ['Employé du mois'], ['Tueur de réunions', 'En arrêt maladie', 'Collectionneur de post-it'], ['Sauveteur secouriste du travail', 'Pause goûter', 'Zéro accident du travail', 'En télétravail']]);
+  expect(names([row(5, 5, 5, 5, 5, 5, 5, 5)])).toEqual([[]]); // solo
+  expect(names([row(3, 1, 0, 0, 0, 0, 0, 9), row(3, 1, 0, 0, 0, 0, 0, 9)])).toEqual([[], []]); // rien ne les départage
+  expect(names([row(9, 1, 0, 2, 0, 0, 0, 0), row(1, 1, 0, 2, 0, 0, 0, 5), row(2, 1, 0, 0, 0, 0, 0, 5)])[1]).toContain('Sauveteur secouriste du travail'); // égalité : au moins titré
+});
 
 test('un donut disparaît au bout d’une minute', () => {
   const [g, , , run] = calm(); g.donuts = [{ id: 9, x: 300, y: 1000, life: 60 }];

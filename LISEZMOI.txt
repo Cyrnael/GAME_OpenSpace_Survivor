@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.6
+OPEN SPACE SURVIVOR : version 0.7
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -29,8 +29,8 @@ Un boss arrive toutes les 3 vagues. Battez les cinq pour gagner la partie.
 Les cercles rouges au sol annoncent une attaque : sortez-en vite.
 
 SON
-En bas à droite : couper le son (ou touche M), régler le volume, couper la
-musique seule. Chacun règle le sien, et le jeu s'en souvient.
+En haut à droite dans les menus, en bas à droite pendant la partie : couper le
+son (ou touche M), régler le volume, couper la musique seule. Chacun règle le sien, et le jeu s'en souvient.
 
 CARTES
 Deux cartes au choix : l'open space et l'entrepôt. À plusieurs, elle se choisit
@@ -52,6 +52,11 @@ Chacun choisit son métier avant la partie. Plusieurs joueurs peuvent avoir le m
 - Commercial : ramasse deux fois plus loin. Commence avec le bon de livraison.
 - Chef de projet : 20 % de dégâts en plus. Commence avec le tampon.
 - Manager : les collègues dans son cercle font 15 % de dégâts en plus. Drone.
+
+FIN DE PARTIE
+Un tableau montre les zombies éliminés, les dégâts et les collègues relevés par
+chacun. À plusieurs, huit titres sont à gagner, de « Employé du mois » à
+« En télétravail ».
 
 ÇA NE MARCHE PAS ?
 La page ne s'ouvre pas chez les autres : le pare-feu ou le Wi-Fi bloque la

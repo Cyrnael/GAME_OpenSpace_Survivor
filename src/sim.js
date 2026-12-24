@@ -5,6 +5,7 @@ import { fire, moveDevices, moveBullets, deviceView } from './weapons.js';
 import { UPGRADES, UP, MAX_WEAPONS } from './upgrades.js';
 import { JOBS, AURA } from './jobs.js';
 import { MAPS } from './maps.js';
+import { STATS, noStats } from './awards.js';
 
 const CELL = 40, GW = WORLD.w / CELL, GH = WORLD.h / CELL;
 const MAX_ZOMBIES = 250;
@@ -48,7 +49,7 @@ export class Game {
 
   clear() {
     this.zombies = []; this.bullets = []; this.gems = []; this.devices = []; this.rings = []; this.fx = []; this.donuts = [];
-    this.lives = 0; this.gone = new Map();
+    this.lives = 0; this.gone = new Map(); this.tally = new Map(); this.board = null;
     this.shots = []; this.zones = []; this.traps = []; this.boss = null; this.won = false;
     this.level = 1; this.xp = 0; this.pending = 0; this.choice = null;
     this.wave = 0; this.waveLeft = 0; this.toSpawn = 0; this.spawnIn = 0; this.spawnGap = 1;
@@ -72,17 +73,20 @@ export class Game {
     // Se reconnecter ne redonne pas de vie : on revient dans l'état où l'on était parti.
     const left = this.gone.get(name);
     if (left) { this.gone.delete(name); Object.assign(p, left); }
+    const [kills, stats] = this.tally.get(name) ?? [0, noStats()];
+    p.kills = kills; p.stats = stats; this.tally.delete(name);
     return p;
   }
 
   removePlayer(id) {
     const q = this.players.get(id);
+    if (q && this.phase === 'play') this.tally.set(q.name, [q.kills, q.stats]); // son bilan l'attend s'il revient
     if (q && !q.alive && this.phase === 'play') this.gone.set(q.name, { x: q.x, y: q.y, hp: 0, alive: false, dead: q.dead, down: q.down });
     this.players.delete(id); this.choice?.offers.delete(id); if (!this.players.size) { this.phase = 'lobby'; this.clear(); } }
 
   reset(p) {
     p.up = new Array(UPGRADES.length).fill(0); p.up[UP[JOBS[p.job].weapon]] = JOBS[p.job].level ?? 1;
-    p.cd = {}; p.beams = []; p.boost = 1; p.jam = false; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0;
+    p.cd = {}; p.beams = []; p.boost = 1; p.jam = false; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
     this.place(p);
   }
 
@@ -273,8 +277,10 @@ export class Game {
 
   hurt(p, dmg) {
     if (p.safe > this.time) return;
-    p.hp -= dmg * HARM[this.team - 1] * (MAPS[this.map].harm ?? 1);
-    if (p.hp <= 0) { p.hp = 0; p.alive = false; p.down = DOWN_TIME; p.revive = 0; }
+    const loss = dmg * HARM[this.team - 1] * (MAPS[this.map].harm ?? 1);
+    p.stats.taken += Math.min(p.hp, loss);
+    p.hp -= loss;
+    if (p.hp <= 0) { p.stats.downs++; p.hp = 0; p.alive = false; p.down = DOWN_TIME; p.revive = 0; }
   }
 
   // Projectiles des boss, colis piégés et zones annoncées au sol.
@@ -363,7 +369,7 @@ export class Game {
       if ((o.life -= dt) <= 0) return false;
       const p = nearest(o, alive.filter(q => q.alive && q.hp < q.maxHp), 34);
       if (!p) return true;
-      p.hp = Math.min(p.maxHp, p.hp + DONUT.heal);
+      p.hp = Math.min(p.maxHp, p.hp + DONUT.heal); p.stats.donuts++;
       this.fx.push(['h', Math.round(p.x), Math.round(p.y), DONUT.heal]);
       return false;
     });
@@ -373,7 +379,7 @@ export class Game {
       const d = Math.hypot(p.x - g.x, p.y - g.y);
       if (alive.some(q => Math.hypot(q.x - g.x, q.y - g.y) < 80 * (1 + 0.5 * q.up[UP.badge]) * (JOBS[q.job].reach ?? 1))) g.fly = true;
       if (!g.fly) return true;
-      if (d < 22) { this.xp += g.v; return false; }
+      if (d < 22) { this.xp += g.v; p.stats.notes++; return false; }
       const m = Math.min(d, 520 * dt);
       g.x += (p.x - g.x) / d * m; g.y += (p.y - g.y) / d * m;
       return true;
@@ -386,10 +392,10 @@ export class Game {
     const all = [...this.players.values()];
     for (const p of all) {
       if (p.alive || p.dead) continue;
-      const helpers = all.filter(o => o.alive && Math.hypot(o.x - p.x, o.y - p.y) < REVIVE.range).reduce((n, o) => n + (JOBS[o.job].revive ?? 1), 0);
+      const near = all.filter(o => o.alive && Math.hypot(o.x - p.x, o.y - p.y) < REVIVE.range), helpers = near.reduce((n, o) => n + (JOBS[o.job].revive ?? 1), 0);
       if (helpers) p.revive += helpers * dt / REVIVE.time;
       else { p.revive = Math.max(0, p.revive - dt / REVIVE.time); p.down -= dt; }
-      if (p.revive >= 1) this.stand(p);
+      if (p.revive >= 1) { this.stand(p); for (const o of near) o.stats.revives++; }
       else if (p.down <= 0) {
         p.dead = true; p.revive = 0;
         this.fx.push(['x', p.id]);
@@ -418,7 +424,9 @@ export class Game {
       if (!(z.missAt > this.time)) { z.missAt = this.time + 0.5; this.fx.push(['m', Math.round(z.x), Math.round(z.y)]); }
       return;
     }
-    z.hp -= dmg * (1 + 0.12 * p.up[UP.overtime]) * (JOBS[p.job].damage ?? 1) * p.boost;
+    const loss = dmg * (1 + 0.12 * p.up[UP.overtime]) * (JOBS[p.job].damage ?? 1) * p.boost, real = Math.min(z.hp, loss);
+    p.stats.damage += real; if (type.boss) p.stats.boss += real;
+    z.hp -= loss;
     if (z.hp > 0) return;
     if (type.reboot && !z.rose) { // le terminal redémarre une fois, avec la moitié de sa vie
       z.rose = true; z.hp = z.max / 2; z.down = this.time + type.reboot; z.stun = Math.max(z.stun ?? 0, z.down);
@@ -532,6 +540,8 @@ export class Game {
       lvl: this.level, xp: r(Math.min(1, this.xp / this.xpNeeded()) * 100), orbit: r(this.time * ORBIT.speed * 100) / 100,
       p: [...this.players.values()].map(p => [p.id, r(p.x), r(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0]),
       z: this.zombies.map(z => [z.id, r(z.x), r(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.down > this.time ? 4 : z.stun > this.time ? 2 : z.slow > this.time ? 3 : 0, z.s ?? 0]),
+      // Bilan figé à la fin : ceux qui arrivent ou partent ensuite n'y changent rien.
+      board: this.phase === 'over' ? this.board ??= [...this.players.values()].map(p => [p.id, p.name, p.color, p.job, ...STATS.map(({ key }) => r(key === 'kills' ? p.kills : p.stats[key]))]) : undefined,
       won: this.won, lives: this.lives, boss: this.boss && [this.boss.type - FIRST_BOSS, Math.ceil(Math.max(0, this.boss.hp / this.boss.max) * 100)],
       h: this.shots.map(s => [s.id, r(s.x), r(s.y), r(s.a * 100) / 100, s.kind]),
       w: this.zones.map(q => [q.id, r(q.x), r(q.y), q.r, r(q.left * 100) / 100]),

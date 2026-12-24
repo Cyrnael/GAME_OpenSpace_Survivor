@@ -6,10 +6,11 @@ import { DEVICE } from '../src/devices.js';
 import { UPGRADES, UP, describe, isUltimate } from '../src/upgrades.js';
 import { JOBS, AURA, validJob } from '../src/jobs.js';
 import { MAPS, validMap } from '../src/maps.js';
+import { STATS, award } from '../src/awards.js';
 
 const $ = id => document.getElementById(id);
 const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
-let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false, job = 0, map = 0;
+let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false, job = 0, map = 0, setup = false;
 let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [], fx = [], picking = false;
 
 // --- Connexion -------------------------------------------------------------
@@ -49,7 +50,7 @@ function receive(m) {
   listen(s, prev, me);
   snaps.push(s);
   if (snaps.length > 30) snaps.shift();
-  if (m.phase !== phase || !prev) { phase = m.phase; mine = null; if (phase === 'play') document.activeElement?.blur(); renderLobby(); }
+  if (m.phase !== phase || !prev) { phase = m.phase; setup = false; mine = null; if (phase === 'play') document.activeElement?.blur(); renderLobby(); }
   const p = s.P.get(me);
   if (p) {
     if (p[3] < lastHp) shake = 7;
@@ -76,30 +77,60 @@ function person(id) {
 }
 function renderLobby() {
   $('join').hidden = joined; $('lobby').hidden = !joined;
-  $('panel').hidden = phase === 'play' && joined; $('hud').hidden = !joined || phase === 'lobby';
+  $('panel').hidden = phase === 'play' && joined; $('hud').hidden = !joined || phase !== 'play';
   const solo = mode === 'solo', all = [...roster.values()], waited = all.filter(r => !r.ready).map(r => r.name), again = phase === 'over';
+  $('heading').textContent = !joined ? 'Open Space Survivor' : !again ? "Salle d'attente" : snaps.at(-1)?.won ? 'Victoire !' : 'Fin de partie';
   $('team-room').hidden = $('ready-box').hidden = solo;
+  $('board').hidden = !again || setup; $('room').hidden = again && !setup;
+  $('swap').hidden = !again; $('swap').textContent = setup ? 'Revoir le tableau' : 'Changer de métier ou de carte';
+  $('count').textContent = `${all.length} sur 8`;
   $('roster').replaceChildren(...[...roster.keys()].map(id => {
     const li = person(id), tag = document.createElement('span'), ok = roster.get(id).ready, role = document.createElement('span');
-    role.className = 'role'; role.textContent = JOBS[roster.get(id).job].name; li.append(role);
+    role.className = 'role'; role.textContent = JOBS[roster.get(id).job].name; li.querySelector('.dot').replaceWith(face(roster.get(id).job, roster.get(id).color)); li.append(role);
     tag.className = ok ? 'tag ok' : 'tag'; tag.textContent = ok ? 'Prêt' : 'En attente'; li.append(tag);
     return li;
   }));
   // Le choix du métier suit le joueur : écran d'accueil, puis lobby et écran de fin.
   const slot = $(joined ? 'job-slot' : 'picks');
   if (!slot.contains($('job'))) { slot.append($('job'), $('map')); (joined ? $('job') : $('info-home')).append($('job-info')); }
-  $('panel').classList.toggle('home', !joined);
   for (const radio of $('maps').querySelectorAll('input')) radio.checked = +radio.value === map;
-  $('ready').checked = !!roster.get(me)?.ready;
+  $('ready').checked = !!roster.get(me)?.ready; $('ready-text').textContent = $('ready').checked ? 'Prêt !' : 'Je suis prêt';
   $('start').disabled = !solo && waited.length > 0;
   $('waiting').textContent = solo ? '' : waited.length ? `On attend : ${waited.join(', ')}.` : 'Tout le monde est prêt.';
   $('urls').replaceChildren(...(urls.length ? urls : [location.origin]).map(u => Object.assign(document.createElement('div'), { textContent: u })));
   const s = snaps.at(-1);
-  $('result').hidden = !again; $('start').textContent = again ? 'Rejouer' : 'Lancer la partie';
+  $('result').hidden = !again; $('start-text').textContent = again ? 'Rejouer' : 'Lancer la partie';
   if (phase === 'over' && s) {
     const k = s.p.reduce((n, p) => n + p[6], 0);
-    $('result').textContent = s.won ? `Victoire ! ${BOSSES.at(-1).name} est battu et ${MAPS[map].saved}. En ${clock(s.time)}, l'équipe a éliminé ${k} zombies.` : `L'équipe a tenu ${clock(s.time)}, jusqu'à la vague ${s.wave} et au niveau ${s.lvl}. Elle a éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
+    $('result').textContent = s.won ? `${BOSSES.at(-1).name} est battu et ${MAPS[map].saved}. En ${clock(s.time)}, ${solo ? 'tu as' : "l'équipe a"} éliminé ${k} zombies.` : `${solo ? 'Tu as' : "L'équipe a"} tenu ${clock(s.time)}, jusqu'à la vague ${s.wave} et au niveau ${s.lvl}. ${solo ? 'Tu as' : 'Elle a'} éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
+    if (s.board) scores(s.board);
   }
+}
+// Petit portrait d'un joueur, à sa couleur et dans la tenue de son métier.
+function face(job, color) {
+  const c = el('canvas', 'face'), main = g; c.width = c.height = 96;
+  g = c.getContext('2d'); employee2d(51, 55, 29, color, job, 0, true); g = main;
+  return c;
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+// Tableau de fin : une ligne par joueur avec ses titres ; seul, tous les compteurs sans titre.
+function scores(board) {
+  const num = n => n.toLocaleString('fr-FR'), rows = board.map(([id, name, color, job, ...v]) => ({ id, name, color, job, ...Object.fromEntries(STATS.map((s, i) => [s.key, v[i]])) }));
+  if (mode === 'solo') {
+    const list = el('dl', 'tiles');
+    for (const { key, label } of STATS) if (key !== 'revives' && key !== 'downs') { const box = el('div'); box.append(el('dt', '', label), el('dd', '', num(rows[0][key]))); list.append(box); }
+    return $('board').replaceChildren(list);
+  }
+  const won = award(rows), table = el('table'), head = el('tr'), body = el('tbody'), top = el('thead'), shown = [['kills', 'Zombies'], ['damage', 'Dégâts'], ['revives', 'Relevés']];
+  for (const t of ['Joueur', 'Titres', ...shown.map(s => s[1])]) { const th = el('th', '', t); th.scope = 'col'; head.append(th); }
+  for (const [r, titles] of rows.map((r, i) => [r, won[i]]).sort((a, b) => b[0].kills - a[0].kills)) {
+    const tr = el('tr', r.id === me ? 'mine' : ''), who = el('th'), box = el('div', 'who'), names = el('div'), list = el('td', 'titles');
+    who.scope = 'row'; names.append(el('span', 'nm', r.name + (r.id === me ? ' (toi)' : '')), el('span', 'role', JOBS[r.job].name)); box.append(face(r.job, COLORS[r.color]), names); who.append(box);
+    for (const t of titles) { const chip = el('span', 'title'); chip.append(el('b', '', t.name), `${t.why} (${num(r[t.stat])})`); list.append(chip); }
+    tr.append(who, list, ...shown.map(([key, label]) => { const td = el('td', 'num', num(r[key])); td.dataset.label = label; return td; }));
+    body.append(tr);
+  }
+  top.append(head); table.append(top, body); $('board').replaceChildren(table);
 }
 const clock = t => `${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')} s`;
 // Annonces : vie gagnée (+), joueur mort (x), joueur revenu (r).
@@ -224,6 +255,7 @@ $('join').onsubmit = e => {
 };
 $('ready').onchange = e => { e.target.blur(); send({ t: 'ready', on: e.target.checked }); };
 $('start').onclick = e => { e.target.blur(); send({ t: 'start' }); };
+$('swap').onclick = () => { setup = !setup; renderLobby(); };
 $('leave').onclick = $('quit').onclick = () => goHome();
 $('rules-open').onclick = () => $('rules').showModal();
 $('resume').onclick = () => send({ t: 'pause', on: false });
