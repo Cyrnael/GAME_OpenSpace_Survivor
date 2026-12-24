@@ -4,6 +4,7 @@ export const VERSION = version;
 // Code commun au serveur et au navigateur : carte, réglages, déplacements.
 import { BOSSES } from './bosses.js';
 
+export const TICK = 1 / 30; // durée d'un pas de jeu, en secondes
 export const WORLD = { w: 2400, h: 1600 };
 export const MAX_PLAYERS = 8;
 export const PLAYER = { r: 16, speed: 210, hp: 100 };

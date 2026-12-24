@@ -1,4 +1,4 @@
-import { VERSION, WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, moveCircle, clamp } from '../src/shared.js';
+import { VERSION, TICK, WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, moveCircle, clamp } from '../src/shared.js';
 import { BOSSES } from '../src/bosses.js';
 import { icon } from './icons.js';
 import { hear, listen, silence } from './audio.js';
@@ -46,7 +46,7 @@ function receive(m) {
   if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lastMove = ''; }
   if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; renderLobby(); }
   if (m.t !== 's') return;
-  const s = { at: performance.now(), ...m, P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d) };
+  const s = { ...m, at: clockAt(m.n, performance.now()), P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d) };
   for (const f of m.f) if (!news(f)) fx.push({ f, life: f[0] === 'h' ? 0.9 : 0.3 });
   for (const [x, y, r, danger] of m.e) rings.push({ x, y, r, danger, life: 0.35 });
   const prev = snaps.at(-1);
@@ -57,16 +57,23 @@ function receive(m) {
   if (m.phase !== phase || !prev) { phase = m.phase; setup = false; mine = null; if (phase === 'play') document.activeElement?.blur(); renderLobby(); }
   const p = s.P.get(me);
   if (p) {
-    if (p[3] < lastHp) shake = 7;
+    if (lastHp - p[3] >= 8 && !calm.matches) shake = 1; // seulement pour les gros coups
     lastHp = p[3];
     if (!mine || !p[4] || Math.hypot(mine.x - p[1], mine.y - p[2]) > 90) mine = { x: p[1], y: p[2] };
-    mine.sx = p[1]; mine.sy = p[2]; mine.alive = !!p[4]; mine.speed = p[7];
+    mine.sx = p[1]; mine.sy = p[2]; mine.seen = s.at; mine.alive = !!p[4]; mine.speed = p[7];
   }
   if (m.phase !== 'play') met.clear();
   else for (const z of m.z) if (ZOMBIES[z[3]].hint && !met.has(z[3])) { met.add(z[3]); announce(`${ZOMBIES[z[3]].name} : ${ZOMBIES[z[3]].hint}`); }
   picking = !!m.c;
   if (paused !== m.paused) { paused = m.paused; $('pause').hidden = !paused; if (paused) $('resume').focus(); else document.activeElement?.blur(); }
   hud(s); choice(s);
+}
+// Heure d'un état du jeu, d'après l'horloge de l'hôte. Les messages arrivent par à-coups : s'y fier ferait trembler l'image.
+let lag = null;
+function clockAt(n, now) {
+  const t = n * TICK * 1000, gap = now - t;
+  lag = lag === null || Math.abs(gap - lag) > 300 ? gap : lag + (gap - lag) * 0.03;
+  return t;
 }
 const index = a => new Map(a.map(e => [e[0], e]));
 
@@ -395,16 +402,18 @@ const floors = MAPS.map(m => paintFloor(m.obstacles, GROUND[m.key]));
 
 // --- Qualité de l'image ------------------------------------------------------
 // auto : figurines 3D, allégées tout seul si l'ordinateur peine. flat : affichage 2D, aussi utilisé quand la 3D manque.
+let still = 0, frozen = ''; // image figée pendant les pauses, voir frame3d
 const LEVELS = { belle: 2, legere: 1, mini: 0 };
-let world = null, flat = true, quality = localStorage.getItem('image') ?? 'auto', autoLevel = +(localStorage.getItem('image-auto') ?? 2), pace = 0, paceTime = 0;
+let world = null, flat = true, quality = localStorage.getItem('image') ?? 'auto', autoLevel = +(localStorage.getItem('image-auto') ?? NaN), pace = 0, paceTime = 0, late = 0;
 if (!['auto', '2d', ...Object.keys(LEVELS)].includes(quality)) quality = 'auto';
 function setImage(q) {
-  quality = q; pace = paceTime = 0;
-  let level = q === '2d' ? -1 : LEVELS[q] ?? autoLevel;
+  frozen = ''; quality = q; pace = late = 0; paceTime = -1000; // la première seconde sert à tout charger
+  let level = q === '2d' ? -1 : LEVELS[q] ?? (Number.isNaN(autoLevel) ? 2 : autoLevel);
   if (level >= 0 && !world) {
     try { world = createWorld($('gl'), GROUND); $('gl').addEventListener('webglcontextlost', () => { flat = true; refreshImage(); }); }
     catch (e) { console.warn('Affichage 3D indisponible :', e.message); level = -1; for (const o of $('image').options) o.disabled = o.value !== '2d'; }
   }
+  if (q === 'auto' && world && Number.isNaN(autoLevel)) level = autoLevel = world.advice; // selon la carte graphique
   flat = level < 0; if (!flat) { world.setQuality(level); world.resize(innerWidth, innerHeight, devicePixelRatio || 1); }
   $('image').value = !world || (flat && q !== 'auto') ? '2d' : q; $('gl').hidden = flat;
 }
@@ -414,13 +423,15 @@ function refreshImage() {
   for (const [i, c] of [...document.querySelectorAll('#maps canvas')].entries()) if (flat) c.getContext('2d').drawImage(floors[i], 0, 0, c.width, c.height); else world.thumb(c, i);
   if (joined) renderLobby();
 }
-$('image').onchange = () => { localStorage.setItem('image', $('image').value); autoLevel = 2; localStorage.removeItem('image-auto'); setImage($('image').value); refreshImage(); $('image').blur(); };
-// Mesure la fluidité pendant la partie ; après trois secondes trop lentes, descend d'un cran.
+$('image').onchange = () => { localStorage.setItem('image', $('image').value); autoLevel = NaN; localStorage.removeItem('image-auto'); setImage($('image').value); refreshImage(); $('image').blur(); };
+// Mesure la fluidité pendant la partie ; après une seconde et demie trop lente, descend d'un cran.
 function watchPace(ms) {
   if (quality !== 'auto' || flat || document.hidden || ms > 1000) return;
-  pace++; paceTime += ms;
-  if (paceTime < 3000) return;
-  const slow = paceTime / pace > (autoLevel ? 36 : 60); pace = paceTime = 0;
+  if ((paceTime += ms) < 0) return;
+  pace++; if (ms > 40) late++;
+  if (paceTime < 1500) return;
+  // Trop lent : moins de 45 images par seconde, ou trop d'à-coups. Au dernier cran avant la 2D, moins de 25.
+  const slow = autoLevel ? paceTime / pace > 22 || late / pace > 0.1 : paceTime / pace > 40; pace = paceTime = late = 0;
   if (!slow) return;
   autoLevel--; localStorage.setItem('image-auto', autoLevel); setImage('auto');
   if (flat) refreshImage();
@@ -787,18 +798,20 @@ function home3d(t, size) {
 function frame(now) {
   requestAnimationFrame(frame);
   if (!joined) home(now);
-  if (joined && phase === 'play' && !picking && !paused) watchPace(now - prevT); else pace = paceTime = 0;
-  const dt = Math.min(0.05, (now - prevT) / 1000); prevT = now;
-  const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+  if (joined && phase === 'play' && !picking && !paused) watchPace(now - prevT); else { pace = late = 0; paceTime = -1000; }
+  const real = Math.min(0.25, (now - prevT) / 1000), dt = Math.min(0.05, real); prevT = now;
+  const dpr = Math.min(devicePixelRatio || 1, flat ? 2 : 1.5), W = innerWidth, H = innerHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
 
   // Son propre personnage bouge tout de suite, puis se recale sur l'hôte.
   if (mine?.alive && phase !== 'over' && !picking && !paused) {
-    moveCircle(mine, dir.x * mine.speed * dt, dir.y * mine.speed * dt, PLAYER.r, MAPS[map].obstacles);
-    const pull = 1 - Math.exp(-dt * (dir.x || dir.y ? 3 : 10));
-    mine.x += (mine.sx - mine.x) * pull; mine.y += (mine.sy - mine.y) * pull;
+    for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); moveCircle(mine, dir.x * mine.speed * t, dir.y * mine.speed * t, PLAYER.r, MAPS[map].obstacles); }
+    // La position de l'hôte est prolongée jusqu'à maintenant : sans cela, elle avance par bonds et la caméra tremble.
+    const pull = 1 - Math.exp(-real * (dir.x || dir.y ? 2 : 8)), age = clamp((now - lag - mine.seen) / 1000, 0, 0.15), to = { x: mine.sx, y: mine.sy };
+    moveCircle(to, dir.x * mine.speed * age, dir.y * mine.speed * age, PLAYER.r, MAPS[map].obstacles);
+    mine.x += (to.x - mine.x) * pull; mine.y += (to.y - mine.y) * pull;
   }
-  const at = now - DELAY;
+  const at = now - lag - DELAY;
   let i = snaps.length - 1;
   while (i > 0 && snaps[i - 1].at > at) i--;
   const b = snaps[i], a = snaps[i - 1] ?? b, k = b && b !== a ? clamp((at - a.at) / (b.at - a.at), 0, 1) : 1;
@@ -806,12 +819,13 @@ function frame(now) {
   // Un joueur à terre suit un collègue encore debout.
   let eye = mine ?? { x: WORLD.w / 2, y: WORLD.h / 2 };
   if (mine && !mine.alive && b) { const q = b.p.find(p => p[4]); if (q) { const [x, y] = lerpMap(a.P, [0, q], k, q[0]); eye = { x, y }; } }
-  if (!flat) return frame3d({ W, H, dpr, eye, b, a, k, now, dt });
+  // Secousse douce après un gros coup : un petit balancement qui s'éteint, pas un tremblement.
+  shake = Math.max(0, shake - dt * 3); const sway = [Math.sin(now / 28) * shake * shake * 4, Math.cos(now / 35) * shake * shake * 3];
+  if (!flat) return frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt });
   const zoom = Math.max(0.6, Math.min(1.5, Math.max(W / 1350, H / 800)));
   const vw = W / zoom, vh = H / zoom;
   const cam = (v, half, size) => size < half * 2 ? size / 2 : clamp(v, half - 30, size - half + 30);
-  shake = Math.max(0, shake - dt * 30);
-  const ox = vw / 2 - cam(eye.x, vw / 2, WORLD.w) + (Math.random() - 0.5) * shake, oy = vh / 2 - cam(eye.y, vh / 2, WORLD.h) + (Math.random() - 0.5) * shake;
+  const ox = vw / 2 - cam(eye.x, vw / 2, WORLD.w) + sway[0], oy = vh / 2 - cam(eye.y, vh / 2, WORLD.h) + sway[1];
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#20262b'; g.fillRect(0, 0, cv.width, cv.height);
   const z = zoom * dpr;
   g.setTransform(z, 0, 0, z, ox * z, oy * z);
@@ -965,7 +979,13 @@ function frame(now) {
 function nearestPlayer(ps, x, y) { let bd = Infinity, bx = x; for (const p of ps) { const d = (p[1] - x) ** 2 + (p[2] - y) ** 2; if (p[4] && d < bd) { bd = d; bx = p[1]; } } return bx; }
 
 // --- Affichage 3D : la scène d'un côté, les textes et les jauges dessinés par-dessus ---------
-function frame3d({ W, H, dpr, eye, b, a, k, now, dt }) {
+// Pendant une pause ou un choix de carte, la dernière image est figée dans le calque du dessus et la scène 3D est retirée.
+// À la reprise elle repart sur une surface neuve : sur certains PC, elle restait saccadée après être passée sous un menu.
+function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
+  const size = cv.width + 'x' + cv.height, stop = joined && phase === 'play' && (paused || picking);
+  if (stop && frozen === size) return;
+  if (frozen) { frozen = ''; still = 0; world.renew(); }
+  if (!stop) still = 0; else still ||= now;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
   $('gl').hidden = !joined || !$('panel').hidden; // le menu couvre tout l'écran
   if ($('gl').hidden) return;
@@ -973,8 +993,7 @@ function frame3d({ W, H, dpr, eye, b, a, k, now, dt }) {
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; }
   const at = (m, e) => lerpMap(m, [0, e], k, e[0]), ev = b?.ev, offline = ev?.[0] === EVENT.wifi;
   const dev = b ? b.d.map(d => [d[0], ...at(a.D, d), ...d.slice(3)]) : [], orbit = !b || picking || paused || b === a || b.orbit < a.orbit ? b?.orbit ?? 0 : a.orbit + (b.orbit - a.orbit) * k;
-  const jolt = () => (Math.random() - 0.5) * shake;
-  const { team, heads } = world.draw({ W, H, dpr, eye: { x: eye.x + jolt(), y: eye.y + jolt() }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, fx, rings, parts });
+  const { team, heads } = world.draw({ W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1] }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, fx, rings, parts });
   if (!b) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineJoin = 'round';
   const to = world.project, u = world.unit, q = clamp(u / 34, 0.72, 1.35); // u : pixels par unité 3D
@@ -1014,6 +1033,10 @@ function frame3d({ W, H, dpr, eye, b, a, k, now, dt }) {
   if (ev?.[0] === EVENT.delivery || ev?.[0] === EVENT.drill) arrow(ev[2], ev[3], ev[0] === EVENT.drill ? '#2fbf71' : '#ffb347');
   const far = b.boss && b.z.find(e => e[3] >= FIRST_BOSS);
   if (far) arrow(far[1], far[2], BOSSES[b.boss[0]].color);
+  if (still && now - still > 250) {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-over'; g.drawImage($('gl'), 0, 0, cv.width, cv.height); g.globalCompositeOperation = 'source-over';
+    $('gl').hidden = true; frozen = size;
+  }
 }
 // Wi-Fi barré à côté du pseudo d'un joueur gêné par une zone blanche.
 function jammed(x, y, q) {

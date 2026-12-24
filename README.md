@@ -8,7 +8,7 @@
 
 ## Jouer
 
-**[Télécharger la version Windows (v0.9)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.9.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
+**[Télécharger la version Windows (v0.9.1)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.9.1.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
 
 Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En multijoueur, les autres ouvrent dans leur navigateur l'adresse affichée, sans rien installer. La partie se lance quand tout le monde a coché « Prêt », et on peut aussi la rejoindre en cours. Le détail est dans [LISEZMOI.txt](LISEZMOI.txt).
 
@@ -62,6 +62,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.9.1 :** correction des saccades après une pause et des tremblements, affichage plus léger sur les PC modestes.
 - **0.9 :** tout le jeu passe en figurines 3D : personnages, boss, armes, effets, cartes et accueil. La qualité de l'image s'adapte à l'ordinateur, avec un mode 2D.
 - **0.8 :** six événements surprises pendant la partie.
 - **0.7.1 :** un onglet resté ouvert depuis une ancienne version se met à jour tout seul, métier choisi mieux signalé sur les navigateurs anciens, changement de métier plus visible en fin de partie.

@@ -357,5 +357,5 @@ export function moveDevices(g, alive, dt) {
 
 export function deviceView(d) {
   const r = Math.round;
-  return [d.id, r(d.x), r(d.y), d.kind, r(d.a * 100) / 100, d.r ?? d.len ?? 0, d.full ? r((1 - d.life / d.full) * 100) : 0];
+  return [d.id, r(d.x * 10) / 10, r(d.y * 10) / 10, d.kind, r(d.a * 100) / 100, d.r ?? d.len ?? 0, d.full ? r((1 - d.life / d.full) * 100) : 0];
 }

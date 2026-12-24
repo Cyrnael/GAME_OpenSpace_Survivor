@@ -2,11 +2,9 @@
 // simple fonction send(texte) ; le moyen de transport (réseau local aujourd'hui,
 // Internet plus tard) reste dans server.js.
 import { Game } from './sim.js';
-import { MAX_PLAYERS, COLORS, VERSION } from './shared.js';
+import { MAX_PLAYERS, COLORS, TICK, VERSION } from './shared.js';
 import { validJob } from './jobs.js';
 import { validMap } from './maps.js';
-
-const TICK = 1 / 30;
 
 // Accueil : dirige chaque connexion vers la partie commune, ou vers une partie solo rien que pour elle.
 export class Hall {
@@ -43,6 +41,7 @@ export class Room {
     this.nextId = 1;
     this.last = performance.now();
     this.acc = 0;
+    this.ticks = 0; // horloge du jeu, envoyée aux joueurs pour un affichage régulier
     this.timer = setInterval(() => this.update(), 1000 / 60);
   }
 
@@ -101,7 +100,7 @@ export class Room {
     this.acc = Math.min(this.acc + (now - this.last) / 1000, 0.25);
     this.last = now;
     let stepped = false;
-    while (this.acc >= TICK) { if (!this.paused) this.game.step(TICK); this.acc -= TICK; stepped = true; }
-    if (stepped && this.game.players.size) this.broadcast({ ...this.game.snapshot(), paused: this.paused });
+    while (this.acc >= TICK) { if (!this.paused) this.game.step(TICK); this.acc -= TICK; this.ticks++; stepped = true; }
+    if (stepped && this.game.players.size) this.broadcast({ ...this.game.snapshot(), n: this.ticks, paused: this.paused });
   }
 }

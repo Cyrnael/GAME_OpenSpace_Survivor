@@ -14,6 +14,10 @@ import { prop } from './props.js';
 import { buildMap, U } from './decor.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
+// Nombre maximal d'exemplaires affichés de chaque objet.
+const CAPS = { chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90 };
+// Axes de l'image des ombres, vue depuis le soleil.
+const sunX = new T.Vector3(0, 1, 0).cross(SUN).normalize(), sunY = SUN.clone().normalize().cross(sunX);
 const NIGHT = 0.6; // part de lumière qui reste pendant la coupure de courant
 const FONT = '"Segoe UI",system-ui,sans-serif';
 const yawOf = a => Math.PI / 2 - a; // angle du jeu vers rotation d'un modèle tourné vers +z
@@ -27,10 +31,12 @@ export function createWorld(canvas, ground) {
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 1, 4, 140), BACK = new T.Color('#141a2c');
   scene.background = BACK; scene.environment = env;
   const sky = new T.HemisphereLight('#cfe0ff', '#8a6a5a', 0.8), sun = new T.DirectionalLight('#ffe2b4', 3); scene.add(sky, sun, sun.target);
-  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 22, bottom: -22, near: 2, far: 62 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035;
+  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: -30, far: 80 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035;
   const flashes = [0, 1].map(() => { const l = new T.PointLight('#ff9a3c', 0, 13, 1.7); scene.add(l); return l; });
   const solid = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.58 }), glow = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 
+  // N'envoie à la carte graphique que les exemplaires affichés.
+  const send = (m, n) => { for (const [a, size] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * size); } };
   // --- Lots : une seule commande d'affichage pour tous les exemplaires d'une même pièce.
   class Batch {
     constructor(kit, cap, into = scene) {
@@ -44,7 +50,7 @@ export function createWorld(canvas, ground) {
     put(matrix, tint = WHITE) { if (this.n >= this.cap) return; for (const m of this.meshes) { m.setMatrixAt(this.n, matrix); m.setColorAt(this.n, tint); } this.n++; }
     // Position, rotation (ordre YXZ) et taille ; s peut être un nombre ou un vecteur.
     at(x, y, z, rx, ry, rz, s, tint) { this.put(m1.compose(v1.set(x, y, z), q1.setFromEuler(e1.set(rx, ry, rz, 'YXZ')), typeof s === 'number' ? v2.setScalar(s) : s), tint); }
-    end() { for (const m of this.meshes) { m.count = this.n; m.visible = this.n > 0; if (this.n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } this.n = 0; }
+    end() { for (const m of this.meshes) { m.count = this.n; m.visible = this.n > 0; if (this.n) { send(m, this.n); m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } this.n = 0; }
   }
   class Crowd { // un personnage articulé, en plusieurs exemplaires
     constructor(fig, cap, into) { this.bones = Object.keys(JOINTS).filter(k => fig[k]).map(k => ({ name: k, joint: JOINTS[k], batch: new Batch(fig[k], cap, into) })); }
@@ -63,17 +69,18 @@ export function createWorld(canvas, ground) {
   }
   const GRIP = new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -0.55, 0.06);
   const made = new Map(), crowd = (key, make, cap) => { if (!made.has(key)) made.set(key, new Crowd(make(), cap)); return made.get(key); };
-  const props = {}, item = (name, cap = 24) => props[name] ??= new Batch(prop(name).body, cap);
+  const props = {}, item = (name, cap = CAPS[name]) => props[name] ??= new Batch(prop(name).body, cap);
   const guns = new Batch(gun(), 8);
 
   // --- Marques au sol et lueurs : petits objets transparents réutilisés d'une image à l'autre.
   const flatGeo = { disc: new T.CircleGeometry(1, 48), thin: new T.RingGeometry(0.975, 1, 72), ring: new T.RingGeometry(0.93, 1, 56), thick: new T.RingGeometry(0.82, 1, 40), square: new T.PlaneGeometry(2, 2) };
   { const seg = []; for (let i = 0; i < 24; i++) { const g = new T.RingGeometry(0.955, 1, 4, 1, i * Math.PI / 12, Math.PI / 21).toNonIndexed(); seg.push(...g.attributes.position.array); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(seg, 3)); flatGeo.dash = g; }
   for (const g of Object.values(flatGeo)) g.rotateX(-Math.PI / 2);
-  const pool = [], fresh = () => { const m = new T.Mesh(flatGeo.disc, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })); scene.add(m); pool.push(m); return m; };
-  let used = 0;
+  // Deux réserves, avec et sans texture : changer la texture d'un matériau à chaque image coûte cher.
+  const plain = [], printed = [], fresh = pool => { const m = new T.Mesh(flatGeo.disc, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })); scene.add(m); pool.push(m); return m; };
+  let used = 0, taken = [0, 0];
   function mark(shape, x, y, r, color, opacity, h = 0.03, turn = 0, map = null, add = false) {
-    if (opacity <= 0.01) return; const m = pool[used] ?? fresh(); used++;
+    if (opacity <= 0.01) return; const kind = map ? 1 : 0, pool = kind ? printed : plain, m = pool[taken[kind]] ?? fresh(pool); used++; taken[kind]++;
     m.visible = true; m.geometry = typeof shape === 'string' ? flatGeo[shape] : shape; m.position.set(x / U, h + used * 0.0004, y / U); m.rotation.y = turn; m.scale.set(r / U, 1, r / U);
     m.material.color.set(color); m.material.opacity = opacity; if (m.material.map !== map) { m.material.map = map; m.material.needsUpdate = true; } m.material.blending = add ? T.AdditiveBlending : T.NormalBlending; m.renderOrder = used;
   }
@@ -109,8 +116,10 @@ export function createWorld(canvas, ground) {
     if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     W = 0; // force un nouveau calcul de la taille
   }
+  const renew = () => { W = 0; }; // surface d'affichage refaite à la prochaine image
   function resize(w, h, dpr) {
-    const k = level === 2 ? Math.min(dpr, 1.5) : level === 1 ? 1 : 0.7;
+    // Nombre de points plafonné : un écran 4K ne doit pas demander quatre fois plus de travail.
+    const k = Math.min(level === 2 ? Math.min(dpr, 1.5) : level === 1 ? 1 : 0.75, Math.sqrt([0.75e6, 1.5e6, 2.6e6][level] / (w * h)));
     if (w === W && h === H && k === scale) return;
     W = w; H = h; scale = k; R.setSize(Math.round(w * k), Math.round(h * k), false); cam.aspect = w / h; cam.updateProjectionMatrix();
   }
@@ -122,8 +131,9 @@ export function createWorld(canvas, ground) {
     const x = fit(eye.x, vw / 2, WORLD.w, 70, 70), y = fit(eye.y, vh * 0.62, WORLD.h, 90, 60);
     const d = vh / U / (2 * Math.tan(FOV * Math.PI / 360)) * 0.94; unit = H / (2 * Math.tan(FOV * Math.PI / 360) * d);
     cam.position.set(x / U, 0, y / U).addScaledVector(TILT, d); cam.lookAt(x / U, 0, y / U); cam.updateMatrixWorld();
-    // Le soleil suit la caméra par pas entiers : les ombres ne tremblent pas.
-    sun.target.position.set(Math.round(x / U), 0, Math.round(y / U)); sun.position.copy(sun.target.position).add(SUN);
+    // Le soleil suit la caméra par pas d'un point exact de l'image des ombres : sinon leurs bords tremblent quand on marche.
+    const texel = 52 / sun.shadow.mapSize.x, across = v1.set(x / U, 0, y / U).dot(sunX), along = v1.dot(sunY);
+    sun.target.position.set(0, 0, 0).addScaledVector(sunX, Math.round(across / texel) * texel).addScaledVector(sunY, Math.round(along / texel) * texel); sun.position.copy(sun.target.position).add(SUN);
     return { x, y, vw, vh };
   }
   const turn = (key, goal, dt) => { const old = yaws.get(key) ?? goal, d = Math.atan2(Math.sin(goal - old), Math.cos(goal - old)), y = old + d * Math.min(1, dt * 12); yaws.set(key, y); return y; };
@@ -139,7 +149,7 @@ export function createWorld(canvas, ground) {
       const kind = big ? crowd('b' + type, () => boss(type - FIRST_BOSS), 1) : crowd('z' + type + (type === FIVES ? n % 2 : ''), () => zombie(type, n), 250);
       const held = state === 2, off = state === 4, shake = state === 1 ? Math.sin(now / 18) * 0.12 : 0;
       kind.put(x / U + shake, off ? 0.3 : type === DUCK ? Math.abs(Math.sin(now / 90 + id)) * 0.12 : 0, y / U, yaw, size, { walk: held || off ? 0.01 : now / (big ? 160 : 130) + id, arms: 'zombie', lie: off ? -1.4 : 0, tilt: held || off ? 0 : Math.sin(now / 260 + id) * 0.05, tint: held ? col.set('#a9d8ff') : state === 3 ? col.set('#d0ecff') : state === 1 ? col.set('#ffb0a0') : off ? col.set('#8a93a0') : WHITE });
-      if (held) item('film', 60).at(x / U, 0, y / U, 0, yaw, 0, size);
+      if (held) item('film').at(x / U, 0, y / U, 0, yaw, 0, size);
       if (big) mark('ring', x, y, t.r * 1.5, BOSSES[type - FIRST_BOSS].color, 0.8, 0.04);
       heads.push({ x, y, type, hp, size, n, state, yaw });
     }
@@ -153,7 +163,7 @@ export function createWorld(canvas, ground) {
       const dx = p[0] === me ? dir.x : old ? p[1] - old[1] : 0, dy = p[0] === me ? dir.y : old ? p[2] - old[2] : 0, moving = Math.hypot(dx, dy) > 0.01, armed = !!p[9][UP.gun];
       const yaw = turn('p' + p[0], moving ? Math.atan2(dx, dy) : armed ? yawOf(p[5]) : yaws.get('p' + p[0]) ?? 0, dt), X = x / U, Z = y / U;
       out.push({ p, x, y, r });
-      if (p[10] === -1) { item('tomb', 8).at(X, 0, Z, 0, 0.15, 0, 1); mark('thick', x, y, 26, color, 0.9); continue; }
+      if (p[10] === -1) { item('tomb').at(X, 0, Z, 0, 0.15, 0, 1); mark('thick', x, y, 26, color, 0.9); continue; }
       const kind = crowd('p' + job + color, () => employee(job, color), 8);
       if (!p[4]) { kind.put(X, 0.32, Z + 0.5, yaw, 1.12, { lie: -1.5, tint: col.set('#b9c0cc') }); mark('disc', x, y, 44, '#ff4a3a', 0.16 + Math.sin(now / 200) * 0.06); continue; }
       kind.put(X, 0, Z, yaw, 1.12, { walk: moving ? now / 75 : 0, arms: armed ? 'aim' : null, hand: armed ? guns : null });
@@ -161,7 +171,7 @@ export function createWorld(canvas, ground) {
       if (p[10] === -2) mark('ring', x, y, 38, '#ffe14d', 0.9, 0.04);
       if (b.p.length > 1 && JOBS[job].aura) mark('dash', x, y, AURA, '#ffd54f', 0.55, 0.03, now / 9000);
       for (let j = 0, n = terminals(p[9][UP.pda]); j < n; j++) {
-        const spin = (t, r) => item('pda', 70).at(X + Math.cos(t) * r / U, 0.95 + Math.sin(now / 200 + j) * 0.06, Z + Math.sin(t) * r / U, 0, -t, 0, 1);
+        const spin = (t, r) => item('pda').at(X + Math.cos(t) * r / U, 0.95 + Math.sin(now / 200 + j) * 0.06, Z + Math.sin(t) * r / U, 0, -t, 0, 1);
         spin(orbit + j * Math.PI * 2 / n, ORBIT.r); if (isUltimate({ up: p[9] }, 'pda')) spin(-orbit + j * Math.PI * 2 / n, ORBIT.outer);
       }
     }
@@ -175,30 +185,30 @@ export function createWorld(canvas, ground) {
       if (kind === DEVICE.ink) { for (let j = 0; j < 6; j++) mark('disc', x + Math.cos(j * 1.05 + id) * size * 0.68, y + Math.sin(j * 1.05 + id) * size * 0.68, size * 0.3, '#15121f', 0.8, 0.02); mark('disc', x, y, size * 0.84, '#15121f', 0.85, 0.02); for (let j = 0; j < 5; j++) { const h = (now / 700 + j / 5 + id * 0.37) % 1; puff(x + Math.sin(j * 2.4 + id) * size * 0.55, h * 1.3, y + Math.cos(j * 3.1 + id) * size * 0.5, 0.16 * (1 - h), j % 2 ? '#ff7a2a' : '#ffc04a'); } }
       else if (kind === DEVICE.printer) item('turret').at(X, 0, Z, 0, yawOf(ang), 0, 1);
       else if (kind === DEVICE.jack) item('jack').at(X, 0, Z, 0, yawOf(ang), 0, 1.05);
-      else if (kind === DEVICE.parcel) item('parcel', 90).at(X, 0, Z, 0, id % 5 * 0.3 - 0.6, 0, (size < 70 ? 0.6 : 1) * (1 + Math.max(0, Math.sin(now / 120 + id)) * 0.06));
-      else if (kind === DEVICE.drone) { const h = offline ? 0.45 : 2.5 + Math.sin(now / 260 + id) * 0.12; item('drone').at(X, h, Z, offline ? 0.15 : 0.05, now / 1400 + id, 0, 1); for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const c = Math.cos(now / 1400 + id), q = Math.sin(now / 1400 + id); item('rotor', 100).at(X + (u * c + v * q) * 0.5, h + 0.17, Z + (v * c - u * q) * 0.5, 0, offline ? u : now / 22 + u, 0, 1); } }
+      else if (kind === DEVICE.parcel) item('parcel').at(X, 0, Z, 0, id % 5 * 0.3 - 0.6, 0, (size < 70 ? 0.6 : 1) * (1 + Math.max(0, Math.sin(now / 120 + id)) * 0.06));
+      else if (kind === DEVICE.drone) { const h = offline ? 0.45 : 2.5 + Math.sin(now / 260 + id) * 0.12; item('drone').at(X, h, Z, offline ? 0.15 : 0.05, now / 1400 + id, 0, 1); for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const c = Math.cos(now / 1400 + id), q = Math.sin(now / 1400 + id); item('rotor').at(X + (u * c + v * q) * 0.5, h + 0.17, Z + (v * c - u * q) * 0.5, 0, offline ? u : now / 22 + u, 0, 1); } }
       else if (kind === DEVICE.gate) {
-        const c = Math.cos(ang) * size / 2, d = Math.sin(ang) * size / 2; for (const u of [-1, 1]) item('post', 60).at(X + c * u / U, 0, Z + d * u / U, 0, -ang, 0, 1);
+        const c = Math.cos(ang) * size / 2, d = Math.sin(ang) * size / 2; for (const u of [-1, 1]) item('post').at(X + c * u / U, 0, Z + d * u / U, 0, -ang, 0, 1);
         if (!offline) for (const h of [0.45, 0.95, 1.4]) { let px = x - c, py = y - d, ph = h; for (let j = 1; j <= 6; j++) { const t = j / 3 - 1, w = j < 6 ? (Math.random() - 0.5) * 16 : 0, nx = x + c * t + w * 0.4, ny = y + d * t + w * 0.4, nh = h + w / 70; beam(px, ph, py, nx, nh, ny, 0.07, '#1f7bff', '#d8f0ff'); px = nx; py = ny; ph = nh; } }
       } else if (kind === DEVICE.qr) { const l = y - size + size * 2 * done / 100; mark('square', x, y, size, '#ffffff', 0.85, 0.03, 0, codes[id % 3]); beam(x - size, 0.12, l, x + size, 0.12, l, 0.12, '#14ff7a', '#e0fff0'); }
     }
   }
   function items(s) {
     const { b, a, now, at, ev } = s;
-    for (const e of b.g) { const [x, y] = at(a.G, e), big = e[3] >= 6, w = e[4] ? 0.42 : big ? 0.5 : 0.35, bob = Math.sin(now / 300 + e[0]) * 0.05; item('note', 260).at(x / U, 0.2 + bob, y / U, 0.35, e[0] % 7 * 0.2 - 0.6, 0.12, w, col.set(e[4] ? '#38b6ff' : big ? '#ff6aa8' : '#ffdc2e')); if (e[4]) mark('disc', x, y, 24, '#3db8ff', 0.4); }
+    for (const e of b.g) { const [x, y] = at(a.G, e), big = e[3] >= 6, w = e[4] ? 0.42 : big ? 0.5 : 0.35, bob = Math.sin(now / 300 + e[0]) * 0.05; item('note').at(x / U, 0.2 + bob, y / U, 0.35, e[0] % 7 * 0.2 - 0.6, 0.12, w, col.set(e[4] ? '#38b6ff' : big ? '#ff6aa8' : '#ffdc2e')); if (e[4]) mark('disc', x, y, 24, '#3db8ff', 0.4); }
     for (const [id, x, y, left] of b.o) if (left > 10 || now % 500 > 180) { item('donut').at(x / U, 0.62 + Math.sin(now / 250 + id) * 0.09, y / U, -0.35, now / 900 + id, 0, 1.15); mark('disc', x, y, 26, '#ff9ecb', 0.35); }
-    for (const [id, x, y] of b.k) { item('trap', 30).at(x / U, 0, y / U, 0, 0.2, 0, 1); mark('ring', x, y, 27 + Math.sin(now / 150 + id) * 4, '#ff3b30', 0.9); }
+    for (const [id, x, y] of b.k) { item('trap').at(x / U, 0, y / U, 0, 0.2, 0, 1); mark('ring', x, y, 27 + Math.sin(now / 150 + id) * 4, '#ff3b30', 0.9); }
     for (const q of b.w) { const f = clamp(1 - q[4] / 1.6, 0, 1); mark('disc', q[1], q[2], q[3], '#ff2a20', 0.28); mark('disc', q[1], q[2], q[3] * f, '#ff2a20', 0.4); mark('ring', q[1], q[2], q[3], '#ff5a4a', 1); }
     for (const e of b.z) if (e[3] === DEADZONE) { const [x, y] = at(a.Z, e); mark('disc', x, y, ZOMBIES[DEADZONE].jam, '#1b222c', 0.32); mark('dash', x, y, ZOMBIES[DEADZONE].jam, '#d6dde2', 0.8, 0.03, now / 5000); }
     if (ev?.[0] === EVENT.drill) { mark('disc', ev[2], ev[3], ev[4], '#1fd07a', 0.3); mark('dash', ev[2], ev[3], ev[4], '#d9ffe8', 1, 0.03, now / 1500); mark('square', ev[2], ev[3], 40, '#ffffff', 1, 0.03, 0, meet); }
-    if (ev?.[0] === EVENT.delivery) { const open = ev[5] >= ev[6]; item('crate', 1).at(ev[2] / U, open ? Math.abs(Math.sin(now / 180)) * 0.25 : 0, ev[3] / U, 0, 0.2, 0, 1); mark('disc', ev[2], ev[3], 64, open ? '#6ff0a0' : '#ffb347', 0.3); mark('ring', ev[2], ev[3], 64 + Math.sin(now / 200) * 3, open ? '#6ff0a0' : '#ffb347', 1); if (open) beam(ev[2], 0, ev[3], ev[2], 7, ev[3], 0.5, '#2ee67a', '#0c4a28'); }
+    if (ev?.[0] === EVENT.delivery) { const open = ev[5] >= ev[6]; item('crate').at(ev[2] / U, open ? Math.abs(Math.sin(now / 180)) * 0.25 : 0, ev[3] / U, 0, 0.2, 0, 1); mark('disc', ev[2], ev[3], 64, open ? '#6ff0a0' : '#ffb347', 0.3); mark('ring', ev[2], ev[3], 64 + Math.sin(now / 200) * 3, open ? '#6ff0a0' : '#ffb347', 1); if (open) beam(ev[2], 0, ev[3], ev[2], 7, ev[3], 0.5, '#2ee67a', '#0c4a28'); }
     for (const e of b.b) {
       const [x, y] = at(a.B, e), yaw = yawOf(e[3]);
-      if (e[4] === 0) { item('label', 200).at(x / U, 1.1, y / U, 0, yaw, 0, 1); beam(x - Math.cos(e[3]) * 26, 1.1, y - Math.sin(e[3]) * 26, x, 1.1, y, 0.05, '#ffb84a', '#fff0c0'); }
-      else if (e[4] === 1) item('plane', 60).at(x / U, 1.1, y / U, 0, yaw, Math.sin(now / 150 + e[0]) * 0.15, 1.15);
-      else item('roll', 40).at(x / U, 0.7, y / U, 0, now / 70, 0, 1 + Math.max(0, (e[5] || 10) - 10) / 22);
+      if (e[4] === 0) { item('label').at(x / U, 1.1, y / U, 0, yaw, 0, 1); beam(x - Math.cos(e[3]) * 26, 1.1, y - Math.sin(e[3]) * 26, x, 1.1, y, 0.05, '#ffb84a', '#fff0c0'); }
+      else if (e[4] === 1) item('plane').at(x / U, 1.1, y / U, 0, yaw, Math.sin(now / 150 + e[0]) * 0.15, 1.15);
+      else item('roll').at(x / U, 0.7, y / U, 0, now / 70, 0, 1 + Math.max(0, (e[5] || 10) - 10) / 22);
     }
-    for (const e of b.h) { const [x, y] = at(a.H, e), k = e[4]; mark('disc', x, y, 19, '#ff2a20', 0.45); item('shot' + k, 90).at(x / U, 0.85, y / U, k === 4 ? 0.9 : 0, k === 1 ? 0 : k === 0 || k === 3 ? yawOf(e[3]) : now / 160, 0, 1.05); }
+    for (const e of b.h) { const [x, y] = at(a.H, e), k = e[4]; mark('disc', x, y, 19, '#ff2a20', 0.45); item('shot' + k).at(x / U, 0.85, y / U, k === 4 ? 0.9 : 0, k === 1 ? 0 : k === 0 || k === 3 ? yawOf(e[3]) : now / 160, 0, 1.05); }
   }
   function effects(s) {
     const { fx, rings, parts, dt, now } = s;
@@ -211,33 +221,36 @@ export function createWorld(canvas, ground) {
     for (const q of rings) {
       const f = 1 - q.life / 0.35;
       if (q.danger === 2 && !q.seen) { q.seen = true; if (booms.length < 14) booms.push({ x: q.x, y: q.y, r: q.r, t: 0 }); }
-      if (q.danger === 3) { mark('disc', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ff9a30', (1 - f) * 0.4, 0.1, 0, null, true); mark('ring', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ffe2a8', 1 - f, 0.12); for (let j = 0; j < 6; j++) { const t = j * 1.05 + q.x, d = q.r * f * 0.9; item('label', 200).at((q.x + Math.cos(t) * d) / U, 0.6 + f * (1 - f) * 4, (q.y + Math.sin(t) * d) / U, t + f * 9, t, 0, 0.7); } }
+      if (q.danger === 3) { mark('disc', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ff9a30', (1 - f) * 0.4, 0.1, 0, null, true); mark('ring', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ffe2a8', 1 - f, 0.12); for (let j = 0; j < 6; j++) { const t = j * 1.05 + q.x, d = q.r * f * 0.9; item('label').at((q.x + Math.cos(t) * d) / U, 0.6 + f * (1 - f) * 4, (q.y + Math.sin(t) * d) / U, t + f * 9, t, 0, 0.7); } }
       if (q.danger < 2) { mark('thick', q.x, q.y, q.r * (0.4 + 0.6 * f), q.danger ? '#ff4a30' : '#ff3d6a', 1 - f, 0.08); mark('disc', q.x, q.y, q.r * (0.4 + 0.6 * f), q.danger ? '#ff6a30' : '#ff6a90', (1 - f) * 0.35, 0.07); }
     }
     booms = booms.filter(o => (o.t += dt / 0.55) < 1);
     for (const o of booms) {
       const e = 1 - (1 - o.t) ** 3, R1 = o.r / U; light(0, o.x, o.y, '#ff8a2c', 70 * (1 - o.t)); mark('thick', o.x, o.y, o.r * (0.5 + e * 0.6), '#ffd28a', (1 - o.t) * 0.8, 0.08);
       for (let j = 0; j < 20; j++) { const t = j * 2.4 + o.x, d = o.r * (0.12 + j % 6 * 0.14) * e, late = o.t > 0.5 + j % 4 * 0.08; puff(o.x + Math.cos(t) * d, 0.3 + e * (0.35 + j % 5 * 0.32), o.y + Math.sin(t) * d, R1 * (0.27 - j % 4 * 0.045) * Math.sin(Math.min(1, 0.25 + o.t * 1.1) * Math.PI) + 0.02, late ? ['#c86a3c', '#7d6a66', '#5d5050'][j % 3] : ['#ff7a20', '#ffab35', '#ffe27a'][j % 3]); }
-      for (let j = 0; j < 7; j++) { const t = j * 0.9 + o.x, d = o.r * (0.2 + 1.1 * e); item('chunk', 110).at((o.x + Math.cos(t) * d) / U, 0.3 + o.t * (1 - o.t) * 7, (o.y + Math.sin(t) * d) / U, t + o.t * 9, t, o.t * 6, 0.24 * (1 - o.t * 0.5)); }
+      for (let j = 0; j < 7; j++) { const t = j * 0.9 + o.x, d = o.r * (0.2 + 1.1 * e); item('chunk').at((o.x + Math.cos(t) * d) / U, 0.3 + o.t * (1 - o.t) * 7, (o.y + Math.sin(t) * d) / U, t + o.t * 9, t, o.t * 6, 0.24 * (1 - o.t * 0.5)); }
     }
-    for (const p of parts) { const t = 1 - p.life * 2; item('drop', 420).at(p.x / U, 0.7 + t * (1 - t) * 3 - t * 0.55, p.y / U, 0, 0, 0, p.r / U * 1.7 * (1 - t * 0.6), col.set('#7ed04a')); }
+    for (const p of parts) { const t = 1 - p.life * 2; item('drop').at(p.x / U, 0.7 + t * (1 - t) * 3 - t * 0.55, p.y / U, 0, 0, 0, p.r / U * 1.7 * (1 - t * 0.6), col.set('#7ed04a')); }
   }
   function light(i, x, y, color, power) { const l = flashes[i]; if (level < 1 || power < l.intensity) return; l.color.set(color); l.position.set(x / U, 2.4, y / U); l.intensity = power; }
 
   function draw(s) {
     resize(s.W, s.H, s.dpr); const view = look(s.eye); let heads = [], team = [];
     for (let i = 0; i < MAPS.length; i++) if (i === s.map || maps[i]) mapAt(i).visible = i === s.map;
-    for (const l of flashes) l.intensity = 0; used = 0;
+    for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
     const dark = s.ev?.[0] === EVENT.blackout; night += ((dark ? NIGHT : 1) - night) * Math.min(1, s.dt * 6);
     sun.intensity = 3 * night; sky.intensity = 0.8 * night; scene.environmentIntensity = 0.32 * night; maps[s.map].userData.glow.material.color.setScalar(night);
     if (s.b) { devices(s); items(s); team = people(s); heads = zombies(s, view); effects(s); if (level === 0) { for (const t of team) mark('disc', t.x, t.y + 4, 22, '#05081a', 0.35, 0.02); for (const h of heads.slice(0, 120)) mark('disc', h.x, h.y + 4, 18 * h.size, '#05081a', 0.3, 0.02); } }
     if (yaws.size > 900) yaws.clear();
-    for (const c of made.values()) c.end(); for (const p of Object.values(props)) p.end(); guns.end();
-    for (let i = used; i < pool.length; i++) pool[i].visible = false;
-    for (const r of [cores, halos]) { r.m.count = r.n; r.m.visible = r.n > 0; r.m.instanceMatrix.needsUpdate = r.m.instanceColor.needsUpdate = true; r.n = 0; }
-    fire.count = fires; fire.visible = fires > 0; fire.instanceMatrix.needsUpdate = fire.instanceColor.needsUpdate = true; fires = 0;
+    flush();
     R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
     return { team, heads, view };
+  }
+  function flush() {
+    for (const c of made.values()) c.end(); for (const p of Object.values(props)) p.end(); guns.end();
+    for (const [k, pool] of [plain, printed].entries()) for (let i = taken[k]; i < pool.length; i++) pool[i].visible = false;
+    for (const r of [cores, halos]) { r.m.count = r.n; r.m.visible = r.n > 0; if (r.n) send(r.m, r.n); r.m.instanceMatrix.needsUpdate = r.m.instanceColor.needsUpdate = true; r.n = 0; }
+    fire.count = fires; fire.visible = fires > 0; if (fires) send(fire, fires); fire.instanceMatrix.needsUpdate = fire.instanceColor.needsUpdate = true; fires = 0;
   }
 
   // --- Studio : portraits des personnages, sur fond transparent, recopiés dans les pages du menu.
@@ -263,5 +276,18 @@ export function createWorld(canvas, ground) {
     target.getContext('2d').drawImage(canvas, 0, canvas.height - t, w, t, 0, 0, target.width, target.height); for (const [j, m] of maps.entries()) if (m) m.visible = shown[j] ?? false;
   }
   setQuality(2); mapAt(0);
-  return { draw, project, resize, setQuality, shoot, hero, foe, thumb, get unit() { return unit; }, get level() { return level; }, info: R.info, renderer: R };
+  // Prépare d'avance tous les modèles et réglages de la carte graphique, sous le sol : sinon l'image se fige à chaque nouveau zombie.
+  function warm() {
+    for (let t = 0; t < FIRST_BOSS; t++) if (t !== FIVES) crowd('z' + t, () => zombie(t), 250).put(30, -40, 20, 0, 1);
+    for (const n of [0, 1]) crowd('z' + FIVES + n, () => zombie(FIVES, n), 250).put(30, -40, 20, 0, 1);
+    for (let n = 0; n < BOSSES.length; n++) crowd('b' + (FIRST_BOSS + n), () => boss(n), 1).put(30, -40, 20, 0, 1);
+    for (const [name, cap] of Object.entries(CAPS)) item(name, cap).at(30, -40, 20, 0, 0, 0, 1);
+    beam(1200, -40, 800, 1210, -40, 800, 0.1, '#fff'); puff(1200, -40, 800, 0.1, '#fff'); used = 0; taken = [0, 0]; mark('disc', 1200, 800, 1, '#fff', 0.5, -40); mark('square', 1200, 800, 1, '#fff', 0.5, -40, 0, meet);
+    resize(innerWidth, innerHeight, 1); look({ x: 1200, y: 800 }); flush(); R.render(scene, cam);
+  }
+  // Conseil de départ d'après la carte graphique : logicielle, intégrée ou dédiée.
+  const gl = R.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  const advice = /swiftshader|llvmpipe|basic render|software/i.test(card) ? -1 : /intel|radeon\(tm\) graphics|vega|mali|adreno|powervr/i.test(card) && !/arc/i.test(card) ? 1 : 2;
+  if (advice >= 0) warm();
+  return { advice, renew, card, warm, draw, project, resize, setQuality, shoot, hero, foe, thumb, get unit() { return unit; }, get level() { return level; }, info: R.info, renderer: R };
 }

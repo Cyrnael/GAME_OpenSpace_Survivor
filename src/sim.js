@@ -538,24 +538,25 @@ export class Game {
   }
 
   snapshot() {
-    const r = Math.round, c = this.choice, rings = this.rings, fx = this.fx;
+    const r = Math.round, d = v => r(v * 10) / 10, // au dixième : des positions entières feraient trembler les déplacements lents
+      c = this.choice, rings = this.rings, fx = this.fx;
     this.rings = []; this.fx = [];
     return {
       t: 's', phase: this.phase, wave: this.wave, left: Math.max(0, Math.ceil(this.waveLeft)), time: r(this.time),
-      lvl: this.level, xp: r(Math.min(1, this.xp / this.xpNeeded()) * 100), orbit: r(this.time * ORBIT.speed * 100) / 100,
-      p: [...this.players.values()].map(p => [p.id, r(p.x), r(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0]),
-      z: this.zombies.map(z => [z.id, r(z.x), r(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.down > this.time ? 4 : z.stun > this.time ? 2 : z.slow > this.time ? 3 : 0, z.s ?? 0]),
+      lvl: this.level, xp: r(Math.min(1, this.xp / this.xpNeeded()) * 100), orbit: r(this.time * ORBIT.speed * 1000) / 1000,
+      p: [...this.players.values()].map(p => [p.id, d(p.x), d(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0]),
+      z: this.zombies.map(z => [z.id, d(z.x), d(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.down > this.time ? 4 : z.stun > this.time ? 2 : z.slow > this.time ? 3 : 0, z.s ?? 0]),
       // Bilan figé à la fin : ceux qui arrivent ou partent ensuite n'y changent rien.
       board: this.phase === 'over' ? this.board ??= [...this.players.values()].map(p => [p.id, p.name, p.color, p.job, ...STATS.map(({ key }) => r(key === 'kills' ? p.kills : p.stats[key]))]) : undefined,
       won: this.won, lives: this.lives, boss: this.boss && [this.boss.type - FIRST_BOSS, Math.ceil(Math.max(0, this.boss.hp / this.boss.max) * 100)],
-      h: this.shots.map(s => [s.id, r(s.x), r(s.y), r(s.a * 100) / 100, s.kind]),
+      h: this.shots.map(s => [s.id, d(s.x), d(s.y), r(s.a * 100) / 100, s.kind]),
       w: this.zones.map(q => [q.id, r(q.x), r(q.y), q.r, r(q.left * 100) / 100]),
-      b: this.bullets.map(b => [b.id, r(b.x), r(b.y), r(b.a * 100) / 100, b.kind, r(b.size ?? 0)]),
-      g: this.gems.map(g => g.count ? [g.id, r(g.x), r(g.y), g.v, 1] : [g.id, r(g.x), r(g.y), g.v]),
+      b: this.bullets.map(b => [b.id, d(b.x), d(b.y), r(b.a * 100) / 100, b.kind, r(b.size ?? 0)]),
+      g: this.gems.map(g => g.count ? [g.id, d(g.x), d(g.y), g.v, 1] : [g.id, d(g.x), d(g.y), g.v]),
       ev: eventView(this.event),
       d: this.devices.map(deviceView), f: fx,
-      l: [...this.players.values()].flatMap(p => p.alive ? (p.beams ?? []).filter(b => b.z?.hp > 0).map(b => { const e = b.end ?? b.z; return [p.id, r(e.x), r(e.y), r(b.heat * 100)]; }) : []),
-      o: this.donuts.map(o => [o.id, r(o.x), r(o.y), Math.ceil(o.life)]),
+      l: [...this.players.values()].flatMap(p => p.alive ? (p.beams ?? []).filter(b => b.z?.hp > 0).map(b => { const e = b.end ?? b.z; return [p.id, d(e.x), d(e.y), r(b.heat * 100)]; }) : []),
+      o: this.donuts.map(o => [o.id, d(o.x), d(o.y), Math.ceil(o.life)]),
       k: this.traps.map(t => [t.id, r(t.x), r(t.y)]),
       e: rings,
       c: c && { left: Math.ceil(c.left), o: [...c.offers] },
