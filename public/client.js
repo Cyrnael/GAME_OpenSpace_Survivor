@@ -167,10 +167,9 @@ function hud(s) {
   hudKey = key;
   $('wave').textContent = s.boss ? `Vague ${s.wave} · battez le boss !` : `Vague ${s.wave} · prochaine dans ${s.left} s`;
   $('team').replaceChildren(...s.p.map(p => {
-    const li = person(p[0]), k = document.createElement('span'), bar = document.createElement('div'), fill = document.createElement('i');
-    k.textContent = p[10] === -1 ? 'R.I.P.' : p[10] > 0 ? `à terre ${p[10]} s` : p[6]; bar.className = 'bar';
-    fill.style.width = p[3] + '%'; fill.style.background = p[3] > 35 ? '#5fd08a' : '#ff6b57';
-    bar.append(fill); li.append(k, bar);
+    const li = person(p[0]), k = document.createElement('span');
+    k.textContent = p[10] === -1 ? 'R.I.P.' : p[10] > 0 ? `à terre ${p[10]} s` : p[6];
+    li.append(k);
     li.style.opacity = p[10] === -1 ? 0.45 : 1; if (p[10] > 0) k.style.color = '#ff9a8a';
     return li;
   }));
@@ -577,9 +576,11 @@ function frame(now) {
         }
       }
       g.font = '600 13px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = '#fff';
-      g.strokeText(r?.name ?? '', x, y - 30); g.fillText(r?.name ?? '', x, y - 30);
+      const top = p[4] ? y - 41 : y - 30; // debout : pseudo, puis barre de vie juste dessous
+      g.strokeText(r?.name ?? '', x, top); g.fillText(r?.name ?? '', x, top);
+      if (p[4]) { box(g, x - 23, y - 37, 46, 8, 3, '#20262b'); box(g, x - 21, y - 35, 42 * p[3] / 100, 4, 1.5, p[3] > 35 ? '#5fd08a' : '#ff6b57'); }
       if (p[11]) { // motivé par un manager
-        const at = x - g.measureText(r?.name ?? '').width / 2 - 11; g.fillStyle = '#ffd54f'; g.lineWidth = 3; g.beginPath(); g.moveTo(at, y - 42); g.lineTo(at + 7, y - 31); g.lineTo(at - 7, y - 31); g.closePath(); g.stroke(); g.fill();
+        const at = x - g.measureText(r?.name ?? '').width / 2 - 11; g.fillStyle = '#ffd54f'; g.lineWidth = 3; g.beginPath(); g.moveTo(at, top - 12); g.lineTo(at + 7, top - 1); g.lineTo(at - 7, top - 1); g.closePath(); g.stroke(); g.fill();
       }
     }]);
   }
