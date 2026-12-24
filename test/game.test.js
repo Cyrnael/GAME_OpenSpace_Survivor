@@ -588,3 +588,9 @@ test('exercice incendie : un zombie avance deux fois moins vite dans le feu', ()
     startEvent(g, EVENT.drill, [a]); Object.assign(g.event, { x: 1200, y: 800 }); g.event.left = EVENTS[EVENT.drill].time - DRILL.wait - k * DRILL.close; g.step(1 / 30); let way = 0; for (let i = 0; i < 15; i++) { const { x, y } = z; a.hp = 100; g.step(1 / 30); way += Math.hypot(z.x - x, z.y - y); } return way; };
   const free = walk(-0.1), burnt = walk(0.5); expect(free).toBeGreaterThan(10); expect(burnt / free).toBeCloseTo(0.5, 1);
 });
+
+test('les canards de Bruno ne s\'accumulent pas sans fin', () => {
+  const [g, a] = calm(); g.zombies = []; const z = g.add(FIRST_BOSS, { x: 2000, y: 1500 }); Object.assign(z, { hp: 1e9, max: 1e9, step: 0, next: 1, warn: 0, dash: 0 }); let most = 0;
+  for (let i = 0; i < 30 * 60; i++) { for (const p of g.players.values()) p.hp = p.maxHp; z.x = 2000; z.y = 1500; g.toSpawn = 0; g.waveLeft = 1e9; g.zombies = g.zombies.filter(o => o === z || o.type === DUCK); g.step(1 / 30); most = Math.max(most, g.zombies.filter(o => o.type === DUCK).length); }
+  expect(most).toBeGreaterThan(3); expect(most).toBeLessThanOrEqual(7 + 4 * g.team);
+});

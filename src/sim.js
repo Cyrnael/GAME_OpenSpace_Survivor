@@ -26,6 +26,8 @@ const HEALTH = [0.52, 0.72, 0.98, 1.25, 1.45, 1.65, 1.85, 2.05];
 const HARM = [0.55, 0.63, 0.75, 0.85, 0.95, 1, 1, 1];
 // Fin de partie plus corsée, pour répondre aux pouvoirs ultimes : vie en plus selon la vague, et selon le rang du boss.
 const LATE = { zombie: 0.038, boss: 0.16 };
+// Canards présents en même temps, au plus : sans cela, un joueur seul et prudent finit submergé.
+const FLOCK = n => 7 + 4 * n;
 // Colis piégés de la Palette vivante : un joueur trop près déclenche une explosion annoncée au sol.
 const TRAP = { every: 4.5, max: 24, life: 14, near: 42, r: 80, dmg: 16, fuse: 0.6 };
 // Pouvoirs des bonus passifs au maximum : élan après un coup, part de vie rendue par seconde, coup triplé, aimant.
@@ -299,7 +301,7 @@ export class Game {
     const shoot = (a, speed) => this.shots.push({ id: this.nextId++, x: z.x, y: z.y, a, speed, kind: t.shot, life: 4, dmg: t.dmg * 0.5 });
     if (name === 'fan') for (let i = -2; i <= 2; i++) shoot(aim + i * 0.22, 270);
     if (name === 'ring') for (let i = 0; i < 14; i++) shoot(aim + (i + 0.5) * Math.PI / 7, 215);
-    if (name === 'ducks') for (let i = 0; i < 3 + 2 * n; i++) this.add(DUCK, this.beside(z, 60));
+    if (name === 'ducks') for (let i = 0, room = FLOCK(n) - this.zombies.filter(o => o.type === DUCK && o.hp > 0).length; i < Math.min(3 + 2 * n, room); i++) this.add(DUCK, this.beside(z, 60));
     if (name === 'summon') for (let i = 0; i < 4 + 2 * n; i++) this.add(i % 4 ? 0 : 1, this.beside(z, 90));
     if (name === 'dash') { z.a = aim; z.warn = 0.7; }
     if (name === 'blink') { const at = this.beside(p, 340); z.x = at.x; z.y = at.y; this.rings.push([Math.round(z.x), Math.round(z.y), 90, 1]); }
