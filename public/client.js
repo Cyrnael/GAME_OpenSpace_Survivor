@@ -6,27 +6,36 @@ import { UPGRADES, UP, describe } from '../src/upgrades.js';
 
 const $ = id => document.getElementById(id);
 const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
-let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '';
+let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false;
 let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [], fx = [], picking = false;
 
 // --- Connexion -------------------------------------------------------------
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => { note(''); send({ t: 'join', name }); };
+  ws.onopen = () => { note(''); send({ t: 'join', name, mode }); };
   ws.onmessage = e => receive(JSON.parse(e.data));
   ws.onclose = () => {
     if (!joined) return note("Impossible de joindre l'hôte. Vérifie que son programme est ouvert.");
+    if (mode === 'solo') return goHome('La connexion avec le programme est perdue.');
     note("Connexion perdue. Nouvel essai…");
     snaps = []; mine = null;
     setTimeout(connect, 1500);
   };
 }
+// Quitte la partie en cours et revient à l'écran d'accueil.
+function goHome(message = '') {
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  joined = false; phase = 'lobby'; snaps = []; mine = null; roster = new Map(); picking = false; paused = false;
+  rings = []; fx = []; parts = [];
+  for (const id of ['pause', 'choice', 'news']) $(id).hidden = true;
+  renderLobby(); note(message); $('name').focus();
+}
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 
 function receive(m) {
-  if (m.t === 'full') { joined = false; ws.onclose = null; ws.close(); $('join').hidden = false; $('lobby').hidden = true; return note('La partie est complète.'); }
+  if (m.t === 'full') return goHome('La partie est complète : 8 joueurs au maximum.');
   if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lastMove = ''; }
-  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c]) => [id, { name: n, color: COLORS[c] }])); renderLobby(); }
+  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready]) => [id, { name: n, color: COLORS[c], ready: !!ready }])); renderLobby(); }
   if (m.t !== 's') return;
   const s = { at: performance.now(), ...m, P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d) };
   for (const f of m.f) if (!news(f)) fx.push({ f, life: f[0] === 'h' ? 0.9 : 0.3 });
@@ -44,6 +53,7 @@ function receive(m) {
     mine.sx = p[1]; mine.sy = p[2]; mine.alive = !!p[4]; mine.speed = p[7];
   }
   picking = !!m.c;
+  if (paused !== m.paused) { paused = m.paused; $('pause').hidden = !paused; if (paused) $('resume').focus(); else document.activeElement?.blur(); }
   hud(s); choice(s);
 }
 const index = a => new Map(a.map(e => [e[0], e]));
@@ -60,10 +70,19 @@ function person(id) {
 function renderLobby() {
   $('join').hidden = joined; $('lobby').hidden = !joined;
   $('panel').hidden = phase === 'play' && joined; $('hud').hidden = !joined || phase === 'lobby';
-  $('roster').replaceChildren(...[...roster.keys()].map(person));
+  const solo = mode === 'solo', all = [...roster.values()], waited = all.filter(r => !r.ready).map(r => r.name), again = phase === 'over';
+  $('team-room').hidden = solo;
+  $('roster').replaceChildren(...[...roster.keys()].map(id => {
+    const li = person(id), tag = document.createElement('span'), ok = roster.get(id).ready;
+    tag.className = ok ? 'tag ok' : 'tag'; tag.textContent = ok ? 'Prêt' : 'En attente'; li.append(tag);
+    return li;
+  }));
+  $('ready').checked = !!roster.get(me)?.ready;
+  $('start').disabled = !solo && waited.length > 0;
+  $('waiting').textContent = solo ? '' : waited.length ? `On attend : ${waited.join(', ')}.` : 'Tout le monde est prêt.';
   $('urls').replaceChildren(...(urls.length ? urls : [location.origin]).map(u => Object.assign(document.createElement('div'), { textContent: u })));
   const s = snaps.at(-1);
-  $('result').hidden = phase !== 'over'; $('start').textContent = phase === 'over' ? 'Rejouer' : 'Commencer';
+  $('result').hidden = !again; $('start').textContent = again ? 'Rejouer' : 'Lancer la partie';
   if (phase === 'over' && s) {
     const k = s.p.reduce((n, p) => n + p[6], 0);
     $('result').textContent = s.won ? `Victoire ! ${BOSSES.at(-1).name} est battu et le bureau est sauvé. En ${clock(s.time)}, l'équipe a éliminé ${k} zombies.` : `L'équipe a tenu ${clock(s.time)}, jusqu'à la vague ${s.wave} et au niveau ${s.lvl}. Elle a éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
@@ -104,7 +123,7 @@ function choice(s) {
     return b;
   }));
 }
-addEventListener('keydown', e => { const m = /^(?:Digit|Numpad)([1-3])$/.exec(e.code); if (m && picking) $('cards').children[m[1] - 1]?.click(); });
+addEventListener('keydown', e => { const m = /^(?:Digit|Numpad)([1-3])$/.exec(e.code); if (m && picking && !paused) $('cards').children[m[1] - 1]?.click(); });
 
 let introFor = -1, introTimer;
 function bossHud(s) {
@@ -154,8 +173,19 @@ function hud(s) {
 }
 $('name').value = localStorage.getItem('nom') ?? '';
 $('name').focus();
-$('join').onsubmit = e => { e.preventDefault(); name = $('name').value.trim(); localStorage.setItem('nom', name); note(''); connect(); };
+// Les collègues qui ouvrent l'adresse de l'hôte viennent surtout pour jouer à plusieurs.
+if (!['localhost', '127.0.0.1'].includes(location.hostname)) $('modes').prepend($('multi'));
+$('join').onsubmit = e => {
+  e.preventDefault();
+  if (ws && ws.readyState < 2) return; // connexion déjà en cours
+  mode = e.submitter?.value ?? $('modes').firstElementChild.value;
+  name = $('name').value.trim(); localStorage.setItem('nom', name); note(''); connect();
+};
+$('ready').onchange = e => { e.target.blur(); send({ t: 'ready', on: e.target.checked }); };
 $('start').onclick = e => { e.target.blur(); send({ t: 'start' }); };
+$('leave').onclick = $('quit').onclick = () => goHome();
+$('resume').onclick = () => send({ t: 'pause', on: false });
+addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && joined && mode === 'solo' && phase === 'play') { e.preventDefault(); send({ t: 'pause', on: !paused }); } });
 
 // --- Clavier (positions physiques : ZQSD en AZERTY, WASD en QWERTY) ----------
 const keys = new Set(), DIR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
@@ -396,7 +426,7 @@ function frame(now) {
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
 
   // Son propre personnage bouge tout de suite, puis se recale sur l'hôte.
-  if (mine?.alive && phase !== 'over' && !picking) {
+  if (mine?.alive && phase !== 'over' && !picking && !paused) {
     moveCircle(mine, dir.x * mine.speed * dt, dir.y * mine.speed * dt, PLAYER.r);
     const pull = 1 - Math.exp(-dt * (dir.x || dir.y ? 3 : 10));
     mine.x += (mine.sx - mine.x) * pull; mine.y += (mine.sy - mine.y) * pull;
@@ -443,7 +473,7 @@ function frame(now) {
     g.lineWidth = 8; g.strokeStyle = '#ff7eb0'; g.beginPath(); g.arc(x, y - 1, 9, 0, 7); g.stroke();
     for (let j = 0; j < 8; j++) { const t = j * 0.785 + 0.3; g.save(); g.translate(x + Math.cos(t) * 9, y - 1 + Math.sin(t) * 9); g.rotate(j * 1.9); box(g, -2.2, -0.9, 4.4, 1.8, 0.9, ['#fff', '#ffe14d', '#7fd0ee', '#6b3d22'][j % 4]); g.restore(); }
   }
-  const orbit = picking || b === a || b.orbit < a.orbit ? b.orbit : a.orbit + (b.orbit - a.orbit) * k;
+  const orbit = picking || paused || b === a || b.orbit < a.orbit ? b.orbit : a.orbit + (b.orbit - a.orbit) * k;
   const list = list0;
   for (const e of b.z) {
     const [x, y] = lerpMap(a.Z, [0, e], k, e[0]);

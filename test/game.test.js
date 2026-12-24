@@ -75,6 +75,16 @@ test('une vie du groupe ramène un mort, ou sauve la partie quand tout le monde 
   expect(won).toBeGreaterThan(160); expect(won).toBeLessThan(240);
 });
 
+test('plus il y a de joueurs, plus les zombies et les boss ont de vie', () => {
+  let zombie = 0, boss = 0;
+  for (let n = 1; n <= MAX_PLAYERS; n++) {
+    const g = new Game(rng(6)); for (let i = 1; i <= n; i++) g.addPlayer(i, 'P' + i, i - 1); g.start();
+    const alive = [...g.players.values()]; g.zombies = []; g.add(0, { x: 50, y: 50 }); g.bossDue = 0; g.spawnBoss(alive);
+    expect(g.zombies[0].max).toBeGreaterThan(zombie); expect(g.boss.max).toBeGreaterThan(boss);
+    zombie = g.zombies[0].max; boss = g.boss.max;
+  }
+});
+
 test('un donut disparaît au bout d’une minute', () => {
   const [g, , , run] = calm(); g.donuts = [{ id: 9, x: 300, y: 1000, life: 60 }];
   run(59); expect(g.donuts.length).toBe(1); run(1.5); expect(g.donuts.length).toBe(0);
@@ -184,22 +194,36 @@ test('les cinq boss arrivent dans l’ordre, attaquent, et battre le dernier fai
 
 test('connexions réelles : 8 joueurs, le 9e est refusé, les messages invalides sont ignorés', async () => {
   const { server, room } = serve(4310);
-  const join = i => new Promise(ok => {
+  const join = (i, mode) => new Promise(ok => {
     const ws = new WebSocket(`ws://localhost:${server.port}/ws`), c = { ws, got: {} };
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name: 'J' + i }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name: 'J' + i, mode }));
     ws.onmessage = e => { const m = JSON.parse(e.data); c.got[m.t] = m; if (m.t === 'you' || m.t === 'full') ok(c); };
   });
   const all = [];
   for (let i = 0; i < MAX_PLAYERS; i++) all.push(await join(i));
   expect((await join(9)).got.full).toBeTruthy();
   for (const bad of ['{', 'null', '{"t":"move","x":"a"}', '{"t":"move","x":1e999,"y":0}']) all[0].ws.send(bad);
-  all[0].ws.send('{"t":"start"}');
+  all[0].ws.send('{"t":"start"}'); await Bun.sleep(150); expect(all[7].got.s.phase).toBe('lobby');
+  for (const c of all.slice(1)) c.ws.send('{"t":"ready","on":true}');
+  all[0].ws.send('{"t":"start"}'); await Bun.sleep(150); expect(all[7].got.s.phase).toBe('lobby'); // il en manque un
+  all[0].ws.send('{"t":"ready","on":true}'); all[0].ws.send('{"t":"start"}');
   await Bun.sleep(300);
   expect(all[7].got.s.phase).toBe('play');
   expect(all[7].got.s.p.length).toBe(8);
   all[3].ws.close();
   await Bun.sleep(200);
   expect(all[7].got.r.p.length).toBe(7);
+  // Arrivée en cours de partie, et pas de pause en multijoueur.
+  const late = await join(10); await Bun.sleep(150); expect(late.got.s.phase).toBe('play'); expect(late.got.s.p.length).toBe(8);
+  late.ws.send('{"t":"pause","on":true}'); const t0 = room.game.time; await Bun.sleep(200); expect(room.game.time).toBeGreaterThan(t0);
+  late.ws.close();
+  // Solo : une partie à part, qui démarre tout de suite et que l'on peut mettre en pause.
+  const solo = await join(11, 'solo'); await Bun.sleep(300);
+  expect(solo.got.you.solo).toBe(true); expect(solo.got.s.phase).toBe('play'); expect(solo.got.s.p.length).toBe(1);
+  solo.ws.send('{"t":"pause","on":true}'); await Bun.sleep(150); const before = JSON.stringify(solo.got.s.z);
+  expect(solo.got.s.paused).toBe(true); await Bun.sleep(400); expect(JSON.stringify(solo.got.s.z)).toBe(before);
+  solo.ws.send('{"t":"pause","on":false}'); await Bun.sleep(400); expect(JSON.stringify(solo.got.s.z)).not.toBe(before);
+  solo.ws.close();
   for (const c of all) c.ws.close();
   room.close(); server.stop(true);
 });

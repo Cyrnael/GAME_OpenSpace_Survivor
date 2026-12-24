@@ -11,6 +11,9 @@ const WAVE_TIME = 28, SPAWN_TIME = 18, REST_HEAL = 25;
 const DONUT = { chance: 0.02, heal: 30, max: 12, life: 60 };
 // Un joueur à terre meurt au bout de DOWN_TIME secondes. Un boss battu peut donner une vie au groupe.
 const DOWN_TIME = 60, LIFE_CHANCE = 0.5, SAFE_TIME = 2;
+// Difficulté selon le nombre de joueurs en vie (de 1 à 8) : vie des zombies et des boss, et dégâts reçus.
+const HEALTH = [0.55, 0.66, 0.78, 0.9, 1.05, 1.25, 1.45, 1.65];
+const HARM = [0.55, 0.63, 0.75, 0.85, 0.95, 1, 1, 1];
 const PICK_TIME = 15, MAX_GEMS = 200;
 export const REVIVE = { range: 65, time: 2.5 };
 
@@ -48,7 +51,9 @@ export class Game {
     const p = { id, name, color, mx: 0, my: 0, kills: 0 };
     this.reset(p);
     this.players.set(id, p);
-    // Arrivée en cours de partie : autant d'améliorations que l'équipe, tirées au sort.
+    // Arrivée en cours de partie : à côté d'un collègue, avec autant d'améliorations que l'équipe, tirées au sort.
+    const buddy = this.phase === 'play' && [...this.players.values()].find(o => o.alive && o !== p);
+    if (buddy) { p.x = buddy.x; p.y = buddy.y; p.safe = this.time + SAFE_TIME; }
     if (this.phase === 'play') for (let i = 1; i < this.level; i++) this.apply(p, this.offer(p)[0]);
     // Se reconnecter ne redonne pas de vie : on revient dans l'état où l'on était parti.
     const left = this.gone.get(name);
@@ -172,15 +177,14 @@ export class Game {
 
   add(type, at) {
     if (this.zombies.length >= MAX_ZOMBIES) return;
-    const hp = ZOMBIES[type].hp * (1 + 0.1 * (this.wave - 1) + 0.04 * (this.wave - 1) ** 2)
-      * (1 + 0.2 * Math.max(0, this.team - 4)); // le nombre de zombies est plafonné : les grandes équipes en ont de plus solides
+    const hp = ZOMBIES[type].hp * (1 + 0.1 * (this.wave - 1) + 0.04 * (this.wave - 1) ** 2) * HEALTH[this.team - 1];
     this.zombies.push({ id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0 });
   }
 
   // --- Boss ------------------------------------------------------------------
   spawnBoss(alive) {
     const type = FIRST_BOSS + this.bossDue, at = this.edge(alive, 60);
-    const hp = ZOMBIES[type].hp * (0.35 + 0.65 * this.team);
+    const hp = ZOMBIES[type].hp * (0.35 + 0.65 * this.team) * HEALTH[this.team - 1];
     this.boss = { id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0, next: 3, step: 0, warn: 0, dash: 0 };
     this.zombies.push(this.boss);
     this.bossDue = -1;
@@ -234,7 +238,7 @@ export class Game {
 
   hurt(p, dmg) {
     if (p.safe > this.time) return;
-    p.hp -= dmg;
+    p.hp -= dmg * HARM[this.team - 1];
     if (p.hp <= 0) { p.hp = 0; p.alive = false; p.down = DOWN_TIME; p.revive = 0; }
   }
 

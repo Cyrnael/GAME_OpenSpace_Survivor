@@ -29,16 +29,36 @@
     <p>La réunion de 9 h a mal tourné. Survivez avec vos collègues.</p>
     <label for="name">Ton nom sur le badge</label>
     <input id="name" maxlength="14" autocomplete="off" placeholder="Camille">
-    <button>Rejoindre la partie</button>
+    <div id="modes">
+      <button id="solo" value="solo"><strong>Jouer en solo</strong><span>Seul contre tous, avec pause</span></button>
+      <button id="multi" value="multi"><strong>Multijoueur</strong><span>Jusqu'à 8 sur le même réseau</span></button>
+    </div>
+    <details><summary>Comment jouer</summary>
+      <p>Déplace-toi avec ZQSD ou les flèches. Tes armes attaquent toutes seules.</p>
+      <p>Ramasse les post-it pour gagner des niveaux. Les donuts soignent. Un boss arrive toutes les trois vagues : bats les cinq pour gagner.</p>
+      <p>À plusieurs, reste à côté d'un collègue à terre pour le relever : au bout d'une minute, il meurt. Un boss battu a une chance sur deux de donner une vie au groupe.</p>
+    </details>
   </form>
   <section id="lobby" hidden>
     <p id="result" hidden></p>
-    <ul id="roster"></ul>
-    <div id="invite"><p>Tes collègues ouvrent cette adresse dans leur navigateur, sur le même réseau :</p><div id="urls"></div></div>
-    <button id="start">Commencer</button>
-    <p class="hint">Déplace-toi avec ZQSD ou les flèches. Tes armes attaquent toutes seules. Ramasse les post-it pour faire monter l'équipe de niveau, et reste à côté d'un collègue à terre pour le relever : au bout d'une minute, il meurt. Un boss battu a une chance sur deux de donner une vie au groupe. Les donuts soignent. Un boss arrive toutes les trois vagues : battez les cinq pour gagner.</p>
+    <div id="team-room">
+      <ul id="roster"></ul>
+      <div id="invite"><p>Tes collègues ouvrent cette adresse dans leur navigateur, sur le même réseau :</p><div id="urls"></div></div>
+      <label id="ready-box"><input type="checkbox" id="ready"> Prêt</label>
+    </div>
+    <button id="start"></button>
+    <p id="waiting" role="status"></p>
+    <button id="leave" class="plain">Retour au menu</button>
   </section>
 </main>
+<section id="pause" role="dialog" aria-labelledby="pause-title" hidden>
+  <div>
+    <h2 id="pause-title">Pause</h2>
+    <button id="resume">Reprendre</button>
+    <button id="quit" class="plain">Quitter la partie</button>
+    <p>Échap pour reprendre</p>
+  </div>
+</section>
 <script type="module" src="./client.js"></script>
 </body>
 </html>

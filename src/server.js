@@ -1,7 +1,7 @@
 // Programme de l'hôte : sert la page du jeu et relie les joueurs du réseau local.
 import os from 'node:os';
 import page from '../public/index.html';
-import { Room } from './room.js';
+import { Hall } from './room.js';
 
 const VIRTUAL = /vethernet|virtualbox|vmware|wsl|docker|hyper-v|loopback|tailscale|zerotier|^br-|^veth|vpn|^utun|^tun/i;
 
@@ -15,7 +15,7 @@ export function lanAddresses() {
 }
 
 export function serve(port, tries = 10) {
-  const room = new Room();
+  const hall = new Hall(), room = hall.multi;
   for (let i = 0; ; i++) {
     try {
       const server = Bun.serve({
@@ -27,9 +27,9 @@ export function serve(port, tries = 10) {
         },
         websocket: {
           maxPayloadLength: 1024, idleTimeout: 30,
-          open(ws) { ws.data.member = room.connect(s => ws.send(s)); },
-          message(ws, m) { room.receive(ws.data.member, String(m)); },
-          close(ws) { room.disconnect(ws.data.member); },
+          open(ws) { ws.data.link = hall.connect(s => ws.send(s)); },
+          message(ws, m) { hall.receive(ws.data.link, String(m)); },
+          close(ws) { hall.disconnect(ws.data.link); },
         },
       });
       room.urls = lanAddresses().map(ip => `http://${ip}:${server.port}`);
