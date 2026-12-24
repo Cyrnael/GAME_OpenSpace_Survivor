@@ -5,6 +5,7 @@ import { FURNITURE, PLAYER, MAX_PLAYERS } from '../src/shared.js';
 import { hasIcon } from '../public/icons.js';
 import { BOSSES, BOSS_EVERY } from '../src/bosses.js';
 import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
+import { JOBS } from '../src/jobs.js';
 
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
 // Joueur simulé : fuit les zombies proches et revient vers le centre.
@@ -85,13 +86,36 @@ test('plus il y a de joueurs, plus les zombies et les boss ont de vie', () => {
   }
 });
 
+test('chaque métier a son arme de départ et son pouvoir', () => {
+  const J = key => JOBS.findIndex(j => j.key === key);
+  JOBS.forEach((j, i) => {
+    const g = new Game(rng(3)); const p = g.addPlayer(1, 'A', 0, i); g.start();
+    expect([j.key, UPGRADES.filter((u, n) => u.weapon && p.up[n]).map(u => u.key)]).toEqual([j.key, [j.weapon]]);
+    expect(p.hp).toBe(j.key === 'support' ? 75 : 100);
+  });
+  const pair = (ja, jb) => { const c = calm(); c[1].job = J(ja); c[2].job = J(jb); return c; };
+  // Logistique : plus rapide. SAV : relève en deux fois moins de temps.
+  let [g, a, b, run] = pair('logistique', 'sav'); expect(g.snapshot().p[0][7]).toBeGreaterThan(g.snapshot().p[1][7]);
+  g.hurt(a, 1e4); a.x = b.x + 30; a.y = b.y; run(1.4); expect(a.alive).toBe(true);
+  // Commercial : ramasse de plus loin.
+  [g, a, b, run] = pair('commercial', 'sav'); g.gems = [{ id: 1, x: a.x + 130, y: a.y, v: 1 }, { id: 2, x: b.x + 130, y: b.y, v: 1 }]; run(1); expect(g.gems.map(o => o.id)).toEqual([2]);
+  // Chef de projet et manager : dégâts. Le manager aide ses collègues proches, et lui-même s'il est seul.
+  const dmg = (g, p) => { const z = { type: 0, x: 0, y: 0, hp: 1000 }; g.hit(z, 100, p); return Math.round(1000 - z.hp); };
+  [g, a, b, run] = pair('chef', 'manager'); run(0.1); expect(dmg(g, a)).toBe(120); expect(dmg(g, b)).toBe(100);
+  a.x = b.x + 200; run(0.1); expect(dmg(g, a)).toBe(138); expect(dmg(g, b)).toBe(100);
+  g.removePlayer(1); run(0.1); expect(dmg(g, b)).toBe(115);
+  // Support : attaque plus souvent.
+  const shots = job => { const [g, a, , run] = pair(job, 'sav'); a.up[UP.gun] = 1; let n = 0; const z = g.zombies[0]; g.hit = () => n++; for (let i = 0; i < 300; i++) { z.x = a.x + 150; z.y = a.y; z.cool = 9; g.step(1 / 30); } return n; };
+  expect(shots('support')).toBeGreaterThan(shots('sav'));
+});
+
 test('un donut disparaît au bout d’une minute', () => {
   const [g, , , run] = calm(); g.donuts = [{ id: 9, x: 300, y: 1000, life: 60 }];
   run(59); expect(g.donuts.length).toBe(1); run(1.5); expect(g.donuts.length).toBe(0);
 });
 
 test("l'expérience ouvre un choix en pause, limité à 4 armes, avec choix automatique", () => {
-  const g = new Game(rng(9)); const a = g.addPlayer(1, 'A', 0), b = g.addPlayer(2, 'B', 1); g.start();
+  const g = new Game(rng(9)); const a = g.addPlayer(1, 'A', 0, 1), b = g.addPlayer(2, 'B', 1, 1); g.start();
   g.zombies = []; g.gems = [{ id: 1, x: a.x, y: a.y, v: g.xpNeeded() }];
   g.step(1 / 30);
   expect(g.level).toBe(2); expect(g.choice.offers.size).toBe(2);
@@ -204,12 +228,14 @@ test('connexions réelles : 8 joueurs, le 9e est refusé, les messages invalides
   expect((await join(9)).got.full).toBeTruthy();
   for (const bad of ['{', 'null', '{"t":"move","x":"a"}', '{"t":"move","x":1e999,"y":0}']) all[0].ws.send(bad);
   all[0].ws.send('{"t":"start"}'); await Bun.sleep(150); expect(all[7].got.s.phase).toBe('lobby');
+  all[1].ws.send('{"t":"job","job":5}'); all[4].ws.send('{"t":"job","job":99}'); await Bun.sleep(100); expect(all[7].got.r.p.map(p => p[4])).toEqual([0, 5, 0, 0, 0, 0, 0, 0]);
   for (const c of all.slice(1)) c.ws.send('{"t":"ready","on":true}');
   all[0].ws.send('{"t":"start"}'); await Bun.sleep(150); expect(all[7].got.s.phase).toBe('lobby'); // il en manque un
   all[0].ws.send('{"t":"ready","on":true}'); all[0].ws.send('{"t":"start"}');
   await Bun.sleep(300);
   expect(all[7].got.s.phase).toBe('play');
   expect(all[7].got.s.p.length).toBe(8);
+  all[2].ws.send('{"t":"job","job":3}'); await Bun.sleep(100); expect(all[7].got.r.p[2][4]).toBe(0); // pas pendant la partie
   all[3].ws.close();
   await Bun.sleep(200);
   expect(all[7].got.r.p.length).toBe(7);

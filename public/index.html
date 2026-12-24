@@ -29,6 +29,11 @@
     <p>La réunion de 9 h a mal tourné. Survivez avec vos collègues.</p>
     <label for="name">Ton nom sur le badge</label>
     <input id="name" maxlength="14" autocomplete="off" placeholder="Camille">
+    <fieldset id="job">
+      <legend>Ton métier</legend>
+      <div id="jobs"></div>
+      <div id="job-info" aria-live="polite"></div>
+    </fieldset>
     <div id="modes">
       <button id="solo" value="solo"><strong>Jouer en solo</strong><span>Seul contre tous, avec pause</span></button>
       <button id="multi" value="multi"><strong>Multijoueur</strong><span>Jusqu'à 8 sur le même réseau</span></button>
@@ -44,8 +49,9 @@
     <div id="team-room">
       <ul id="roster"></ul>
       <div id="invite"><p>Tes collègues ouvrent cette adresse dans leur navigateur, sur le même réseau :</p><div id="urls"></div></div>
-      <label id="ready-box"><input type="checkbox" id="ready"> Prêt</label>
     </div>
+    <div id="job-slot"></div>
+    <label id="ready-box"><input type="checkbox" id="ready"> Prêt</label>
     <button id="start"></button>
     <p id="waiting" role="status"></p>
     <button id="leave" class="plain">Retour au menu</button>

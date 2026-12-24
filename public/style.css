@@ -93,3 +93,19 @@ button.plain:hover{color:#23292e;background:#ece9dc}
 #cards .band .icon{width:22px;height:22px;margin:0;padding:0;background:none}
 .band kbd{margin-left:auto;min-width:24px;padding:1px 7px;border-radius:4px;background:#0004;font:inherit;font-size:14px;text-align:center}
 @media(max-width:760px){#cards .band{grid-column:1/-1;margin:-10px -14px 8px;padding:6px 14px}#cards button>.icon{grid-row:2/6}}
+#panel{width:min(560px,calc(100vw - 32px))}
+fieldset{margin:14px 0 0;padding:0;border:0;min-width:0}legend{padding:0;margin-bottom:6px;font-weight:600}
+#jobs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#jobs label{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;margin:0;padding:6px 4px 8px;border:2px solid #d6d2c2;border-radius:6px;background:#fff;font-size:14px;line-height:1.2;text-align:center;cursor:pointer}
+#jobs label:hover{border-color:#8f8c7e}
+#jobs label:has(:checked){border-color:#b83626;background:#fdeee9}
+#jobs label:has(:focus-visible){outline:3px solid #2f7df0;outline-offset:2px}
+#jobs input{position:absolute;opacity:0;width:1px;height:1px}
+.portrait{position:static;width:72px;height:72px}
+#job-info{display:grid;gap:4px;margin-top:8px;min-height:62px;font-size:15px}
+.first{display:flex;align-items:center;gap:8px;font-weight:600}.first .icon{width:30px;height:30px;padding:2px;background:#e6e2d2;border-radius:4px}
+.role{margin-left:auto;font-size:14px;color:#5c6167;white-space:nowrap}
+#job-slot #job-info{min-height:0}#job-slot fieldset{margin:14px 0 0}
+@media(max-width:480px){#panel{padding:14px 16px 18px}#jobs{gap:6px}#jobs label{font-size:13px}.portrait{width:56px;height:56px}}
+@media(max-height:780px){.portrait{width:56px;height:56px}#jobs label{padding:3px 4px 5px}}
+@media(min-width:900px){#panel:has(#team-room:not([hidden])):has(#lobby:not([hidden])){width:920px}#lobby:has(#team-room:not([hidden])){display:grid;grid-template-columns:1fr 1fr;column-gap:28px}#lobby>*{grid-column:1/-1;min-width:0}#lobby #team-room{grid-column:1}#lobby #job-slot{grid-column:auto}#lobby #team-room:not([hidden])+#job-slot fieldset{margin:0}}

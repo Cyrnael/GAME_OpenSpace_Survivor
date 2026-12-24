@@ -3,6 +3,7 @@
 import { WORLD, ZOMBIES, FURNITURE, ORBIT, terminals, moveCircle, clamp } from './shared.js';
 import { DEVICE } from './devices.js';
 import { UP } from './upgrades.js';
+import { JOBS } from './jobs.js';
 import { nearest } from './sim.js';
 
 const RANGE = 430, TAU = Math.PI * 2;
@@ -149,9 +150,11 @@ const WEAPONS = {
   } },
 };
 
+const hasteOf = p => (1 + 0.08 * p.up[UP.espresso]) * (JOBS[p.job].haste ?? 1);
+
 export function fire(g, alive, dt) {
   for (const p of alive) {
-    const haste = 1 + 0.08 * p.up[UP.espresso];
+    const haste = hasteOf(p);
     for (const key in WEAPONS) {
       const l = p.up[UP[key]];
       if (!l) continue;
@@ -265,7 +268,7 @@ const MOVES = {
     if (!d.goal || d.goal.hp <= 0 || dist(d.goal, p) > 480) d.goal = crowd(g, p, 450, 70);
     const to = d.goal ?? { x: p.x + 40, y: p.y - 40 }, m = dist(d, to), v = Math.min(m, 330 * dt);
     if (m > 1) { d.x += (to.x - d.x) / m * v; d.y += (to.y - d.y) / m * v; }
-    d.tick -= dt * (1 + 0.08 * p.up[UP.espresso]);
+    d.tick -= dt * hasteOf(p);
     if (d.tick > 0 || !d.goal || m > 30) return;
     d.tick = l >= 3 ? 0.95 : 1.25; d.goal = null;
     blast(g, p, d.x, d.y, l >= 4 ? 88 : 66, l >= 2 ? 28 : 20, 2);

@@ -3,16 +3,17 @@ import { BOSSES } from '../src/bosses.js';
 import { icon } from './icons.js';
 import { DEVICE } from '../src/devices.js';
 import { UPGRADES, UP, describe } from '../src/upgrades.js';
+import { JOBS, AURA, validJob } from '../src/jobs.js';
 
 const $ = id => document.getElementById(id);
 const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
-let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false;
+let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false, job = 0;
 let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [], fx = [], picking = false;
 
 // --- Connexion -------------------------------------------------------------
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => { note(''); send({ t: 'join', name, mode }); };
+  ws.onopen = () => { note(''); send({ t: 'join', name, mode, job }); };
   ws.onmessage = e => receive(JSON.parse(e.data));
   ws.onclose = () => {
     if (!joined) return note("Impossible de joindre l'hôte. Vérifie que son programme est ouvert.");
@@ -35,7 +36,7 @@ const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 function receive(m) {
   if (m.t === 'full') return goHome('La partie est complète : 8 joueurs au maximum.');
   if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lastMove = ''; }
-  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready]) => [id, { name: n, color: COLORS[c], ready: !!ready }])); renderLobby(); }
+  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); renderLobby(); }
   if (m.t !== 's') return;
   const s = { at: performance.now(), ...m, P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d) };
   for (const f of m.f) if (!news(f)) fx.push({ f, life: f[0] === 'h' ? 0.9 : 0.3 });
@@ -44,7 +45,7 @@ function receive(m) {
   if (prev) for (const z of prev.z) if (!s.Z.has(z[0]) && m.phase === 'play') for (let n = z[3] >= FIRST_BOSS ? 8 : 1; n--;) splat(z[1], z[2], ZOMBIES[z[3]].r);
   snaps.push(s);
   if (snaps.length > 30) snaps.shift();
-  if (m.phase !== phase || !prev) { phase = m.phase; mine = null; renderLobby(); }
+  if (m.phase !== phase || !prev) { phase = m.phase; mine = null; if (phase === 'play') document.activeElement?.blur(); renderLobby(); }
   const p = s.P.get(me);
   if (p) {
     if (p[3] < lastHp) shake = 7;
@@ -71,12 +72,16 @@ function renderLobby() {
   $('join').hidden = joined; $('lobby').hidden = !joined;
   $('panel').hidden = phase === 'play' && joined; $('hud').hidden = !joined || phase === 'lobby';
   const solo = mode === 'solo', all = [...roster.values()], waited = all.filter(r => !r.ready).map(r => r.name), again = phase === 'over';
-  $('team-room').hidden = solo;
+  $('team-room').hidden = $('ready-box').hidden = solo;
   $('roster').replaceChildren(...[...roster.keys()].map(id => {
-    const li = person(id), tag = document.createElement('span'), ok = roster.get(id).ready;
+    const li = person(id), tag = document.createElement('span'), ok = roster.get(id).ready, role = document.createElement('span');
+    role.className = 'role'; role.textContent = JOBS[roster.get(id).job].name; li.append(role);
     tag.className = ok ? 'tag ok' : 'tag'; tag.textContent = ok ? 'Prêt' : 'En attente'; li.append(tag);
     return li;
   }));
+  // Le choix du métier suit le joueur : écran d'accueil, puis lobby et écran de fin.
+  const slot = joined ? $('job-slot') : $('join');
+  if (!slot.contains($('job'))) joined ? slot.append($('job')) : slot.insertBefore($('job'), $('modes'));
   $('ready').checked = !!roster.get(me)?.ready;
   $('start').disabled = !solo && waited.length > 0;
   $('waiting').textContent = solo ? '' : waited.length ? `On attend : ${waited.join(', ')}.` : 'Tout le monde est prêt.';
@@ -178,6 +183,21 @@ function hud(s) {
   }));
   note(s.phase !== 'play' || !p || p[4] ? '' : p[10] === -1 ? "Tu n'as pas survécu. Si l'équipe bat un boss, il a une chance sur deux de donner une vie." : p[8] ? `On te relève… ${p[8]} %` : `Tu es à terre. Un collègue a ${p[10]} s pour te relever, en restant à côté de toi.`);
 }
+function showJob() {
+  const j = JOBS[job], w = UPGRADES[UP[j.weapon]], text = document.createElement('span'), start = document.createElement('span');
+  text.textContent = j.text; start.className = 'first'; start.append(icon(w.key), `Commence avec : ${w.name}`);
+  $('job-info').replaceChildren(text, start);
+}
+job = validJob(+(localStorage.getItem('metier') ?? 0));
+$('jobs').append(...JOBS.map((j, i) => {
+  const label = document.createElement('label'), radio = document.createElement('input'), cv = document.createElement('canvas'), nm = document.createElement('span');
+  Object.assign(radio, { type: 'radio', name: 'job', value: i, checked: i === job });
+  radio.onchange = () => { job = i; localStorage.setItem('metier', i); showJob(); send({ t: 'job', job }); };
+  cv.width = 144; cv.height = 144; cv.className = 'portrait'; nm.textContent = j.name;
+  label.append(radio, cv, nm);
+  return label;
+}));
+showJob();
 $('name').value = localStorage.getItem('nom') ?? '';
 $('name').focus();
 // Les collègues qui ouvrent l'adresse de l'hôte viennent surtout pour jouer à plusieurs.
@@ -211,7 +231,8 @@ addEventListener('keyup', e => { if (keys.delete(e.code)) steer(); });
 addEventListener('blur', () => { keys.clear(); steer(); });
 
 // --- Dessin -----------------------------------------------------------------
-const cv = $('c'), g = cv.getContext('2d');
+const cv = $('c');
+let g = cv.getContext('2d');
 const floor = document.createElement('canvas');
 paintFloor();
 function box(c, x, y, w, h, r, fill) { c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); }
@@ -275,6 +296,37 @@ function person2d(x, y, r, body, skin, hair, walk, right) {
   if (hair) { g.fillStyle = hair; g.beginPath(); g.arc(0, -r * 0.8, r * 0.6, Math.PI * 0.95, Math.PI * 1.95); g.fill(); }
   disc(g, r * 0.12, -r * 0.7, r * 0.09, '#1c2226'); disc(g, r * 0.4, -r * 0.7, r * 0.09, '#1c2226');
   g.restore();
+}
+
+// Un employé dans la tenue de son métier. La couleur du haut reste celle du joueur.
+function employee2d(x, y, r, color, job, walk, right) {
+  person2d(x, y, r, color, '#e8b98f', ['#4b3426', '#4b3426', '#6b3f22', '#1f1a18', '#2c2622', '#8d8f94'][job], walk, right);
+  g.save(); g.translate(x, y); g.scale(right ? 1 : -1, 1);
+  if (job === 0) { // gilet de sécurité et casque de chantier
+    box(g, -r * 0.62, -r * 0.3, r * 0.26, r * 1.02, 2, '#f7e017'); box(g, r * 0.36, -r * 0.3, r * 0.26, r * 1.02, 2, '#f7e017'); box(g, -r * 0.7, r * 0.34, r * 1.4, r * 0.2, 1, '#f7e017');
+    g.fillStyle = '#ffc21f'; g.beginPath(); g.arc(0, -r * 0.92, r * 0.64, Math.PI, 0); g.fill(); box(g, -r * 0.7, -r * 1.02, r * 1.62, r * 0.17, 2, '#d99a08'); box(g, -r * 0.1, -r * 1.62, r * 0.2, r * 0.62, 2, '#d99a08');
+  } else if (job === 1) { // casquette et clé plate
+    g.fillStyle = '#2d4a6b'; g.beginPath(); g.arc(0, -r * 0.88, r * 0.63, Math.PI, 0); g.fill(); box(g, r * 0.1, -r * 1.02, r * 0.95, r * 0.16, 2, '#1d3350');
+    g.save(); g.translate(-r * 0.85, r * 0.2); g.rotate(-0.35); box(g, -r * 0.11, -r * 0.55, r * 0.22, r * 1.05, 2, '#c3ccd1'); g.strokeStyle = '#c3ccd1'; g.lineWidth = r * 0.17; g.beginPath(); g.arc(0, -r * 0.72, r * 0.22, -0.7, 3.85); g.stroke(); g.restore();
+  } else if (job === 2) { // casque-micro
+    g.strokeStyle = '#20262b'; g.lineWidth = r * 0.14; g.beginPath(); g.arc(0, -r * 0.8, r * 0.66, Math.PI * 0.98, Math.PI * 1.98); g.stroke();
+    box(g, -r * 0.3, -r * 0.92, r * 0.3, r * 0.42, 3, '#20262b'); g.lineWidth = r * 0.09; g.beginPath(); g.moveTo(-r * 0.12, -r * 0.55); g.quadraticCurveTo(r * 0.05, -r * 0.3, r * 0.42, -r * 0.4); g.stroke(); disc(g, r * 0.45, -r * 0.42, r * 0.1, '#e8485a');
+  } else if (job === 3) { // lunettes de soleil et mallette
+    box(g, -r * 0.05, -r * 0.84, r * 0.3, r * 0.24, 2, '#14181b'); box(g, r * 0.3, -r * 0.84, r * 0.27, r * 0.24, 2, '#14181b'); box(g, -r * 0.5, -r * 0.82, r * 0.85, r * 0.08, 0, '#14181b');
+    g.strokeStyle = '#3f2817'; g.lineWidth = r * 0.11; g.strokeRect(-r * 1.12, r * 0.12, r * 0.34, r * 0.2); box(g, -r * 1.42, r * 0.26, r * 0.95, r * 0.64, 2, '#7a4b28'); box(g, -r * 1.02, r * 0.47, r * 0.16, r * 0.16, 1, '#f0c53a');
+  } else if (job === 4) { // lunettes et porte-bloc
+    g.strokeStyle = '#20262b'; g.lineWidth = r * 0.08; g.beginPath(); g.arc(r * 0.1, -r * 0.7, r * 0.17, 0, 7); g.moveTo(r * 0.59, -r * 0.7); g.arc(r * 0.42, -r * 0.7, r * 0.17, 0, 7); g.moveTo(-r * 0.07, -r * 0.72); g.lineTo(-r * 0.5, -r * 0.78); g.stroke();
+    g.save(); g.translate(-r * 0.85, r * 0.2); g.rotate(-0.15); box(g, -r * 0.38, -r * 0.5, r * 0.76, r * 1.02, 2, '#8a5a33'); box(g, -r * 0.29, -r * 0.36, r * 0.58, r * 0.78, 1, '#fff'); box(g, -r * 0.16, -r * 0.58, r * 0.32, r * 0.18, 1, '#9aa5ab');
+    for (const [i, c] of ['#35a06a', '#35a06a', '#e8485a'].entries()) box(g, -r * 0.2, r * (-0.2 + i * 0.2), r * 0.4, r * 0.08, 0, c); g.restore();
+  } else { // veste de costume et tasse de café
+    g.fillStyle = '#23282f'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * r * 0.7, -r * 0.2); g.lineTo(s * r * 0.32, -r * 0.3); g.lineTo(s * r * 0.2, r * 0.75); g.lineTo(s * r * 0.7, r * 0.75); g.fill(); }
+    disc(g, r * 0.5, 0, r * 0.12, '#f0c53a');
+    g.strokeStyle = '#c8402f'; g.lineWidth = r * 0.12; g.beginPath(); g.arc(-r * 1.22, r * 0.26, r * 0.17, 0, 7); g.stroke(); box(g, -r * 1.18, -r * 0.02, r * 0.55, r * 0.56, 3, '#c8402f'); box(g, -r * 1.12, 0, r * 0.43, r * 0.13, 1, '#5a3420');
+  }
+  g.restore();
+}
+for (const [i, c] of [...document.querySelectorAll('.portrait')].entries()) {
+  const main = g; g = c.getContext('2d'); employee2d(76, 82, 44, '#4f86c6', i, 0, true); g = main;
 }
 
 function duck(x, y, r, right, zombie, step = 0) {
@@ -495,6 +547,10 @@ function frame(now) {
       if (e[4] < 100) { box(g, x - r, y - r * 1.8, r * 2, 4, 1, '#0008'); box(g, x - r, y - r * 1.8, r * 2 * e[4] / 100, 4, 1, '#ff6b57'); }
     }]);
   }
+  for (const p of b.p) if (p[4] && b.p.length > 1 && JOBS[roster.get(p[0])?.job]?.aura) { // portée du bonus du manager
+    let [x, y] = lerpMap(a.P, [0, p], k, p[0]); if (p[0] === me && mine?.alive) ({ x, y } = mine);
+    g.save(); g.strokeStyle = '#ffd54f8c'; g.lineWidth = 2.5; g.setLineDash([12, 12]); g.beginPath(); g.arc(x, y, AURA, 0, 7); g.stroke(); g.restore();
+  }
   for (const p of b.p) {
     let [x, y] = lerpMap(a.P, [0, p], k, p[0]);
     if (p[0] === me && mine?.alive) ({ x, y } = mine);
@@ -503,7 +559,7 @@ function frame(now) {
     list.push([y, () => {
       if (p[10] === -1) tomb(x, y, r?.color ?? '#999');
       else if (!p[4]) {
-        g.save(); g.globalAlpha = 0.7; g.translate(x, y); g.rotate(1.5); person2d(0, 0, PLAYER.r, r?.color, '#e8b98f', '#4b3426', 0, true); g.restore();
+        g.save(); g.globalAlpha = 0.7; g.translate(x, y); g.rotate(1.5); employee2d(0, 0, PLAYER.r, r?.color ?? '#999', r?.job ?? 0, 0, true); g.restore();
         g.lineWidth = 5; g.strokeStyle = '#0007'; g.beginPath(); g.arc(x, y, 26, 0, 7); g.stroke();
         g.strokeStyle = p[8] ? '#5fd08a' : '#ff6b57'; g.beginPath(); g.arc(x, y, 26, -1.57, -1.57 + (p[8] ? p[8] / 100 : p[10] / 60) * 6.283); g.stroke();
         g.font = '800 17px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = p[10] <= 15 ? '#ff8f80' : '#fff';
@@ -512,8 +568,8 @@ function frame(now) {
       else {
         if (p[10] === -2) { g.strokeStyle = '#ffe14d'; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 2, 30, 0, 7); g.stroke(); disc(g, x, y - 2, 30, '#ffe14d33'); }
         g.strokeStyle = r?.color ?? '#fff'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 15, 20, 9, 0, 0, 7); g.stroke();
-        person2d(x, y, PLAYER.r, r?.color ?? '#999', '#e8b98f', '#4b3426', moving ? now / 75 : 0, Math.cos(p[5]) >= 0);
-        g.save(); g.translate(x, y + 2); g.rotate(p[5]); box(g, 10, -4, 17, 7, 2, '#c8402f'); box(g, 12, 1, 5, 9, 2, '#8f2a1d'); disc(g, 17, -5, 4, '#f6f3e8'); g.restore();
+        employee2d(x, y, PLAYER.r, r?.color ?? '#999', r?.job ?? 0, moving ? now / 75 : 0, Math.cos(p[5]) >= 0);
+        if (p[9][UP.gun]) { g.save(); g.translate(x, y + 2); g.rotate(p[5]); box(g, 10, -4, 17, 7, 2, '#c8402f'); box(g, 12, 1, 5, 9, 2, '#8f2a1d'); disc(g, 17, -5, 4, '#f6f3e8'); g.restore(); }
         for (let j = 0, n = terminals(p[9][UP.pda]); j < n; j++) {
           const t = orbit + j * Math.PI * 2 / n;
           g.save(); g.translate(x + Math.cos(t) * ORBIT.r, y + Math.sin(t) * ORBIT.r); g.rotate(t + 1.57);
@@ -522,6 +578,9 @@ function frame(now) {
       }
       g.font = '600 13px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = '#fff';
       g.strokeText(r?.name ?? '', x, y - 30); g.fillText(r?.name ?? '', x, y - 30);
+      if (p[11]) { // motivé par un manager
+        const at = x - g.measureText(r?.name ?? '').width / 2 - 11; g.fillStyle = '#ffd54f'; g.lineWidth = 3; g.beginPath(); g.moveTo(at, y - 42); g.lineTo(at + 7, y - 31); g.lineTo(at - 7, y - 31); g.closePath(); g.stroke(); g.fill();
+      }
     }]);
   }
   list.sort((m, n) => m[0] - n[0]).forEach(e => e[1]());

@@ -27,6 +27,15 @@ mort, ou reste en réserve pour le prochain.
 Un boss arrive toutes les 3 vagues. Battez les cinq pour gagner la partie.
 Les cercles rouges au sol annoncent une attaque : sortez-en vite.
 
+MÉTIERS
+Chacun choisit son métier avant la partie. Plusieurs joueurs peuvent avoir le même.
+- Logistique : 15 % plus rapide. Commence avec les terminaux durcis.
+- Technicien SAV : relève deux fois plus vite. Commence avec le film étireur.
+- Support chef de projet : attaque 20 % plus vite, 25 % de vie en moins. Puce RFID.
+- Commercial : ramasse deux fois plus loin. Commence avec le bon de livraison.
+- Chef de projet : 20 % de dégâts en plus. Commence avec le tampon.
+- Manager : les collègues dans son cercle font 15 % de dégâts en plus. Drone.
+
 ÇA NE MARCHE PAS ?
 La page ne s'ouvre pas chez les autres : le pare-feu ou le Wi-Fi bloque la
 connexion. Évite le Wi-Fi invité, ou essaie un partage de connexion de téléphone.
