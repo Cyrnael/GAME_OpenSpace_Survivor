@@ -7,6 +7,7 @@ import { BOSSES, BOSS_EVERY } from '../src/bosses.js';
 import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
 import { JOBS } from '../src/jobs.js';
 import { MAPS } from '../src/maps.js';
+import { createSound } from '../public/sound.js';
 import { DEVICE } from '../src/devices.js';
 
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
@@ -262,6 +263,19 @@ test('les donuts tombent rarement et soignent seulement un joueur blessé', () =
   g.step(1 / 30); expect(g.donuts.length).toBe(1);
   a.hp = 50; g.step(1 / 30); expect(a.hp).toBe(80); expect(g.donuts.length).toBe(0);
   a.hp = 90; g.donuts = [{ id: 6, x: 700, y: 460, life: 60 }]; g.step(1 / 30); expect(a.hp).toBe(100);
+});
+
+test('les bruitages et la musique se fabriquent sans erreur, sans fichier audio', () => {
+  // Faux contexte audio : vérifie les réglages transmis, car certaines valeurs (0, NaN) font échouer un vrai navigateur.
+  const ok = v => { if (!Number.isFinite(v)) throw new Error('valeur invalide : ' + v); }, sources = [];
+  const param = () => ({ value: 0, setValueAtTime(v, t) { ok(v); ok(t); }, linearRampToValueAtTime(v, t) { ok(v); ok(t); }, exponentialRampToValueAtTime(v, t) { ok(v); ok(t); expect(v).toBeGreaterThan(0); }, setTargetAtTime(v, t, c) { ok(v); ok(t); ok(c); } });
+  const node = () => new Proxy({ connect: n => n, disconnect() {}, start(t) { ok(t); sources.push(this); }, stop: ok }, { get: (o, k) => k in o ? o[k] : (o[k] = param()), set: (o, k, v) => (o[k] = v, true) });
+  const ctx = { currentTime: 1, sampleRate: 100, destination: node(), createBuffer: () => ({ getChannelData: () => new Float32Array(100) }) };
+  for (const n of ['Gain', 'DynamicsCompressor', 'BiquadFilter', 'Oscillator', 'BufferSource', 'StereoPanner']) ctx['create' + n] = node;
+  const s = createSound(ctx), end = () => { for (const n of sources.splice(0)) n.onended(); };
+  for (const name of s.names) { for (const n of [0, 3, 14]) { ctx.currentTime += 5; expect([name, s.play(name, { n })]).toEqual([name, true]); expect(sources.length).toBeGreaterThan(0); end(); } expect(s.play(name)).toBe(false); } // deux fois au même instant : une seule
+  for (const mode of ['calm', 'boss', 'final']) { s.setMusic(mode, 2); s.schedule(12); expect(sources.length).toBeGreaterThan(50); end(); }
+  s.setMusic('off'); s.schedule(12); expect(sources.length).toBe(0);
 });
 
 test('chaque arme et chaque bonus a son icône', () => {

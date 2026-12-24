@@ -1,6 +1,7 @@
 import { WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, moveCircle, clamp } from '../src/shared.js';
 import { BOSSES } from '../src/bosses.js';
 import { icon } from './icons.js';
+import { hear, listen, silence } from './audio.js';
 import { DEVICE } from '../src/devices.js';
 import { UPGRADES, UP, describe, isUltimate } from '../src/upgrades.js';
 import { JOBS, AURA, validJob } from '../src/jobs.js';
@@ -19,7 +20,7 @@ function connect() {
   ws.onclose = () => {
     if (!joined) return note("Impossible de joindre l'hôte. Vérifie que son programme est ouvert.");
     if (mode === 'solo') return goHome('La connexion avec le programme est perdue.');
-    note("Connexion perdue. Nouvel essai…");
+    silence(); note("Connexion perdue. Nouvel essai…");
     snaps = []; mine = null;
     setTimeout(connect, 1500);
   };
@@ -31,7 +32,7 @@ function goHome(message = '') {
   joined = false; phase = 'lobby'; snaps = []; mine = null; roster = new Map(); picking = false; paused = false;
   rings = []; fx = []; parts = [];
   for (const id of ['pause', 'choice', 'news']) $(id).hidden = true;
-  renderLobby(); note(message); $('name').focus();
+  silence(); renderLobby(); note(message); $('name').focus();
 }
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 
@@ -45,6 +46,7 @@ function receive(m) {
   for (const [x, y, r, danger] of m.e) rings.push({ x, y, r, danger, life: 0.35 });
   const prev = snaps.at(-1);
   if (prev) for (const z of prev.z) if (!s.Z.has(z[0]) && m.phase === 'play') for (let n = z[3] >= FIRST_BOSS ? 8 : 1; n--;) splat(z[1], z[2], ZOMBIES[z[3]].r);
+  listen(s, prev, me);
   snaps.push(s);
   if (snaps.length > 30) snaps.shift();
   if (m.phase !== phase || !prev) { phase = m.phase; mine = null; if (phase === 'play') document.activeElement?.blur(); renderLobby(); }
@@ -136,7 +138,7 @@ function choice(s) {
       power.className = 'power'; title.textContent = 'Pouvoir ultime'; power.append(title, UPGRADES[u].ultimate); b.append(power); t.hidden = !t.textContent;
     }
     if (u !== UP.snack) b.append(steps(lvl + 1, max));
-    b.onclick = () => send({ t: 'pick', i });
+    b.onclick = () => { hear(last ? 'ultimate' : 'pick'); send({ t: 'pick', i }); };
     return b;
   }));
 }

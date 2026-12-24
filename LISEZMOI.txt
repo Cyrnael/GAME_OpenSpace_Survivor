@@ -28,6 +28,10 @@ mort, ou reste en réserve pour le prochain.
 Un boss arrive toutes les 3 vagues. Battez les cinq pour gagner la partie.
 Les cercles rouges au sol annoncent une attaque : sortez-en vite.
 
+SON
+En bas à droite : couper le son (ou touche M), régler le volume, couper la
+musique seule. Chacun règle le sien, et le jeu s'en souvient.
+
 CARTES
 Deux cartes au choix : l'open space et l'entrepôt. À plusieurs, elle se choisit
 dans le lobby et vaut pour tout le monde.

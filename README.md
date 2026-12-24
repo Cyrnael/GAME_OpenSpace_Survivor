@@ -18,6 +18,7 @@ Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En mu
 - **Métiers :** choisissez parmi logistique, technicien SAV, support chef de projet, commercial, chef de projet et manager. Chacun a son pouvoir et son arme de départ.
 - **Cartes :** l'open space ou l'entrepôt, avec ses racks, ses quais et sa salle SAV.
 - **Zombies :** neuf sortes, dont la Palette vivante, la Zone blanche et les 5S, qui arrivent au fil des vagues.
+- **Son :** bruitages et musique créés par le jeu lui-même, avec volume réglable. La touche M coupe tout.
 - **But :** battre les cinq boss, un toutes les trois vagues.
 
 ## Soutenir le jeu

@@ -117,3 +117,9 @@ fieldset{margin:14px 0 0;padding:0;border:0;min-width:0}legend{padding:0;margin-
 @media(max-width:480px){#maps canvas{width:60px;height:40px}#maps label{gap:8px}}
 @media(min-width:900px){#panel:has(#join:not([hidden])){width:920px}#join{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto auto auto 1fr;column-gap:28px}#join>*{grid-column:1;min-width:0}#join>#intro-line-home{grid-column:1/-1}#join #job{grid-column:2;grid-row:2/7;margin:0}}
 @media(max-width:480px){#join>#intro-line-home,#modes span{display:none}#modes{grid-template-columns:1fr 1fr;margin-top:12px;gap:8px}#modes button{padding:13px 8px;text-align:center}#modes strong{font-size:17px}.portrait{width:48px;height:48px}}
+#sound{position:fixed;right:12px;bottom:12px;z-index:5;display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:8px;background:#20262bd9}
+#sound button{width:34px;height:34px;margin:0;padding:6px;background:none;border-radius:5px}#sound button:hover{background:#ffffff26}
+#sound svg{display:block;width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#sound .off,#sound [aria-pressed=true] .on{display:none}#sound [aria-pressed=true] .off{display:inline;stroke:#ff8f80}#sound [aria-pressed=true] svg{stroke:#a9b3b8}
+#volume{width:96px;padding:0;border:0;background:none;accent-color:#ffd54f;cursor:pointer}
+@media(max-width:760px){#volume{width:64px}}

@@ -1,0 +1,76 @@
+// Relie le jeu au son : réglages du joueur, et bruitages déduits des images reçues du serveur.
+import { createSound } from './sound.js';
+import { ZOMBIES, FIRST_BOSS, DUCK } from '../src/shared.js';
+import { DEVICE } from '../src/devices.js';
+import { BOSSES } from '../src/bosses.js';
+
+const $ = id => document.getElementById(id);
+let ctx, sound, heard = 0, xpNote = 0;
+const saved = JSON.parse(localStorage.getItem('son') ?? 'null') ?? {};
+const prefs = { volume: Number.isFinite(saved.volume) ? saved.volume : 50, mute: !!saved.mute, music: saved.music !== false };
+
+// Les navigateurs n'autorisent le son qu'après un premier clic ou une première touche.
+function wake() {
+  if (!ctx) { ctx = new AudioContext({ latencyHint: 'interactive' }); sound = createSound(ctx); apply(); setInterval(() => ctx.state === 'running' && sound.schedule(), 40); }
+  if (ctx.state === 'suspended' && !document.hidden) ctx.resume();
+}
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, true);
+addEventListener('visibilitychange', () => document.hidden ? ctx?.suspend() : ctx?.resume());
+
+function apply() {
+  sound?.setVolume(prefs.mute ? 0 : prefs.volume / 100, prefs.music);
+  $('mute').setAttribute('aria-pressed', prefs.mute); $('mute').title = prefs.mute ? 'Remettre le son (M)' : 'Couper le son (M)';
+  $('music').setAttribute('aria-pressed', !prefs.music); $('music').title = prefs.music ? 'Couper la musique' : 'Remettre la musique';
+  $('volume').value = prefs.volume;
+  localStorage.setItem('son', JSON.stringify(prefs));
+}
+const toggle = key => { prefs[key] = !prefs[key]; apply(); };
+$('mute').onclick = e => { e.currentTarget.blur(); toggle('mute'); };
+$('music').onclick = e => { e.currentTarget.blur(); toggle('music'); };
+$('volume').oninput = e => { prefs.volume = +e.target.value; prefs.mute = false; apply(); };
+$('volume').onchange = e => { e.target.blur(); sound?.play('pick'); };
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'm' && !e.repeat && !e.ctrlKey && !e.metaKey && e.target.id !== 'name') toggle('mute'); });
+apply();
+
+export const hear = (name, opt) => sound?.play(name, opt);
+export function silence() { heard = 0; sound?.setMusic('off'); sound?.setMuffled(false); }
+
+const BULLET = ['label', 'plane', 'roll'], RING = ['stamp', 'slam', 'boom', 'pop'], FX = { z: 'zap', c: 'film', q: 'qr', h: 'donut', m: 'miss', '+': 'life', x: 'dead', r: 'up' };
+const PLACED = { [DEVICE.printer]: 'print', [DEVICE.gate]: 'gate', [DEVICE.jack]: 'jack', [DEVICE.parcel]: 'drop', [DEVICE.ink]: 'ink' };
+
+// s : dernière image, prev : la précédente, me : numéro du joueur.
+export function listen(s, prev, me) {
+  if (!sound || ctx.state !== 'running') return;
+  if (s.phase !== 'play') {
+    if (prev?.phase === 'play' && s.phase === 'over') sound.play(s.won ? 'win' : 'lose');
+    sound.setMusic('off'); sound.setMuffled(false);
+    return;
+  }
+  sound.setMusic(s.boss ? (s.boss[0] === BOSSES.length - 1 ? 'final' : 'boss') : 'calm', s.wave >= 10 ? 2 : s.wave >= 5 ? 1 : 0);
+  sound.setMuffled(!!s.c || s.paused);
+  if (prev?.phase !== 'play') return;
+  const p = s.P.get(me), was = prev.P.get(me);
+  if (!p) return;
+  // Plus c'est loin du joueur, moins on l'entend.
+  const at = (name, x, y, vol = 1) => { const dx = x - p[1], d = Math.hypot(dx, y - p[2]); sound.play(name, { vol: vol * Math.max(0, 1 - d / 1000) ** 1.5, pan: Math.max(-0.8, Math.min(0.8, dx / 800)) }); };
+  for (const b of s.b) if (b[0] > heard) at(BULLET[b[4]], b[1], b[2], 0.8);
+  for (const d of s.d) if (d[0] > heard && PLACED[d[3]]) at(PLACED[d[3]], d[1], d[2]);
+  for (const h of s.h) if (h[0] > heard) at('shot', h[1], h[2]);
+  for (const a of [s.b, s.d, s.h]) for (const e of a) heard = Math.max(heard, e[0]);
+  for (const [x, y, , kind] of s.e) at(RING[kind], x, y);
+  for (const f of s.f) {
+    if (f[0] === 'z') at('zap', ...f[1][0]);
+    else if ('+xr'.includes(f[0])) sound.play(FX[f[0]]);
+    else at(FX[f[0]], f[1], f[2]);
+  }
+  for (const l of s.l) at('scan', l[1], l[2]);
+  for (const z of prev.z) if (z[3] < FIRST_BOSS && !s.Z.has(z[0])) at(z[3] === DUCK ? 'quack' : 'kill', z[1], z[2], 0.9);
+  for (const z of s.z) if (z[5] === 4 && prev.Z.get(z[0])?.[5] !== 4) at('reboot', z[1], z[2]);
+  if (s.z.length && Math.random() < 0.02) { const z = s.z[Math.random() * s.z.length | 0]; at(z[3] === DUCK ? 'quack' : 'groan', z[1], z[2]); }
+  if (s.boss && !prev.boss) sound.play('boss', { n: s.boss[0] });
+  if (!s.boss && prev.boss) sound.play('bossDown');
+  if (s.lvl > prev.lvl) { sound.play('level'); xpNote = 0; } else if (s.xp > prev.xp) sound.play('xp', { n: xpNote++ });
+  if (was && p[4] && p[3] < was[3]) sound.play('hurt');
+  if (was?.[4] && !p[4]) sound.play('down');
+  if (was && !was[4] && p[4]) sound.play('up');
+}
