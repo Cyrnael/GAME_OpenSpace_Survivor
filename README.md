@@ -17,7 +17,9 @@ Un joueur lance le programme sur son PC. Les autres ouvrent dans leur navigateur
 
 ## Soutenir le jeu
 
-Le jeu est gratuit. Si vous l'aimez, vous pouvez [faire un don avec PayPal](https://paypal.me/cyrnael).
+Le jeu est gratuit. Si vous l'aimez, vous pouvez m'offrir un café avec PayPal :
+
+[![Offrez-moi un café](docs/cafe.svg)](https://paypal.me/cyrnael)
 
 ## Développer
 

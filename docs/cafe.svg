@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="76" viewBox="0 0 300 76" role="img" aria-label="Offrez-moi un café">
+  <rect x="2" y="2" width="296" height="72" rx="16" fill="#ffd84a" stroke="#20262b" stroke-width="3"/>
+  <g stroke="#20262b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M28 21c-3-4 3-6 0-10M50 21c-3-4 3-6 0-10" fill="none"/>
+    <path d="M39 22c-7-4-8-7-7-9.500a3.800 3.800 0 0 1 7-1 3.800 3.800 0 0 1 7 1c1 2.500 0 5.500-7 9.500z" fill="#e8485a"/>
+    <path d="M58 34h5a8 8 0 0 1 0 17h-6" fill="none" stroke-width="4"/>
+    <path d="M18 28h42v17c0 11-8 18-21 18s-21-7-21-18z" fill="#fff"/>
+    <path d="M20.500 30.500h37v4h-37z" fill="#6b3d22" stroke="none"/>
+    <path d="M31 48c3 5 13 5 16 0" fill="none"/>
+    <path d="M12 67h54" stroke-width="3.500"/>
+  </g>
+  <circle cx="31" cy="42" r="2.400" fill="#20262b"/><circle cx="47" cy="42" r="2.400" fill="#20262b"/>
+  <circle cx="26" cy="47" r="2.600" fill="#ffb3c0"/><circle cx="52" cy="47" r="2.600" fill="#ffb3c0"/>
+  <text x="84" y="46" textLength="194" lengthAdjust="spacingAndGlyphs" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="22" font-weight="700" fill="#20262b">Offrez-moi un café</text>
+</svg>
