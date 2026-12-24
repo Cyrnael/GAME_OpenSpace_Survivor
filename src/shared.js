@@ -1,3 +1,6 @@
+import { version } from '../package.json';
+// L'hôte et les pages ouvertes comparent leur version : un onglet resté ouvert d'une ancienne version doit se recharger.
+export const VERSION = version;
 // Code commun au serveur et au navigateur : carte, réglages, déplacements.
 import { BOSSES } from './bosses.js';
 

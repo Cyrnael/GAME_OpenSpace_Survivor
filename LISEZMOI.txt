@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.7
+OPEN SPACE SURVIVOR : version 0.7.1
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -59,6 +59,8 @@ chacun. À plusieurs, huit titres sont à gagner, de « Employé du mois » à
 « En télétravail ».
 
 ÇA NE MARCHE PAS ?
+Un joueur ne voit pas les métiers ou le nouvel affichage : il a gardé un onglet
+ouvert d'une ancienne version. Il recharge la page avec F5.
 La page ne s'ouvre pas chez les autres : le pare-feu ou le Wi-Fi bloque la
 connexion. Évite le Wi-Fi invité, ou essaie un partage de connexion de téléphone.
 

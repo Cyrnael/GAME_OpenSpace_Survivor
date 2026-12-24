@@ -1,7 +1,7 @@
 import { test, expect } from 'bun:test';
 import { Game } from '../src/sim.js';
 import { serve } from '../src/server.js';
-import { PLAYER, MAX_PLAYERS, ZOMBIES, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, TEMP, FIRST_BOSS } from '../src/shared.js';
+import { VERSION, PLAYER, MAX_PLAYERS, ZOMBIES, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, TEMP, FIRST_BOSS } from '../src/shared.js';
 import { hasIcon } from '../public/icons.js';
 import { BOSSES, BOSS_EVERY } from '../src/bosses.js';
 import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
@@ -346,6 +346,7 @@ test('connexions réelles : 8 joueurs, le 9e est refusé, les messages invalides
   const all = [];
   for (let i = 0; i < MAX_PLAYERS; i++) all.push(await join(i));
   expect((await join(9)).got.full).toBeTruthy();
+  expect(all[0].got.you.v).toBe(VERSION); expect(all[0].got.you.urls[0]).toContain('recharge cette page'); // une page d'avant la 0.7.1 n'envoie pas sa version
   for (const bad of ['{', 'null', '{"t":"move","x":"a"}', '{"t":"move","x":1e999,"y":0}']) all[0].ws.send(bad);
   all[0].ws.send('{"t":"start"}'); await Bun.sleep(150); expect(all[7].got.s.phase).toBe('lobby');
   all[1].ws.send('{"t":"job","job":5}'); all[4].ws.send('{"t":"job","job":99}'); await Bun.sleep(100); expect(all[7].got.r.p.map(p => p[4])).toEqual([0, 5, 0, 0, 0, 0, 0, 0]);

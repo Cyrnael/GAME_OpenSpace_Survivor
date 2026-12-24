@@ -81,7 +81,7 @@ fieldset{margin:14px 0 0;padding:0;border:0;min-width:0}legend{padding:0;margin-
 #jobs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 :is(#jobs,#maps) label{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;margin:0;padding:6px 4px 8px;border:2px solid #d6d2c2;border-radius:6px;background:#fff;font-size:14px;line-height:1.2;text-align:center;cursor:pointer}
 :is(#jobs,#maps) label:hover{border-color:#8f8c7e}
-:is(#jobs,#maps) label:has(:checked){border-color:#b83626;background:#fdeee9}
+:is(#jobs,#maps) label.on{border-color:#b83626;background:#fdeee9}
 :is(#jobs,#maps) label:has(:focus-visible){outline:3px solid #2f7df0;outline-offset:2px}
 :is(#jobs,#maps) input{position:absolute;opacity:0;width:1px;height:1px}
 .portrait{position:static;width:72px;height:72px}
@@ -146,7 +146,7 @@ body:has(#panel:not([hidden])) #sound{top:12px;bottom:auto}body:has(#join:not([h
 #panel:has(#lobby:not([hidden])) h1{max-width:none}
 #result{margin:8px 0 0;color:#fff;font-size:18px}
 #room{display:grid;grid-template-columns:440px 1fr;margin-top:14px;background:#fbfaf5;border-radius:12px 12px 0 0}
-#room:has(#team-room[hidden]){grid-template-columns:1fr}
+#room.alone{grid-template-columns:1fr}
 #team-room{display:flex;flex-direction:column;padding:16px 18px 18px;color:#fff;background:#2b5fae;border-radius:12px 0 0 0}
 #team-room h2{display:flex;justify-content:space-between;margin:0 0 10px;font-size:18px}#count{font-weight:400}
 #roster{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
@@ -160,13 +160,13 @@ body:has(#panel:not([hidden])) #sound{top:12px;bottom:auto}body:has(#join:not([h
 #invite p{margin:0 0 4px;font-size:14px}
 #job-slot #job-info{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;min-height:0;margin-top:10px}
 #go{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;border-radius:0 0 12px 12px}
-#go:has(#ready-box[hidden]){grid-template-columns:1fr}
+#go.alone{grid-template-columns:1fr}
 #ready-box,#go button{display:flex;align-items:center;justify-content:center;min-height:92px;margin:0;padding:14px 20px;border-radius:0;line-height:1.15}
 #ready-box{gap:18px;font-size:clamp(20px,2.6vw,32px);font-weight:900;letter-spacing:-.02em;color:#14633a;background:#cdeed9;cursor:pointer}
 #ready-box:hover{background:#b9e6c9}
-#ready-box:has(:checked){color:#fff;background:#1f7a48}
+#ready-box.on{color:#fff;background:#1f7a48}
 #ready{flex:none;width:34px;height:34px;margin:0;accent-color:#fff}
-#ready-box:has(:focus-visible),#start:focus-visible{outline:4px solid #ffe14d;outline-offset:-6px}#ready:focus-visible{outline:0}
+#start:focus-visible{outline:4px solid #ffe14d;outline-offset:-6px}#ready-box:has(:focus-visible){outline:4px solid #ffe14d;outline-offset:-6px}#ready:focus-visible{outline:0}
 #go button{flex-direction:column;gap:4px;background:#c8402f}#go button:hover{background:#a93021}
 #go button:disabled{background:#d9d5c6;color:#55534a}
 #start strong{font-size:clamp(20px,2.6vw,32px);font-weight:900;letter-spacing:-.02em}
@@ -189,3 +189,7 @@ body:has(#panel:not([hidden])) #sound{top:12px;bottom:auto}body:has(#join:not([h
 #go{order:2;position:sticky;bottom:0;margin:auto -14px 0;border-radius:0}#ready-box,#go button{min-height:76px;padding:10px}#ready-box{gap:10px}#ready{width:26px;height:26px}#waiting{font-size:13px}
 #board{padding:4px 14px 8px;border-radius:12px}#board thead{position:absolute;opacity:0;pointer-events:none}#board tbody tr{display:grid;grid-template-columns:repeat(3,1fr);margin:0 -14px;padding:8px 14px}#board :is(td,tbody th){padding:0}#board tbody th{grid-column:1/-1}#board .titles{grid-column:1/-1;order:1}#board .num{text-align:left;font-size:19px;line-height:1.2;margin:4px 0}#board .num::before{content:attr(data-label);display:block;font-size:13px;font-weight:400;color:#5c6167}}
 @media(max-width:480px){#roster li{grid-template-columns:36px 1fr}.face{width:36px;height:36px}.tag{font-size:12px}}
+/* Fin de partie : le choix du métier et de la carte reste bien visible, à côté du résumé. */
+#sum{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;margin-top:8px}#sum #result{margin:0}
+#swap{width:auto;flex:none;margin:0;padding:11px 20px;color:#23292e;background:#ffd54f}#swap:hover{background:#ffe07a}
+@media(max-width:860px){#sum{flex-wrap:wrap}}

@@ -1,4 +1,4 @@
-import { WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, moveCircle, clamp } from '../src/shared.js';
+import { VERSION, WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, moveCircle, clamp } from '../src/shared.js';
 import { BOSSES } from '../src/bosses.js';
 import { icon } from './icons.js';
 import { hear, listen, silence } from './audio.js';
@@ -16,7 +16,7 @@ let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [
 // --- Connexion -------------------------------------------------------------
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => { note(''); send({ t: 'join', name, mode, job, map }); };
+  ws.onopen = () => { note(''); send({ t: 'join', name, mode, job, map, v: VERSION }); };
   ws.onmessage = e => receive(JSON.parse(e.data));
   ws.onclose = () => {
     if (!joined) return note("Impossible de joindre l'hôte. Vérifie que son programme est ouvert.");
@@ -39,6 +39,8 @@ const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 
 function receive(m) {
   if (m.t === 'full') return goHome('La partie est complète : 8 joueurs au maximum.');
+  // L'hôte a changé de version pendant que cet onglet était ouvert : on recharge, une seule fois par version.
+  if (m.t === 'you' && m.v !== VERSION && sessionStorage.getItem('version') !== m.v) { sessionStorage.setItem('version', m.v); return location.reload(); }
   if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lastMove = ''; }
   if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; renderLobby(); }
   if (m.t !== 's') return;
@@ -94,6 +96,7 @@ function renderLobby() {
   const slot = $(joined ? 'job-slot' : 'picks');
   if (!slot.contains($('job'))) { slot.append($('job'), $('map')); (joined ? $('job') : $('info-home')).append($('job-info')); }
   for (const radio of $('maps').querySelectorAll('input')) radio.checked = +radio.value === map;
+  mark('maps'); $('ready-box').classList.toggle('on', !!roster.get(me)?.ready); $('go').classList.toggle('alone', solo); $('room').classList.toggle('alone', solo);
   $('ready').checked = !!roster.get(me)?.ready; $('ready-text').textContent = $('ready').checked ? 'Prêt !' : 'Je suis prêt';
   $('start').disabled = !solo && waited.length > 0;
   $('waiting').textContent = solo ? '' : waited.length ? `On attend : ${waited.join(', ')}.` : 'Tout le monde est prêt.';
@@ -228,10 +231,13 @@ function hud(s) {
   }));
   note(s.phase !== 'play' || !p || p[4] ? '' : p[10] === -1 ? "Tu n'as pas survécu. Si l'équipe bat un boss, il a une chance sur deux de donner une vie." : p[8] ? `On te relève… ${p[8]} %` : `Tu es à terre. Un collègue a ${p[10]} s pour te relever, en restant à côté de toi.`);
 }
+// Choix coché mis en avant par une classe : les navigateurs un peu anciens ne connaissent pas :has().
+function mark(id) { for (const r of $(id).querySelectorAll('input')) r.parentElement.classList.toggle('on', r.checked); }
 function showJob() {
   const j = JOBS[job], w = UPGRADES[UP[j.weapon]], title = document.createElement('strong'), text = document.createElement('span'), start = document.createElement('span');
   title.textContent = j.name; text.textContent = j.text; start.className = 'first'; start.append(icon(w.key), `Arme : ${w.name}`);
   $('job-info').replaceChildren(title, text, start);
+  mark('jobs');
 }
 job = validJob(+(localStorage.getItem('metier') ?? 0));
 $('jobs').append(...JOBS.map((j, i) => {
@@ -370,11 +376,12 @@ map = validMap(+(localStorage.getItem('carte') ?? 0));
 $('maps').append(...MAPS.map((m, i) => {
   const label = document.createElement('label'), radio = document.createElement('input'), view = document.createElement('canvas'), nm = document.createElement('span');
   Object.assign(radio, { type: 'radio', name: 'map', value: i, checked: i === map });
-  radio.onchange = () => { map = i; localStorage.setItem('carte', i); send({ t: 'map', map }); };
+  radio.onchange = () => { map = i; localStorage.setItem('carte', i); mark('maps'); send({ t: 'map', map }); };
   view.width = 288; view.height = 192; view.getContext('2d').drawImage(floors[i], 0, 0, 288, 192); nm.textContent = m.name;
   label.append(radio, view, nm);
   return label;
 }));
+mark('maps');
 
 function lerpMap(a, b, k, i) { // entité i de b, interpolée depuis a
   const e = b[1], p = a?.get(i);

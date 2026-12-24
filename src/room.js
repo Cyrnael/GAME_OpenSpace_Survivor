@@ -2,7 +2,7 @@
 // simple fonction send(texte) ; le moyen de transport (réseau local aujourd'hui,
 // Internet plus tard) reste dans server.js.
 import { Game } from './sim.js';
-import { MAX_PLAYERS, COLORS } from './shared.js';
+import { MAX_PLAYERS, COLORS, VERSION } from './shared.js';
 import { validJob } from './jobs.js';
 import { validMap } from './maps.js';
 
@@ -63,7 +63,9 @@ export class Room {
       this.game.addPlayer(m.id, name, COLORS.findIndex((_, i) => !used.has(i)), validJob(msg.job));
       m.joined = true;
       if (this.game.players.size === 1) this.game.map = validMap(msg.map); // le premier arrivé propose sa carte
-      m.send(JSON.stringify({ t: 'you', id: m.id, urls: this.urls, solo: this.solo }));
+      // Les pages d'avant la 0.7.1 ne savent pas se recharger seules : on affiche la consigne à la place de l'adresse.
+      const urls = msg.v ? this.urls : ['Nouvelle version : recharge cette page (touche F5)'];
+      m.send(JSON.stringify({ t: 'you', id: m.id, urls, solo: this.solo, v: VERSION }));
       if (this.solo) this.start();
       this.roster();
     } else if (!m.joined) return;

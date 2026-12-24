@@ -48,7 +48,7 @@
     <div id="help"><span><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou les flèches pour bouger. Tes armes attaquent toutes seules.</span><button id="rules-open" type="button">Voir les règles</button></div>
   </form>
   <section id="lobby" hidden>
-    <p id="result" hidden></p>
+    <div id="sum"><p id="result" hidden></p><button id="swap" type="button" hidden></button></div>
     <div id="board" hidden></div>
     <div id="room">
       <div id="team-room">
@@ -62,7 +62,7 @@
       <label id="ready-box"><input type="checkbox" id="ready"> <span id="ready-text"></span></label>
       <button id="start"><strong id="start-text"></strong><span id="waiting" role="status"></span></button>
     </div>
-    <div id="foot"><button id="leave" type="button">Retour au menu</button><button id="swap" type="button" hidden></button></div>
+    <div id="foot"><button id="leave" type="button">Retour au menu</button></div>
   </section>
 </main>
 <dialog id="rules" aria-labelledby="rules-title">
