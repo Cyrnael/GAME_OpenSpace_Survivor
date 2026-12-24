@@ -18,7 +18,8 @@ Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En mu
 - **Entraide :** restez à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
 - **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
 - **Métiers :** choisissez parmi logistique, technicien SAV, support chef de projet, commercial, chef de projet et manager. Chacun a son pouvoir et son arme de départ.
-- **Cartes :** l'open space ou l'entrepôt, avec ses racks, ses quais et sa salle SAV.
+- **Cartes :** l'open space ou l'entrepôt, avec ses racks, ses quais, sa salle SAV et ses convoyeurs, sur lesquels on peut marcher.
+- **Gare aux passages :** course de chaises à roulettes au bureau, transpalette, convoyeur qui s'emballe et racks qui tombent à l'entrepôt.
 - **Zombies :** neuf sortes, dont la Palette vivante, la Zone blanche et les 5S, qui arrivent au fil des vagues.
 - **Événements surprises :** panne de Wi-Fi, coupure de courant, inventaire surprise, livraison express, exercice incendie et pause café.
 - **Son :** bruitages et musique créés par le jeu lui-même, avec volume réglable. La touche M coupe tout.
@@ -52,6 +53,9 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `src/jobs.js` | Les six métiers |
 | `src/maps.js` | Les deux cartes |
 | `src/events.js` | Les six événements surprises |
+| `src/traffic.js`, `src/belts.js`, `src/gags.js` | Ce qui bouge dans le décor : passages, convoyeurs, incidents |
+| `src/dice.js` | Le lancer de dé pour un objet unique |
+| `scripts/icon.js`, `assets/icon.ico` | L'icône du `.exe` |
 | `src/story.js`, `src/story-depot.js` | Déroulé des deux introductions |
 | `src/awards.js` | Bilan de fin de partie et titres |
 | `src/shared.js` | Carte et réglages communs au serveur et au navigateur |
@@ -63,6 +67,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.12 :** entrepôt refait avec des convoyeurs en marche, zombies en tenue de magasinier, transpalette, rack qui tombe et convoyeur fou ; course de chaises à roulettes dans l'open space ; icône du programme. Et quelques surprises, à découvrir en jouant.
 - **0.11 :** introduction propre à l'entrepôt, exercice incendie avec un feu qui se referme, pouvoir au maximum de chaque bonus passif, retour au menu avec la touche Échap (vote à plusieurs), réseau ouvert seulement en multijoueur, panne de Wi-Fi de 5 secondes, code-barres et logo « 5S » sur les t-shirts des zombies.
 - **0.10 :** scène d'introduction au lancement, personnage toujours au centre de l'écran en 3D, décor autour des cartes.
 - **0.9.1 :** correction des saccades après une pause et des tremblements, affichage plus léger sur les PC modestes.

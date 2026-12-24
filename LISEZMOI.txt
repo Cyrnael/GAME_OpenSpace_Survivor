@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.11
+OPEN SPACE SURVIVOR : version 0.12
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -47,6 +47,10 @@ Chacun règle la sienne.
 CARTES
 Deux cartes au choix : l'open space et l'entrepôt. À plusieurs, elle se choisit
 dans le lobby et vaut pour tout le monde.
+
+Quand une allée clignote, quitte-la : une course de chaises (open space) ou un
+transpalette (entrepôt) va passer et t'emporter contre le mur. À l'entrepôt, on
+peut marcher sur les convoyeurs ; de temps en temps, ils s'emballent.
 
 ZOMBIES À CONNAÎTRE
 - L'Intérimaire du picking : rapide et fragile, il arrive en bande.
