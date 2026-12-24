@@ -4,7 +4,7 @@ import { BOSSES } from './bosses.js';
 export const WORLD = { w: 2400, h: 1600 };
 export const MAX_PLAYERS = 8;
 export const PLAYER = { r: 16, speed: 210, hp: 100 };
-export const ORBIT = { r: 58, speed: 3.2 };
+export const ORBIT = { r: 58, speed: 3.2, outer: 104 }; // outer : second cercle, au niveau ultime
 export const terminals = lvl => [0, 1, 2, 2, 3, 4][lvl];
 export const COLORS = ['#3d8bfd', '#f2a93b', '#35b57c', '#d95fa8', '#9b6df2', '#e8614d', '#2bb8c4', '#b8a03a'];
 

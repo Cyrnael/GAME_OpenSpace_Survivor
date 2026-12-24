@@ -6,6 +6,7 @@ import { hasIcon } from '../public/icons.js';
 import { BOSSES, BOSS_EVERY } from '../src/bosses.js';
 import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
 import { JOBS } from '../src/jobs.js';
+import { DEVICE } from '../src/devices.js';
 
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
 // Joueur simulé : fuit les zombies proches et revient vers le centre.
@@ -164,6 +165,49 @@ test('comportements propres aux nouvelles armes', () => {
   // Un drone seulement, même après longtemps ; il disparaît avec son joueur.
   expect(UPGRADES.filter(u => u.weapon).length).toBe(15);
   [g, p] = setup('drone', 1, [[900, 460]]); g.addPlayer(2, 'B', 1); run(g, 5); const own = () => g.devices.filter(d => d.owner === p).length; expect(own()).toBe(1); g.removePlayer(1); g.step(1 / 30); expect(own()).toBe(0);
+});
+
+test('au dernier niveau, chaque arme débloque son pouvoir ultime', () => {
+  const setup = (key, zs, hp = 1e6) => {
+    const g = new Game(rng(2)); const p = g.addPlayer(1, 'A', 0, 1); g.start();
+    g.toSpawn = 0; g.waveLeft = 1e9; g.level = 999; p.up.fill(0); p.up[UP[key]] = UPGRADES[UP[key]].max; p.x = 700; p.y = 460; p.maxHp = p.hp = 1e6;
+    g.zombies = zs.map(([x, y, h = hp], i) => ({ id: 100 + i, type: 0, x, y, hp: h, max: h, cool: 0 }));
+    return [g, p, g.zombies];
+  };
+  const run = (g, s, each) => { for (let i = 0; i < s * 30; i++) { g.step(1 / 30); each?.(); } }, hurt = z => z.hp < z.max;
+  const count = (g, kind) => g.devices.filter(d => d.kind === DEVICE[kind]).length;
+  for (const u of UPGRADES) expect([u.key, !!u.ultimate]).toEqual([u.key, !!u.weapon]);
+  // Pistolet : l'explosion touche un voisin hors de la trajectoire.
+  let [g, p, z] = setup('gun', [[850, 460], [880, 505]]); let rings = 0; run(g, 0.5, () => { if (g.rings.some(r => r[3] === 3)) rings++; }); expect(rings).toBeGreaterThan(0); expect(hurt(z[1])).toBe(true);
+  // Terminaux : le second cercle touche à 104 de distance.
+  [g, p, z] = setup('pda', [[804, 460]]); z[0].stun = 1e9; run(g, 1); expect(hurt(z[0])).toBe(true);
+  // Encre : un mort dans la flaque en crée une autre.
+  [g, p, z] = setup('ink', [[800, 460, 1], [830, 460], [860, 460]]); let most = 0; run(g, 3, () => { most = Math.max(most, count(g, 'ink')); }); expect(most).toBeGreaterThan(2); expect(most).toBeLessThan(10);
+  // Bon de livraison : cinq avions.
+  [g, p] = setup('note', [[900, 460]]); g.step(1 / 30); expect(g.bullets.length).toBe(5);
+  // Tampon : la seconde onde assomme plus loin que la première.
+  [g, p, z] = setup('stamp', [[780, 460], [900, 460]]); z[1].stun = 0.01; run(g, 0.4); expect(z[1].stun).toBeGreaterThan(g.time); expect(hurt(z[1])).toBe(true);
+  // Douchette : tous les zombies alignés.
+  [g, p, z] = setup('scanner', [[800, 460], [880, 460], [960, 460]]); run(g, 0.3); expect(z.every(hurt)).toBe(true);
+  // Imprimante : tire aussi du côté opposé.
+  [g, p, z] = setup('printer', [[790, 460], [500, 460]]); z.forEach(o => { o.stun = 1e9; }); run(g, 3); expect(z.every(hurt)).toBe(true);
+  // Portique : trois barrières, trois bornes communes.
+  [g, p] = setup('gate', [[900, 460]]); g.step(1 / 30); expect(count(g, 'gate')).toBe(3);
+  const ends = new Set(g.devices.flatMap(d => [-1, 1].map(s => `${Math.round((d.x + s * Math.cos(d.a) * d.len / 2) / 5)},${Math.round((d.y + s * Math.sin(d.a) * d.len / 2) / 5)}`))); expect(ends.size).toBe(3);
+  // Puce : un éclair de plus par zombie tué, sans boucle infinie.
+  [g, p] = setup('chip', Array.from({ length: 60 }, (_, i) => [760 + i % 10 * 30, 380 + (i / 10 | 0) * 30]), 1); g.step(1 / 30); const bolts = g.fx.filter(f => f[0] === 'z').length; expect(bolts).toBeGreaterThan(3); expect(bolts).toBeLessThan(12);
+  // Rouleau : grossit.
+  [g, p] = setup('roll', [[750, 460], ...[90, 140, 190].map(d => [700 + d * Math.cos(0.35), 460 + d * Math.sin(0.35)])]); let size = 0; run(g, 0.7, () => { for (const b of g.bullets) size = Math.max(size, b.size); }); expect(size).toBeGreaterThan(18);
+  // Transpalette : l'explosion contre le meuble touche un zombie à côté.
+  [g, p, z] = setup('jack', [[700, 400], [790, 400]]); let boom = 0; run(g, 1.5, () => { if (g.rings.some(r => r[2] === 150)) boom++; }); expect(boom).toBeGreaterThan(0);
+  // Colis : trois petits, qui ne se divisent pas à leur tour.
+  [g, p] = setup('parcel', [[760, 460]]); let small = 0; run(g, 6, () => { small = Math.max(small, g.devices.filter(d => d.small).length); }); expect(small).toBeGreaterThan(2); expect(g.devices.every(d => !(d.small && d.split))).toBe(true);
+  // Drones : trois.
+  [g, p] = setup('drone', [[900, 460]]); run(g, 4); expect(count(g, 'drone')).toBe(3);
+  // Film : un zombie immobilisé éclate et blesse son voisin hors du cône.
+  [g, p, z] = setup('film', [[850, 460]]); boom = 0; run(g, 5, () => { if (g.rings.some(r => r[2] === 85)) boom++; }); expect(boom).toBeGreaterThan(0);
+  // QR code : attire un zombie resté hors de la zone.
+  [g, p, z] = setup('qr', [[860, 460], [870, 470], [865, 455]]); g.step(1 / 30); const d = g.devices[0], far = { id: 999, type: 0, x: d.x + 170, y: d.y, hp: 1e6, max: 1e6, cool: 0 }; g.zombies.push(far); far.stun = 1e9; run(g, 0.9); expect(Math.abs(far.x - d.x)).toBeLessThan(110);
 });
 
 test('les donuts tombent rarement et soignent seulement un joueur blessé', () => {

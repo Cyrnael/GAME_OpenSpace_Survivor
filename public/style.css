@@ -109,3 +109,5 @@ fieldset{margin:14px 0 0;padding:0;border:0;min-width:0}legend{padding:0;margin-
 @media(max-width:480px){#panel{padding:14px 16px 18px}#jobs{gap:6px}#jobs label{font-size:13px}.portrait{width:56px;height:56px}}
 @media(max-height:780px){.portrait{width:56px;height:56px}#jobs label{padding:3px 4px 5px}}
 @media(min-width:900px){#panel:has(#team-room:not([hidden])):has(#lobby:not([hidden])){width:920px}#lobby:has(#team-room:not([hidden])){display:grid;grid-template-columns:1fr 1fr;column-gap:28px}#lobby>*{grid-column:1/-1;min-width:0}#lobby #team-room{grid-column:1}#lobby #job-slot{grid-column:auto}#lobby #team-room:not([hidden])+#job-slot fieldset{margin:0}}
+#cards .power{padding:8px 10px;border-radius:5px;background:#ffe59a;line-height:1.35}.power b{display:block;font-size:13px;color:#7a5600}
+@media(max-width:760px){#cards .power{grid-column:2;padding:5px 8px}#cards button>.icon{grid-row:2/7}}

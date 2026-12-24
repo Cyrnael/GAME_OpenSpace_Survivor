@@ -13,8 +13,10 @@ const DONUT = { chance: 0.02, heal: 30, max: 12, life: 60 };
 // Un joueur à terre meurt au bout de DOWN_TIME secondes. Un boss battu peut donner une vie au groupe.
 const DOWN_TIME = 60, LIFE_CHANCE = 0.5, SAFE_TIME = 2;
 // Difficulté selon le nombre de joueurs en vie (de 1 à 8) : vie des zombies et des boss, et dégâts reçus.
-const HEALTH = [0.52, 0.61, 0.76, 0.96, 1.14, 1.36, 1.6, 1.85];
+const HEALTH = [0.52, 0.72, 0.98, 1.25, 1.45, 1.65, 1.85, 2.05];
 const HARM = [0.55, 0.63, 0.75, 0.85, 0.95, 1, 1, 1];
+// Fin de partie plus corsée, pour répondre aux pouvoirs ultimes : vie en plus selon la vague, et selon le rang du boss.
+const LATE = { zombie: 0.055, boss: 0.2 };
 const PICK_TIME = 15, MAX_GEMS = 200;
 export const REVIVE = { range: 65, time: 2.5 };
 
@@ -188,14 +190,14 @@ export class Game {
 
   add(type, at) {
     if (this.zombies.length >= MAX_ZOMBIES) return;
-    const hp = ZOMBIES[type].hp * (1 + 0.1 * (this.wave - 1) + 0.04 * (this.wave - 1) ** 2) * HEALTH[this.team - 1];
+    const hp = ZOMBIES[type].hp * (1 + 0.1 * (this.wave - 1) + LATE.zombie * (this.wave - 1) ** 2) * HEALTH[this.team - 1];
     this.zombies.push({ id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0 });
   }
 
   // --- Boss ------------------------------------------------------------------
   spawnBoss(alive) {
     const type = FIRST_BOSS + this.bossDue, at = this.edge(alive, 60);
-    const hp = ZOMBIES[type].hp * (0.35 + 0.65 * this.team) * HEALTH[this.team - 1];
+    const hp = ZOMBIES[type].hp * (0.35 + 0.65 * this.team) * HEALTH[this.team - 1] * (1 + LATE.boss * this.bossDue);
     this.boss = { id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0, next: 3, step: 0, warn: 0, dash: 0 };
     this.zombies.push(this.boss);
     this.bossDue = -1;
@@ -446,10 +448,10 @@ export class Game {
       won: this.won, lives: this.lives, boss: this.boss && [this.boss.type - FIRST_BOSS, Math.ceil(Math.max(0, this.boss.hp / this.boss.max) * 100)],
       h: this.shots.map(s => [s.id, r(s.x), r(s.y), r(s.a * 100) / 100, s.kind]),
       w: this.zones.map(q => [q.id, r(q.x), r(q.y), q.r, r(q.left * 100) / 100]),
-      b: this.bullets.map(b => [b.id, r(b.x), r(b.y), r(b.a * 100) / 100, b.kind]),
+      b: this.bullets.map(b => [b.id, r(b.x), r(b.y), r(b.a * 100) / 100, b.kind, r(b.size ?? 0)]),
       g: this.gems.map(g => [g.id, r(g.x), r(g.y), g.v]),
       d: this.devices.map(deviceView), f: fx,
-      l: [...this.players.values()].flatMap(p => p.alive ? (p.beams ?? []).filter(b => b.z?.hp > 0).map(b => [p.id, r(b.z.x), r(b.z.y), r(b.heat * 100)]) : []),
+      l: [...this.players.values()].flatMap(p => p.alive ? (p.beams ?? []).filter(b => b.z?.hp > 0).map(b => { const e = b.end ?? b.z; return [p.id, r(e.x), r(e.y), r(b.heat * 100)]; }) : []),
       o: this.donuts.map(o => [o.id, r(o.x), r(o.y), Math.ceil(o.life)]),
       e: rings,
       c: c && { left: Math.ceil(c.left), o: [...c.offers] },

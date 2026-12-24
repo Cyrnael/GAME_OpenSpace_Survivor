@@ -2,7 +2,7 @@ import { WORLD, PLAYER, COLORS, ZOMBIES, FURNITURE, ORBIT, DUCK, FIRST_BOSS, ter
 import { BOSSES } from '../src/bosses.js';
 import { icon } from './icons.js';
 import { DEVICE } from '../src/devices.js';
-import { UPGRADES, UP, describe } from '../src/upgrades.js';
+import { UPGRADES, UP, describe, isUltimate } from '../src/upgrades.js';
 import { JOBS, AURA, validJob } from '../src/jobs.js';
 
 const $ = id => document.getElementById(id);
@@ -123,6 +123,10 @@ function choice(s) {
     l.className = 'lvl'; l.textContent = u === UP.snack ? 'Effet immédiat' : last ? 'Niveau ultime' : lvl ? 'Amélioration' : 'Nouveau';
     b.append(band(u, i + 1), icon(UPGRADES[u].key), l, n, t);
     b.classList.toggle('ultimate', last);
+    if (last && UPGRADES[u].ultimate) {
+      const power = document.createElement('span'), title = document.createElement('b');
+      power.className = 'power'; title.textContent = 'Pouvoir ultime'; power.append(title, UPGRADES[u].ultimate); b.append(power); t.hidden = !t.textContent;
+    }
     if (u !== UP.snack) b.append(steps(lvl + 1, max));
     b.onclick = () => send({ t: 'pick', i });
     return b;
@@ -422,7 +426,8 @@ function floorDevice([id, x, y, kind, ang, size, done], now) {
     g.globalAlpha = 1; const ly = y - size + size * 2 * done / 100;
     g.fillStyle = '#2ee67a55'; g.fillRect(x - size, y - size, size * 2, ly - y + size); box(g, x - size - 6, ly - 2, size * 2 + 12, 4, 2, '#2ee67a');
   } else if (kind === DEVICE.parcel) {
-    g.fillStyle = '#0003'; g.fillRect(x - 13, y - 5, 30, 18); carton(x, y, 28, 24); disc(g, x - 8, y - 7, 3, Math.sin(now / 120 + id) > 0 ? '#ff2a2a' : '#6b1a12');
+    g.save(); if (size < 70) { g.translate(x * 0.4, y * 0.4); g.scale(0.6, 0.6); } // petit colis
+    g.fillStyle = '#0003'; g.fillRect(x - 13, y - 5, 30, 18); carton(x, y, 28, 24); disc(g, x - 8, y - 7, 3, Math.sin(now / 120 + id) > 0 ? '#ff2a2a' : '#6b1a12'); g.restore();
   } else if (kind === DEVICE.gate) {
     const c = Math.cos(ang) * size / 2, s2 = Math.sin(ang) * size / 2;
     for (const [w, col] of [[9, '#2c9bff44'], [2.5, '#c9ecff']]) {
@@ -573,6 +578,9 @@ function frame(now) {
           const t = orbit + j * Math.PI * 2 / n;
           g.save(); g.translate(x + Math.cos(t) * ORBIT.r, y + Math.sin(t) * ORBIT.r); g.rotate(t + 1.57);
           pda(); g.restore();
+          if (!isUltimate({ up: p[9] }, 'pda')) continue;
+          const o = -orbit + j * Math.PI * 2 / n; // second cercle, en sens inverse
+          g.save(); g.translate(x + Math.cos(o) * ORBIT.outer, y + Math.sin(o) * ORBIT.outer); g.rotate(o - 1.57); pda(); g.restore();
         }
       }
       g.font = '600 13px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = '#fff';
@@ -592,7 +600,7 @@ function frame(now) {
     else if (e[4] === 1) {
       g.fillStyle = '#fff'; g.beginPath(); g.moveTo(17, 0); g.lineTo(-12, -11); g.lineTo(-6, 0); g.lineTo(-12, 11); g.fill();
       g.fillStyle = '#b8c6cc'; g.beginPath(); g.moveTo(17, 0); g.lineTo(-6, 0); g.lineTo(-12, 11); g.fill();
-    } else { disc(g, 0, 0, 16, '#fbf8ee'); disc(g, 0, 0, 7, '#b98a4a'); disc(g, 0, 0, 4, '#5a4326'); box(g, 12, -4, 16, 8, 1, '#fbf8ee'); box(g, 16, -2, 8, 1.5, 0, '#1c2226'); }
+    } else { if (e[5] > 10) g.scale(1 + (e[5] - 10) / 22, 1 + (e[5] - 10) / 22); disc(g, 0, 0, 16, '#fbf8ee'); disc(g, 0, 0, 7, '#b98a4a'); disc(g, 0, 0, 4, '#5a4326'); box(g, 12, -4, 16, 8, 1, '#fbf8ee'); box(g, 16, -2, 8, 1.5, 0, '#1c2226'); }
     g.restore();
   }
   for (const [id, tx, ty, heat] of b.l) { // laser de la douchette
@@ -615,6 +623,10 @@ function frame(now) {
   rings = rings.filter(q => (q.life -= dt) > 0);
   for (const q of rings) {
     const f = 1 - q.life / 0.35;
+    if (q.danger === 3) { // éclat : étiquette explosive ou film qui éclate
+      g.globalAlpha = (1 - f) * 0.7; disc(g, q.x, q.y, q.r * (0.35 + 0.65 * f), '#ffe9a8'); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(q.x, q.y, q.r * (0.35 + 0.65 * f), 0, 7); g.stroke();
+      continue;
+    }
     if (q.danger === 2) { // explosion de colis
       g.globalAlpha = (1 - f) * 0.8; disc(g, q.x, q.y, q.r * (0.5 + 0.5 * f), '#ffb347'); disc(g, q.x, q.y, q.r * 0.6 * (0.5 + 0.5 * f), '#fff1c9');
       for (let j = 0; j < 7; j++) { const t = j * 0.9 + q.x, m = q.r * (0.3 + 0.9 * f); g.save(); g.translate(q.x + Math.cos(t) * m, q.y + Math.sin(t) * m); g.rotate(t + f * 4); box(g, -6, -4, 12, 8, 1, '#a9753c'); g.restore(); }

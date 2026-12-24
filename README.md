@@ -12,6 +12,7 @@ Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En mu
 
 - **Déplacement :** ZQSD ou flèches. Les armes attaquent toutes seules. Échap met en pause, en solo seulement.
 - **Niveaux :** ramassez les post-it, puis choisissez une amélioration parmi trois.
+- **Pouvoirs ultimes :** au dernier niveau, chaque arme débloque un pouvoir spécial.
 - **Entraide :** restez à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
 - **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
 - **Métiers :** choisissez parmi logistique, technicien SAV, support chef de projet, commercial, chef de projet et manager. Chacun a son pouvoir et son arme de départ.
