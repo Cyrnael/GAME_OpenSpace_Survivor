@@ -23,7 +23,8 @@ export const starting = (map, lane, dir) => dir > 0 ? RIDES[map].from : long(lan
 
 // Une allée au hasard, plus souvent là où se trouve un joueur.
 function pick(g, alive, lanes) {
-  const busy = lanes.filter(l => alive.some(p => Math.abs(p[other(l)] - l.at) < 260)), list = busy.length && g.random() < 0.75 ? busy : lanes;
+  const { side } = RIDES[g.map], clear = lanes.filter(l => !g.fallen.length || g.obstacles.every(f => l.axis === 'x' ? l.at + side <= f.y || l.at - side >= f.y + f.h : l.at + side <= f.x || l.at - side >= f.x + f.w)); // un rack tombé barre parfois le passage
+  const busy = clear.filter(l => alive.some(p => Math.abs(p[other(l)] - l.at) < 260)), list = busy.length && g.random() < 0.75 ? busy : clear;
   return list[(g.random() * list.length) | 0];
 }
 

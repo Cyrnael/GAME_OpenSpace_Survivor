@@ -6,14 +6,14 @@ import { hasIcon } from '../public/icons.js';
 import { BOSSES, BOSS_EVERY } from '../src/bosses.js';
 import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
 import { JOBS } from '../src/jobs.js';
-import { MAPS } from '../src/maps.js';
+import { GAPS, DOCKS, LANES, solids, MAPS } from '../src/maps.js';
 import { createSound } from '../public/sound.js';
 import { EVENT, EVENTS, DRILL, startEvent, eventView } from '../src/events.js';
 import { award, STATS, TITLES } from '../src/awards.js';
 import { DEVICE } from '../src/devices.js';
 import { RIDE, RIDES, starting } from '../src/traffic.js';
 import { GAG, GAGS, LORRY, planGags } from '../src/gags.js';
-import { BELT, TRACKS, along } from '../src/belts.js';
+import { PORTS, BELT, TRACKS, along, slats, under } from '../src/belts.js';
 import { openDice, roll } from '../src/dice.js';
 
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
@@ -450,9 +450,9 @@ test('bonus passifs au maximum : mobilier traversé, vie qui remonte, coups trip
   Object.assign(a, { x: desk.x - 40, y }); g.setInput(1, 1, 0); run(1); expect(a.x).toBeLessThan(desk.x);
   max(a, 'shoes'); run(0.6); expect(a.x).toBeGreaterThan(desk.x + 40); expect(a.x).toBeLessThan(desk.x + desk.w);
   g.setInput(1, 0, 0); a.x = desk.x + desk.w / 2; const z = g.add(0, { x: a.x, y: desk.y - 150 }); z.hp = z.max = 1e9; const pace = g.snapshot().p[0][7]; for (let i = 0; i < 180; i++) g.step(1 / 30); expect(a.hp).toBeLessThan(100); expect(g.snapshot().p[0][7]).toBeGreaterThan(pace);
-  for (const map of [0, 1]) for (const f of MAPS[map].obstacles) { // au milieu de n'importe quel meuble, un zombie finit par mordre
-    const [h, c, d] = calm(); h.map = map; max(c, 'shoes'); Object.assign(c, { x: f.x + f.w / 2, y: f.y + f.h / 2 }); d.alive = false; d.dead = true; h.zombies = []; h.waveLeft = 1e9;
-    const at = { x: f.x + f.w / 2 + 60, y: Math.max(20, f.y - 80) }; h.move(at, 0, 0, 15); h.add(0, at).hp = 1e9; for (let i = 0; i < 300 && c.hp === 100; i++) h.step(1 / 30); expect([map, f.kind, f.x, f.y, c.hp < 100]).toEqual([map, f.kind, f.x, f.y, true]);
+  for (const [map, down] of [[0, []], [1, []], [1, GAPS.map((_, i) => [i, 0])]]) for (const f of solids(map, down)) { // au milieu de n'importe quel meuble, un zombie finit par mordre
+    const [h, c, d] = calm(); h.map = map; for (const q of down) h.block(q); max(c, 'shoes'); Object.assign(c, { x: f.x + f.w / 2, y: f.y + f.h / 2 }); d.alive = false; d.dead = true; h.zombies = []; h.waveLeft = 1e9;
+    const at = { x: f.x + f.w / 2 + 60, y: Math.max(20, f.y - 80) }; h.move(at, 0, 0, 15); h.add(0, at).hp = 1e9; const under = { x: at.x, y: Math.min(1580, f.y + f.h + 80) }; h.move(under, 0, 0, 15); h.add(0, under).hp = 1e9; for (let i = 0; i < 300 && c.hp === 100; i++) h.step(1 / 30); expect([map, f.kind, f.x, f.y, c.hp < 100]).toEqual([map, f.kind, f.x, f.y, true]);
   }
   g.hurt(a, 1e6); expect(a.alive).toBe(false); expect(a.y < desk.y || a.y > desk.y + desk.h).toBe(true);
   // Mutuelle : environ 1 % de la vie par seconde.
@@ -521,13 +521,15 @@ test("convoyeurs de l'entrepôt : libres de tout meuble, ils emportent les perso
   for (let i = 0; i < 30; i++) g.step(1 / 30); expect(a.x).toBeGreaterThan(1060); expect(a.x).toBeLessThan(1110); expect(z.x).toBeGreaterThan(660); expect(b.x).toBe(1000);
   g.gags = [{ kind: GAG.belt, at: 0 }]; until(g, () => g.gag?.on); const x = a.x; for (let i = 0; i < 45; i++) g.step(1 / 30); expect(a.x - x).toBeGreaterThan(250); expect(g.snapshot().bt[1]).toBe(BELT.crazy);
   // Emporté jusqu'au bout du chemin, virages compris, sans jamais rester coincé.
-  g.gags = []; for (const [t, end] of [[TRACKS[0], [2384, 940]], [TRACKS[1], [1480, 1584]]]) { Object.assign(a, along(t, 30)); g.gag = { kind: GAG.belt, on: true, left: 1e9, r: 0, x: 0, y: 0, was: [] }; for (let i = 0; i < 600; i++) { g.waveLeft = 99; a.hp = 100; a.alive = true; g.event = null; g.eventIn = 99; g.step(1 / 30); } expect(Math.hypot(a.x - end[0], a.y - end[1])).toBeLessThan(75); }
+  g.gags = []; for (const [t, end] of [[TRACKS[0], [2384, 1004]], [TRACKS[1], [1480, 1584]]]) { Object.assign(a, along(t, 30)); g.gag = { kind: GAG.belt, on: true, left: 1e9, r: 0, x: 0, y: 0, was: [] }; for (let i = 0; i < 600; i++) { g.waveLeft = 99; a.hp = 100; a.alive = true; g.event = null; g.eventIn = 99; g.step(1 / 30); } expect(Math.hypot(a.x - end[0], a.y - end[1])).toBeLessThan(75); }
 });
 
 test("surprises de l'entrepôt : rack qui tombe, camion fou, filmeuse", () => {
   const start = kind => { const [g, a, b] = calm(); g.map = 1; g.rides = []; g.gags = [{ kind, at: 0 }]; g.zombies = []; g.add(0, { x: 2300, y: 1500 }).stun = 1e9; return [g, a, b]; };
-  { const [g, a, b] = start(GAG.rack); Object.assign(a, { x: 1040, y: 340 }); Object.assign(b, { x: 1200, y: 800 }); g.step(1 / 30); const { x, y } = g.gag; Object.assign(a, { x, y: y + 70 }); const z = g.add(0, { x: x + 60, y: y + 70 }); z.stun = 1e9;
-    g.step(1 / 30); expect(a.hp).toBe(100); until(g, () => g.gag.on); expect(a.hp).toBeCloseTo(75, 0); expect(b.hp).toBe(100); expect(z.hp / z.max).toBeCloseTo(0.2, 1); expect(until(g, () => !g.gag)).toBe(true); }
+  { const [g, a, b] = start(GAG.rack); Object.assign(a, { x: 1040, y: 370 }); Object.assign(b, { x: 1200, y: 800 }); g.step(1 / 30); const f = GAPS[g.gag.was[0]], y = f.y + 60; Object.assign(a, { x: f.x + 90, y }); const z = g.add(0, { x: f.x + 300, y }); z.hp = z.max = 1000; z.stun = 1e9; g.gems.push({ id: 9e5, x: f.x + 250, y, v: 1 });
+    g.step(1 / 30); expect(a.hp).toBe(100); until(g, () => g.gag.on); expect(a.hp).toBeCloseTo(75, 0); expect(a.x).toBeLessThan(f.x); expect(z.x).toBeGreaterThan(f.x + f.w); expect(b.hp).toBe(100); expect(z.hp).toBeCloseTo(200, 0); expect(g.gems.every(o => o.x < f.x || o.x > f.x + f.w)).toBe(true);
+    expect(until(g, () => !g.gag)).toBe(true); g.zombies = [z]; z.stun = 1e9; a.y = f.y + 70; a.hp = 100; g.setInput(1, 1, 0); for (let i = 0; i < 30; i++) g.step(1 / 30); expect(a.x).toBeLessThan(f.x); expect(g.fallen.length).toBe(1); // l'allée reste barrée
+    a.up[UP.shoes] = UPGRADES[UP.shoes].max; for (let i = 0; i < 60; i++) g.step(1 / 30); expect(a.x).toBeGreaterThan(f.x + 100); }
   { const [g, a, b] = start(GAG.lorry); g.step(1 / 30); Object.assign(a, { x: g.gag.x + 10, y: 1500 }); Object.assign(b, { x: 1200, y: 800 }); until(g, () => g.gag.on); for (let i = 0; i < 20; i++) g.step(1 / 30);
     expect(a.y).toBeLessThan(LORRY.y); expect(a.hp).toBeCloseTo(75, 0); const n = g.zombies.length; for (let i = 0; i < 90; i++) { a.hp = 100; g.step(1 / 30); } expect(g.zombies.length).toBeGreaterThan(n + 4);
     Object.assign(a, { x: g.gag.x, y: 1500 }); g.step(1 / 30); expect(Math.abs(a.x - g.gag.x)).toBeGreaterThan(LORRY.half); a.x = 100; a.y = 100; expect(until(g, () => { a.hp = b.hp = 100; return !g.gag; })).toBe(true); }
@@ -547,4 +549,34 @@ test('Canard en plastique doré : il blesse et repousse tout ce qui est à l’�
   const [g, a, b] = calm(); g.zombies = []; const near = g.add(0, { x: a.x + 200, y: a.y }), far = g.add(0, { x: a.x + 900, y: a.y }); for (const z of [near, far]) { z.hp = z.max = 1000; z.stun = 1e9; }
   g.prize(a); const x = near.x; for (let i = 0; i < 50; i++) g.step(1 / 30); expect(near.hp).toBeLessThan(970); expect(near.x).toBeGreaterThan(x + 50); expect(far.hp).toBe(1000); expect(g.snapshot().p.map(p => p[14])).toEqual([1, 0]);
   g.removePlayer(1); expect(g.addPlayer(7, 'A', 0).gold).not.toBe(null); g.phase = 'over'; g.start(); expect([...g.players.values()].every(p => p.gold === null)).toBe(true);
+});
+
+test('tapis des convoyeurs : aucune latte ne dépasse du cadre et aucune ne manque, bouts et virages compris', () => {
+  const total = TRACKS.reduce((n, t) => n + t.len, 0); // dans un virage, ce qui manque à un tronçon est couvert par le suivant
+  for (let off = 0; off < 200; off += 3.7) {
+    let sum = 0;
+    for (const p of slats(off)) { sum += p.len; const ends = [-1, 1].map(k => ({ x: p.x + p.dx * k * (p.len / 2 - 0.01), y: p.y + p.dy * k * (p.len / 2 - 0.01) })); for (const e of ends) expect(under(e)).not.toBe(null); }
+    expect(Math.abs(sum - total)).toBeLessThan(6);
+  }
+});
+
+test("racks tombés : quelles que soient les allées barrées, tout le reste de l'entrepôt reste accessible", () => {
+  expect(GAPS.length).toBe(4); const R = Math.max(...BOSSES.map(b => b.r));
+  for (let bits = 0; bits < 16; bits++) {
+    const obstacles = solids(1, GAPS.map((_, i) => [i, 0]).filter((_, i) => bits >> i & 1));
+    for (const r of [PLAYER.r, R]) {
+      const free = (x, y) => x >= r && y >= r && x <= 2400 - r && y <= 1600 - r && !obstacles.some(f => Math.hypot(x - Math.max(f.x, Math.min(x, f.x + f.w)), y - Math.max(f.y, Math.min(y, f.y + f.h))) < r);
+      const seen = new Set(), queue = [[1200, 640]]; let all = 0; for (let x = 0; x <= 2400; x += 20) for (let y = 0; y <= 1600; y += 20) if (free(x, y)) all++;
+      while (queue.length) { const [x, y] = queue.pop(), k = x + ',' + y; if (seen.has(k) || !free(x, y)) continue; seen.add(k); queue.push([x + 20, y], [x - 20, y], [x, y + 20], [x, y - 20]); }
+      expect([bits, r, seen.size]).toEqual([bits, r, all]);
+    }
+    expect(LANES.some(l => obstacles.every(f => l.axis === 'x' ? l.at + 34 <= f.y || l.at - 34 >= f.y + f.h : l.at + 34 <= f.x || l.at - 34 >= f.x + f.w))).toBe(true);
+  }
+});
+
+test("murs de l'entrepôt : portes et quais ne se chevauchent pas", () => {
+  const doors = [...LANES.flatMap(l => [0, 1].map(end => ({ ...l, end }))), ...PORTS];
+  for (const [i, a] of doors.entries()) for (const b of doors.slice(i + 1)) if (a.axis === b.axis && a.end === b.end) expect(Math.abs(a.at - b.at)).toBeGreaterThanOrEqual(108);
+  for (const l of LANES) if (l.axis === 'y') for (const d of DOCKS) expect(Math.abs(l.at - d)).toBeGreaterThanOrEqual(174);
+  for (const p of PORTS) if (p.axis === 'y') expect(DOCKS).toContain(p.at);
 });

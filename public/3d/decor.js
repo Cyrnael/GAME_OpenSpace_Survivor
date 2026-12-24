@@ -1,6 +1,6 @@
 // Les deux cartes en relief : murs, meubles et objets, fondus en une seule géométrie par carte.
-import { LANES } from '../../src/maps.js';
-import { TRACKS, PORTS, BELT } from '../../src/belts.js';
+import { LANES, DOCKS } from '../../src/maps.js';
+import { TRACKS, PORTS, BELT, under } from '../../src/belts.js';
 import { PORT } from '../../src/story-depot.js';
 import * as T from 'three';
 import { Kit } from './kit.js';
@@ -112,8 +112,9 @@ function walls(k, office) {
     if (i % 3 < 2) { k.box(4.2, 2, 0.1, '#ffffff', x, 1.95, 0.02).box(4, 1.8, 0.06, '#9fd8ff', x, 1.95, 0.06, { glow: true }); for (let j = 0; j < 5; j++) k.box(0.55, 0.4 + (i * 7 + j * 5) % 9 / 10, 0.02, '#6f9fd0', x - 1.5 + j * 0.75, 1.27 + (i * 7 + j * 5) % 9 / 20, 0.1, { glow: true }); k.box(0.08, 1.8, 0.06, '#ffffff', x, 1.95, 0.12); }
     else { k.soft(3, 1.7, 0.1, '#f8f9fb', x, 1.95, 0.04, 0.03); for (let j = 0; j < 4; j++) k.box(0.35, 0.35, 0.03, ['#ffe14d', '#ff9ec4', '#9ff0c2', '#7fd0ff'][j], x - 1 + j * 0.6, 2.2 - j % 2 * 0.5, 0.1); k.box(1.1, 0.05, 0.03, '#d23b2d', x + 0.5, 1.45, 0.1, { rot: [0, 0, 0.15] }); }
   } else {
-    for (let i = 0; i < 9; i++) k.box(0.3, 3.4, 0.3, '#7f8b92', 3 + i * 7, 1.7, 0.1);
-    for (let i = 0; i < 8; i++) k.box(3.4, 0.7, 0.06, i % 2 ? '#f2c21f' : '#d23b2d', 6.5 + i * 7, 2.4, 0.05).box(3, 0.1, 0.03, '#ffffff', 6.5 + i * 7, 2.4, 0.1);
+    const free = (u, half) => LANES.every(l => l.axis !== 'y' || Math.abs(l.at / U - u) >= half + 1.4); // rien devant ni derrière une porte
+    for (let i = 0; i < 9; i++) if (free(3 + i * 7, 0.15)) k.box(0.3, 3.4, 0.3, '#7f8b92', 3 + i * 7, 1.7, 0.1);
+    for (let i = 0; i < 8; i++) if (free(6.5 + i * 7, 1.7)) k.box(3.4, 0.7, 0.06, i % 2 ? '#f2c21f' : '#d23b2d', 6.5 + i * 7, 2.4, 0.05).box(3, 0.1, 0.03, '#ffffff', 6.5 + i * 7, 2.4, 0.1);
     // Rebords des convoyeurs ; le tapis lui-même est animé (world.js).
     for (const { parts } of TRACKS) for (const [i, p] of parts.entries()) for (const side of [-1, 1]) {
       const turn = n => { const q = parts[n], o = parts[n - 1]; return q && o ? Math.sign(o.dx * q.dy - o.dy * q.dx) : 0; }, m = BELT.half + 3, from = (turn(i) * side) * m, to = p.len - (turn(i + 1) * side) * m, l = (to - from) / U, c = (from + to) / 2;
@@ -123,7 +124,7 @@ function walls(k, office) {
     for (const { axis, at, end } of [...LANES.flatMap(l => [{ ...l, end: 0 }, { ...l, end: 1 }]), ...PORTS]) {
       const u = at / U, tall = axis === 'y' ? (end ? 0.62 : 2.9) : 2.12; k.at(axis === 'y' ? u : end * W, 0, axis === 'y' ? end * H : u, g => { g.box(2.3, tall, 0.66, '#23292f', 0, tall / 2, end ? 0.27 : -0.27); for (let i = 0; i < 5; i++) g.box(0.03, tall, 0.68, '#59656c', -0.84 + i * 0.42, tall / 2, end ? 0.27 : -0.27); for (const s of [-1, 1]) for (let j = 0; j < Math.ceil(tall / 0.3); j++) g.box(0.18, 0.3, 0.74, j % 2 ? '#20262b' : '#f2c21f', s * 1.24, 0.15 + j * 0.3, end ? 0.27 : -0.27); }, [0, axis === 'y' ? 0 : Math.PI / 2, 0]);
     }
-    for (const x of [240, 640, 1040, 1440]) { const u = x / U; k.box(5.4, 0.9, 0.3, '#2f373c', u, 0.45, H + 0.1); for (const s of [-1, 1]) for (let j = 0; j < 4; j++) k.box(0.4, 0.24, 0.42, j % 2 ? '#20262b' : '#f2c21f', u + s * 2.8, 0.12 + j * 0.24, H - 0.05); }
+    for (const x of DOCKS) { const u = x / U; k.box(5.4, 0.9, 0.3, '#2f373c', u, 0.45, H + 0.1); for (const s of [-1, 1]) for (let j = 0; j < 4; j++) k.box(0.4, 0.24, 0.42, j % 2 ? '#20262b' : '#f2c21f', u + s * 2.8, 0.12 + j * 0.24, H - 0.05); }
   }
 }
 
@@ -151,7 +152,7 @@ function outside(sides, office) {
     for (let i = 0; i < 12; i++) bush(k, 2 + i * 5.2, H + 4.2);
   } else { // cour des camions au sud, avec des conteneurs
     k.box(W + 40, 0.05, 24, '#6b7076', W / 2, -0.03, H + 15.4);
-    for (const [i, x] of [240, 640, 1040, 1440].entries()) { for (const s of [-1, 1]) k.box(0.14, 0.02, 12, '#f2c21f', x / U + s * 2.6, 0.02, H + 7); if (i !== 1) truck(k, x / U, H + 3.6, TINTS[i * 2 % 6]); }
+    for (const [i, x] of DOCKS.entries()) { for (const s of [-1, 1]) k.box(0.14, 0.02, 12, '#f2c21f', x / U + s * 2.6, 0.02, H + 7); if (i === 0 || i === 3) truck(k, x / U, H + 3.6, TINTS[i * 2 % 6]); }
     for (let i = 0; i < 5; i++) k.box(5.5, 2.4, 2.3, TINTS[i], 45 + i % 2 * 6.4, 1.2, H + 6 + (i >> 1) * 3.2); car(k, 57, H + 7, '#e8ac3a', 0.4);
   }
 }
@@ -161,9 +162,17 @@ export function buildMap({ key, obstacles }, ground) {
   seed = 5; desks = 0;
   const office = key === 'bureau', k = new Kit(), group = new T.Group();
   walls(k, office);
-  for (const { kind, x, y, w, h } of obstacles) k.at((x + w / 2) / U, 0, (y + h / 2) / U, m => MAKE[kind](m, w / U, h / U));
-  for (let i = 0; i < 70; i++) { const x = 1 + rnd() * (W - 2), z = 1 + rnd() * (H - 2); sheet(k, x, 0.02 + i * 0.0002, z, rnd() * 6, 0.85); }
-  for (let i = 0; i < 16; i++) { const x = 2 + rnd() * (W - 4), z = 2 + rnd() * (H - 4), s = 0.6 + rnd() * 0.5; for (let j = 0; j < 7; j++) { const d = j ? 0.75 * s : 0, q = j ? 0.3 + j % 3 * 0.25 : 1.5; k.ball(0.4, '#79d447', x + Math.cos(j * 2.2 + i) * d, 0.01, z + Math.sin(j * 2.2 + i) * d * 0.7, { scale: [q * s, 0.08, q * s * 0.8] }); } }
+  // Les racks sont à part : ils peuvent basculer. Chacun pivote sur le bord du sol, côté haut ou côté bas.
+  group.userData.racks = new Map();
+  for (const [i, { kind, x, y, w, h }] of obstacles.entries()) {
+    if (kind !== 'rack') { k.at((x + w / 2) / U, 0, (y + h / 2) / U, m => MAKE[kind](m, w / U, h / U)); continue; }
+    const own = new Kit(), rack = new T.Group(), inner = new T.Group(); own.at(0, 0, 0, m => MAKE.rack(m, w / U, h / U)); inner.add(...asKit(own)); rack.add(inner); group.add(rack);
+    rack.userData.lean = a => { const e = Math.sign(a) * h / U / 2; rack.position.set((x + w / 2) / U, 0, (y + h / 2) / U + e); inner.position.z = -e; rack.rotation.x = a; }; rack.userData.lean(0); group.userData.racks.set(i, rack);
+  }
+  // Papiers et taches au sol, jamais sous un meuble ni sur un tapis roulant.
+  const bare = (x, z, m) => obstacles.every(f => x * U < f.x - m || x * U > f.x + f.w + m || z * U < f.y - m || z * U > f.y + f.h + m) && (office || [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].every(([a, b]) => !under({ x: x * U + a, y: z * U + b })));
+  for (let i = 0; i < 70; i++) { const x = 1 + rnd() * (W - 2), z = 1 + rnd() * (H - 2), turn = rnd() * 6; if (bare(x, z, 22)) sheet(k, x, 0.02 + i * 0.0002, z, turn, 0.85); }
+  for (let i = 0; i < 16; i++) { const x = 2 + rnd() * (W - 4), z = 2 + rnd() * (H - 4), s = 0.6 + rnd() * 0.5; if (bare(x, z, 62)) for (let j = 0; j < 7; j++) { const d = j ? 0.75 * s : 0, q = j ? 0.3 + j % 3 * 0.25 : 1.5; k.ball(0.4, '#79d447', x + Math.cos(j * 2.2 + i) * d, 0.01, z + Math.sin(j * 2.2 + i) * d * 0.7, { scale: [q * s, 0.08, q * s * 0.8] }); } }
   const paintwork = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), shine = new T.MeshBasicMaterial({ vertexColors: true });
   const sides = { north: new Kit(), south: new Kit(), west: new Kit(), east: new Kit() }; outside(sides, office);
   // L'extérieur est découpé par côté : la carte graphique ignore ce qui est hors de l'image.

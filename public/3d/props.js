@@ -31,8 +31,8 @@ export const PROPS = {
     for (const s of [-1, 1]) k.box(0.07, 0.3, 0.07, '#20242f', s * 0.46, 0.72, 0.05).soft(0.12, 0.07, 0.5, '#20242f', s * 0.46, 0.88, 0, 0.03);
   },
   page: k => k.box(0.42, 0.02, 0.58, '#ffffff').box(0.28, 0.024, 0.05, '#7d889c', 0, 0, -0.15).box(0.28, 0.024, 0.05, '#7d889c', 0, 0, 0).box(0.18, 0.024, 0.05, '#7d889c', -0.05, 0, 0.15),
-  // Convoyeurs : une latte du tapis, tournée vers +z, et un carton qui avance.
-  slat: k => k.box(2.06, 0.05, 0.62, '#59656c', 0, 0.025, 0).box(2.06, 0.055, 0.07, '#8b979e', 0, 0.025, 0.28),
+  // Convoyeurs : une latte du tapis (longueur 1, ajustée à l'affichage), au ras du sol pour ne pas couvrir les pieds ni les marques, et un carton qui avance.
+  slat: k => k.box(2.25, 0.02, 0.9, '#59656c', 0, 0, 0).box(2.25, 0.028, 0.1, '#8b979e', 0, 0, 0.4),
   freight: k => carton(k, 1.05, 0.8, 0.95),
   goldduck: k => { quack(k, 1.1); },
   // Camion qui recule : son arrière est à l'origine, il s'étend vers -z.

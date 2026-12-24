@@ -5,7 +5,7 @@ import { hear, listen, silence } from './audio.js';
 import { DEVICE } from '../src/devices.js';
 import { UPGRADES, UP, describe, isUltimate } from '../src/upgrades.js';
 import { JOBS, AURA, validJob } from '../src/jobs.js';
-import { MAPS, validMap } from '../src/maps.js';
+import { MAPS, validMap, GAPS, DOCKS, solids } from '../src/maps.js';
 import { STATS, award } from '../src/awards.js';
 import { RIDE, RIDES } from '../src/traffic.js';
 import { GAG, GAGS, LORRY, lorryBox } from '../src/gags.js';
@@ -453,14 +453,14 @@ const GROUND = {
     c.fillStyle = '#868a88'; c.fillRect(0, 0, WORLD.w, WORLD.h);
     c.strokeStyle = '#7b7f7d'; c.lineWidth = 3; c.beginPath(); for (let x = 300; x < WORLD.w; x += 300) { c.moveTo(x, 0); c.lineTo(x, WORLD.h); } for (let y = 267; y < WORLD.h; y += 267) { c.moveTo(0, y); c.lineTo(WORLD.w, y); } c.stroke();
     // Allées de circulation, marquées en jaune.
-    c.strokeStyle = '#e3b72f'; c.lineWidth = 7; c.strokeRect(150, 130, 1690, 900); c.strokeRect(820, 690, 660, 300);
+    c.strokeStyle = '#e3b72f'; c.lineWidth = 7; c.strokeRect(150, 130, 1690, 920); c.strokeRect(820, 690, 660, 300);
     c.save(); c.beginPath(); c.rect(820, 690, 660, 300); c.clip(); c.strokeStyle = '#e3b72f2e'; c.lineWidth = 16; for (let u = 300; u < 1600; u += 70) { c.beginPath(); c.moveTo(u, 1050); c.lineTo(u + 440, 610); c.stroke(); } c.restore();
     // Quais de chargement sur le mur du bas.
     c.textAlign = 'center';
-    for (const [i, x] of [240, 640, 1040, 1440].entries()) {
+    for (const [i, x] of DOCKS.entries()) {
       box(c, x - 105, 1478, 210, 122, 4, '#2f373c'); for (let v = 0; v < 5; v++) box(c, x - 92, 1490 + v * 21, 184, 17, 1, '#c3cacd');
       for (const u of [-125, 108]) for (let v = 0; v < 6; v++) box(c, x + u, 1478 + v * 20, 17, 20, 0, v % 2 ? '#20262b' : '#f2c21f');
-      c.font = '800 34px "Segoe UI",system-ui,sans-serif'; c.fillStyle = '#f4f1e4'; c.fillText(`QUAI ${i + 1}`, x, 1462);
+      c.font = '800 34px "Segoe UI",system-ui,sans-serif'; c.fillStyle = '#f4f1e4'; c.fillText(`QUAI ${i + 1}`, x + [125, 0, 0, -118][i], 1462); // à côté du convoyeur quand il y en a un
     }
     // Salle SAV : carrelage clair.
     for (let y = 1072; y < WORLD.h; y += 48) for (let x = 1732; x < WORLD.w; x += 48) { c.fillStyle = (Math.round((x - 1732) / 48) + Math.round((y - 1072) / 48)) % 2 ? '#a9b8bb' : '#b4c2c5'; c.fillRect(x, y, 48, 48); }
@@ -576,16 +576,22 @@ function ride2d([axis, lane, u, dir, state], now) {
 // Tapis des convoyeurs et leurs caisses.
 function belts2d([off, speed]) {
   const mad = speed > BELT.speed * 1.5;
-  for (const p of slats(off)) { p.dx ? box(g, p.x - 9, p.y - 42, 18, 84, 2, mad ? '#8a5a4c' : '#59656c') : box(g, p.x - 42, p.y - 9, 84, 18, 2, mad ? '#8a5a4c' : '#59656c'); }
+  for (const p of slats(off)) { p.dx ? box(g, p.x - p.len / 2, p.y - 45, Math.max(0.5, p.len - 8), 90, 0, mad ? '#8a5a4c' : '#59656c') : box(g, p.x - 45, p.y - p.len / 2, 90, Math.max(0.5, p.len - 8), 0, mad ? '#8a5a4c' : '#59656c'); }
   for (const b of crates(off)) { const { x, y } = b; box(g, x - 19, y - 16, 42, 42, 3, '#0003'); box(g, x - 21, y - 21, 42, 42, 2, b.k & 1 ? '#c99a5e' : '#b98549'); box(g, x - 3, y - 21, 6, 42, 0, '#e2c48d'); box(g, x + 6, y + 8, 11, 8, 0, '#fff'); }
+}
+// Allées barrées par un rack tombé : le rack couché en travers, et ses cartons d'un bord à l'autre.
+function fallen2d([i, side], gag) {
+  const f = GAPS[i], k = gag?.[0] === GAG.rack && gag[6] === i ? clamp((GAGS[GAG.rack].last - gag[5]) / 0.45, 0, 1) : 1, y0 = side ? f.y + f.h : f.y, d = side ? -1 : 1;
+  box(g, f.x, side ? y0 - 92 * k : y0, f.w, 92 * k, 2, '#7d5a35'); for (const u of [0.45, 1]) box(g, f.x, y0 + d * 92 * k * u - 6, f.w, 11, 1, '#e8742a'); for (let u = 0; u < 5; u++) box(g, f.x + u * (f.w - 9) / 4, side ? y0 - 92 * k : y0, 9, 92 * k, 1, '#2a4d86');
+  for (let j = 0; j < 58; j++) { const wave = Math.sin(j * 12.9) * 0.5, x = f.x + 14 + (j % 15 + 0.5 + wave * 0.5) / 15 * (f.w - 28), y = y0 + d * (0.12 + ((j / 15) | 0) / 3 * 0.76) * f.h * k, z = 26 + j % 4 * 3; g.save(); g.translate(x, y); g.rotate(j * 1.7); box(g, -z / 2 + 2, -z / 2 + 3, z, z, 2, '#0003'); box(g, -z / 2, -z / 2, z, z, 2, j % 3 ? '#c99a5e' : '#b98549'); box(g, -2, -z / 2, 4, z, 0, '#e2c48d'); g.restore(); }
 }
 // Arrière-plan des surprises de l'entrepôt, puis ce qui passe au-dessus des personnages.
 function depotGag2d([kind, x, y, r, on, left, tx, ty], now, over) {
   const t = GAGS[kind], fell = t.last - left; g.save();
   if (kind === GAG.belt && !on && !over) for (const { parts } of TRACKS) for (const p of parts) for (let d = 60; d < p.len; d += 160) { g.save(); g.translate(p.x + p.dx * d, p.y + p.dy * d); g.rotate(Math.atan2(p.dy, p.dx)); g.globalAlpha = 0.5 + 0.4 * Math.sin(now / 90 - d / 90); g.strokeStyle = '#ff3a20'; g.lineWidth = 12; g.beginPath(); g.moveTo(-14, -28); g.lineTo(14, 0); g.lineTo(-14, 28); g.stroke(); g.restore(); }
-  if (kind === GAG.rack) {
-    const h = 40 + t.side, drop = clamp(fell / 0.45, 0, 1); if (!on && !over) box(g, x - 210, y - h, 420, h * 2, 8, `rgba(255,42,32,${0.28 + 0.14 * Math.sin(now / 70)})`);
-    if (over) for (let j = 0; j < 26; j++) { const side = j % 2 ? 1 : -1, far = 62 + j * 37 % 60, px = x + (j / 25 - 0.5) * 370 + (on ? 0 : Math.sin(now / 24 + j * 2) * 4), py = y + (on ? side * far * drop : -14 + j % 3 * 8), s = 26 * Math.min(1, left / 0.6); g.save(); g.translate(px, py); g.rotate(on ? drop * j : 0); box(g, -s / 2, -s / 2, s, s, 2, j % 3 ? '#c99a5e' : '#b98549'); box(g, -2, -s / 2, 4, s, 0, '#e2c48d'); g.restore(); }
+  if (kind === GAG.rack && !over) {
+    const f = GAPS[tx]; if (!on) box(g, f.x, f.y, f.w, f.h, 4, `rgba(255,42,32,${0.28 + 0.14 * Math.sin(now / 70)})`);
+    else if (fell < 1) { g.globalAlpha = 0.6 * (1 - fell); for (let j = 0; j < 30; j++) disc(g, x + (j / 29 - 0.5) * f.w * (1 + fell * 0.4), y + (j % 5 / 4 - 0.5) * f.h, 14 + fell * 20, '#cdbfa8'); }
   }
   if (kind === GAG.lorry && !over) {
     if (!on) box(g, x - LORRY.half, LORRY.y, LORRY.half * 2, WORLD.h - LORRY.y, 4, `rgba(255,42,32,${0.28 + 0.14 * Math.sin(now / 90)})`);
@@ -975,7 +981,7 @@ function frame(now) {
   // Son propre personnage bouge tout de suite, puis se recale sur l'hôte.
   if (mine?.alive && phase !== 'over' && !picking && !paused && $('tale').hidden) {
     const last = snaps.at(-1), free = isUltimate({ up: snaps.at(-1)?.P.get(me)?.[9] ?? [] }, 'shoes'), lorry = last?.gag?.[0] === GAG.lorry && last.gag[4] ? [lorryBox(last.gag[1], last.gag[2])] : []; // baskets au maximum : on traverse le mobilier
-    const solid = [...free ? [] : MAPS[map].obstacles, ...lorry], [off, belt] = last?.bt ?? [0, 0], since = clamp((now - lag - mine.seen) / 1000, 0, 0.15), boxes = belt ? crates(off + belt * since) : [];
+    const solid = [...free ? [] : solids(map, last?.fr), ...lorry], [off, belt] = last?.bt ?? [0, 0], since = clamp((now - lag - mine.seen) / 1000, 0, 0.15), boxes = belt ? crates(off + belt * since) : [];
     const loose = snaps.at(-1)?.P.get(me)?.[13], go = loose ? { x: 0, y: 0 } : dir; // emporté ou en glissade : on suit l'hôte de près
     for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); moveCircle(mine, go.x * mine.speed * t, go.y * mine.speed * t, PLAYER.r, solid); if (belt && !(loose === 1 || loose === 2)) carry(mine, PLAYER.r, belt, boxes, t, solid); }
     // La position de l'hôte est prolongée jusqu'à maintenant : sans cela, elle avance par bonds et la caméra tremble.
@@ -1014,6 +1020,7 @@ function frame(now) {
   const blaze = ev?.[0] === EVENT.drill && fireNow(a.ev, ev, k);
   if (blaze) fire2d(ev, blaze, now, -ox, -oy, vw, vh);
   if (ev) eventGround(ev, now);
+  for (const f of b.fr ?? []) fallen2d(f, b.gag);
   if (b.bt) belts2d(beltNow(a.bt, b.bt, k));
   const ride = rideNow(a.v, b.v, k); if (ride) ride2d(ride, now);
   if (b.gag) b.gag[0] > GAG.coffee ? depotGag2d(b.gag, now, false) : gag2d(b.gag, now);
@@ -1178,7 +1185,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; }
   const at = (m, e) => lerpMap(m, [0, e], k, e[0]), ev = b?.ev?.[0] === EVENT.drill ? b.ev.with(7, fireNow(a.ev, b.ev, k)) : b?.ev, offline = ev?.[0] === EVENT.wifi;
   const dev = b ? b.d.map(d => [d[0], ...at(a.D, d), ...d.slice(3)]) : [], orbit = !b || picking || paused || b === a || b.orbit < a.orbit ? b?.orbit ?? 0 : a.orbit + (b.orbit - a.orbit) * k;
-  const { team, heads } = world.draw({ W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1] }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, ride: rideNow(a?.v, b?.v, k), gag: b?.gag, belt: beltNow(a?.bt, b?.bt, k), fx, rings, parts });
+  const { team, heads } = world.draw({ W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1] }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, ride: rideNow(a?.v, b?.v, k), gag: b?.gag, belt: beltNow(a?.bt, b?.bt, k), fallen: b?.fr ?? [], fx, rings, parts });
   if (!b) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineJoin = 'round';
   const to = world.project, u = world.unit, q = clamp(u / 34, 0.72, 1.35); // u : pixels par unité 3D

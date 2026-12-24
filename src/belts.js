@@ -5,7 +5,7 @@ import { moveCircle } from './shared.js';
 export const BELT = { half: 45, speed: 70, crazy: 430, gap: 185, crate: 22 };
 // Chaque chemin entre par un mur et ressort par un autre.
 const PATHS = [
-  [[0, 610], [1940, 610], [1940, 210], [2300, 210], [2300, 940], [2400, 940]],
+  [[0, 610], [1940, 610], [1940, 210], [2300, 210], [2300, 1004], [2400, 1004]],
   [[240, 1600], [240, 1110], [1480, 1110], [1480, 1600]],
 ];
 export const TRACKS = PATHS.map(points => {
@@ -21,11 +21,15 @@ export function along(track, d) {
   return { x: s.x + s.dx * u, y: s.y + s.dy * u, dx: s.dx, dy: s.dy };
 }
 // Lattes du tapis : dans un virage, chaque tronçon s'arrête au bord du suivant, qui couvre tout le carré.
+// Une latte à cheval sur un bout est coupée au ras du cadre ; len est ce qu'il en reste.
 export const SLAT = 26;
 export function* slats(off) {
   for (const { parts } of TRACKS) for (const [i, s] of parts.entries()) {
     const from = i ? -BELT.half : 0, to = s.len - (parts[i + 1] ? BELT.half : 0);
-    for (let u = from + (((off - s.from - from) % SLAT) + SLAT) % SLAT; u < to; u += SLAT) yield { x: s.x + s.dx * u, y: s.y + s.dy * u, dx: s.dx, dy: s.dy };
+    for (let u = from - SLAT + (((off - s.from - from) % SLAT) + SLAT) % SLAT; u < to; u += SLAT) {
+      const a = Math.max(u, from), len = Math.min(u + SLAT, to) - a, c = a + len / 2;
+      if (len > 0.5) yield { x: s.x + s.dx * c, y: s.y + s.dy * c, dx: s.dx, dy: s.dy, len };
+    }
   }
 }
 // Caisses pour une avance donnée du tapis.

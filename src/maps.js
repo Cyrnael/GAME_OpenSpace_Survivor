@@ -3,7 +3,9 @@
 // Les obstacles arrêtent les personnages, mais on tire par-dessus.
 // Allées sans obstacle, pour les chaises à roulettes et le transpalette (traffic.js) : axe suivi, et position sur l'autre axe.
 const AISLES = [{ axis: 'x', at: 60 }, { axis: 'x', at: 1540 }, { axis: 'y', at: 230 }, { axis: 'y', at: 550 }, { axis: 'y', at: 1850 }, { axis: 'y', at: 2170 }];
-export const LANES = [{ axis: 'x', at: 112 }, { axis: 'x', at: 895 }, { axis: 'y', at: 80 }, { axis: 'y', at: 780 }, { axis: 'y', at: 1300 }];
+export const LANES = [{ axis: 'x', at: 112 }, { axis: 'x', at: 895 }, { axis: 'y', at: 64 }, { axis: 'y', at: 780 }, { axis: 'y', at: 1300 }];
+// Quais de l'entrepôt, sur le mur du bas. Les convoyeurs passent par le premier et le dernier.
+export const DOCKS = [240, 560, 1040, 1480];
 export const MAPS = [
   { key: 'bureau', name: 'Open space', saved: 'le bureau est sauvé', obstacles: office(), lanes: AISLES },
   { key: 'entrepot', name: 'Entrepôt', saved: "l'entrepôt est sauvé", harm: 0.88, obstacles: warehouse(), lanes: LANES },
@@ -34,4 +36,19 @@ function warehouse() {
   put('wall', 1720, 1060, 24, 180); put('wall', 1720, 1400, 24, 200);
   put('bench', 1980, 1200, 240, 70); put('bench', 1980, 1420, 240, 70);
   return list;
+}
+
+// Allées de l'entrepôt qu'un rack peut barrer en basculant : largeur de l'allée, et les deux racks qui la bordent (numéros des meubles).
+const racks = MAPS[1].obstacles.map((f, i) => ({ ...f, i })).filter(f => f.kind === 'rack');
+export const GAPS = racks.flatMap(a => racks.filter(b => b.x === a.x && b.y > a.y && b.y - a.y - a.h <= 180 && b.y - a.y - a.h >= 100 && !(a.y === 440)).map(b => ({ x: a.x, y: a.y + a.h, w: a.w, h: b.y - a.y - a.h, racks: [a.i, b.i] })));
+// Meubles d'une carte, une fois des allées barrées : les deux racks et ce qui est tombé entre eux ne font plus qu'un bloc. fallen : [allée, rack]…
+const known = new Map();
+export function solids(map, fallen = []) {
+  if (!fallen.length) return MAPS[map].obstacles;
+  const key = map + ':' + fallen.map(f => f[0]).sort();
+  if (!known.has(key)) {
+    const gaps = fallen.map(f => GAPS[f[0]]), gone = new Set(gaps.flatMap(q => q.racks)), all = MAPS[map].obstacles;
+    known.set(key, [...all.filter((_, i) => !gone.has(i)), ...gaps.map(q => { const [a, b] = q.racks.map(i => all[i]); return { kind: 'fallen', x: a.x, y: a.y, w: a.w, h: b.y + b.h - a.y }; })]);
+  }
+  return known.get(key);
 }

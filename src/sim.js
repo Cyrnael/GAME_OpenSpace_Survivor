@@ -4,7 +4,7 @@ import { BOSSES, BOSS_EVERY } from './bosses.js';
 import { fire, moveDevices, moveBullets, deviceView } from './weapons.js';
 import { UPGRADES, UP, MAX_WEAPONS, isUltimate } from './upgrades.js';
 import { JOBS, AURA } from './jobs.js';
-import { MAPS } from './maps.js';
+import { MAPS, solids } from './maps.js';
 import { STATS, noStats } from './awards.js';
 import { planRides, stepTraffic, carried, rideView } from './traffic.js';
 import { planGags, stepGags, stepBelts, glide, slips, wrapped, gagView } from './gags.js';
@@ -35,14 +35,15 @@ const PICK_TIME = 15, MAX_GEMS = 200;
 export const REVIVE = { range: 65, time: 2.5 };
 
 // Cases occupées par un obstacle, pour chaque carte.
-const BLOCKED = MAPS.map(({ obstacles }) => {
+const cells = obstacles => {
   const blocked = new Uint8Array(GW * GH);
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
     if (obstacles.some(f => px > f.x - 12 && px < f.x + f.w + 12 && py > f.y - 12 && py < f.y + f.h + 12)) blocked[y * GW + x] = 1;
   }
   return blocked;
-});
+};
+const BLOCKED = MAPS.map(m => cells(m.obstacles));
 const cellOf = o => clamp((o.y / CELL) | 0, 0, GH - 1) * GW + clamp((o.x / CELL) | 0, 0, GW - 1);
 
 export class Game {
@@ -64,10 +65,12 @@ export class Game {
     this.wave = 0; this.waveLeft = 0; this.toSpawn = 0; this.spawnIn = 0; this.spawnGap = 1;
     this.time = 0; this.flowIn = 0;
     this.event = null; this.eventIn = firstDelay(); this.eventBag = [];
-    this.ride = null; this.rides = planRides(this.random); this.gag = null; this.gags = planGags(this.random); this.belt = { off: 0, speed: BELT.speed }; this.dice = null;
+    this.ride = null; this.rides = planRides(this.random); this.gag = null; this.gags = planGags(this.random); this.belt = { off: 0, speed: BELT.speed }; this.dice = null; this.fallen = []; this.shut = null;
   }
 
-  get obstacles() { return MAPS[this.map].obstacles; }
+  get obstacles() { return solids(this.map, this.fallen); }
+  // Une allée est barrée par un rack tombé : [allée, rack].
+  block(f) { this.fallen.push(f); this.shut = cells(this.obstacles); this.flowIn = 0; }
   move(o, dx, dy, r) { moveCircle(o, dx, dy, r, this.obstacles); }
 
   // Joueurs encore en vie, debout ou à terre : la difficulté dépend d'eux seuls.
@@ -352,7 +355,7 @@ export class Game {
 
   // Distance de chaque case au joueur le plus proche, pour contourner les bureaux.
   flow(alive) {
-    const d = this.dist.fill(65535), blocked = BLOCKED[this.map], queue = [];
+    const d = this.dist.fill(65535), blocked = this.shut ?? BLOCKED[this.map], queue = [];
     for (const p of alive) {
       const c = cellOf(p); d[c] = 0;
       if (!blocked[c]) { queue.push(c); continue; }
@@ -516,7 +519,7 @@ export class Game {
   }
 
   moveZombies(alive, dt) {
-    const grid = new Map(), blocked = BLOCKED[this.map];
+    const grid = new Map(), blocked = this.shut ?? BLOCKED[this.map];
     for (const z of this.zombies) { const c = cellOf(z); grid.has(c) ? grid.get(c).push(z) : grid.set(c, [z]); }
     for (const z of this.zombies) {
       if (z.hp <= 0) continue;
@@ -625,7 +628,7 @@ export class Game {
       w: this.zones.map(q => [q.id, r(q.x), r(q.y), q.r, r(q.left * 100) / 100]),
       b: this.bullets.map(b => [b.id, d(b.x), d(b.y), r(b.a * 100) / 100, b.kind, r(b.size ?? 0)]),
       g: this.gems.map(g => g.count ? [g.id, d(g.x), d(g.y), g.v, 1] : [g.id, d(g.x), d(g.y), g.v]),
-      ev: eventView(this.event), v: rideView(this.ride), gag: gagView(this.gag), bt: this.map === 1 ? [d(this.belt.off), r(this.belt.speed)] : undefined, dice: diceView(this, this.dice),
+      ev: eventView(this.event), v: rideView(this.ride), gag: gagView(this.gag), bt: this.map === 1 ? [d(this.belt.off), r(this.belt.speed)] : undefined, fr: this.fallen.length ? this.fallen : undefined, dice: diceView(this, this.dice),
       d: this.devices.map(deviceView), f: fx,
       l: [...this.players.values()].flatMap(p => p.alive ? (p.beams ?? []).filter(b => b.z?.hp > 0).map(b => { const e = b.end ?? b.z; return [p.id, d(e.x), d(e.y), r(b.heat * 100)]; }) : []),
       o: this.donuts.map(o => [o.id, d(o.x), d(o.y), Math.ceil(o.life)]),

@@ -7,7 +7,7 @@ import { BOSSES } from '../../src/bosses.js';
 import { DEVICE } from '../../src/devices.js';
 import { UP, isUltimate } from '../../src/upgrades.js';
 import { JOBS, AURA } from '../../src/jobs.js';
-import { MAPS } from '../../src/maps.js';
+import { MAPS, GAPS } from '../../src/maps.js';
 import { RIDE, RIDES } from '../../src/traffic.js';
 import { GAG, GAGS, LORRY } from '../../src/gags.js';
 import { BELT, TRACKS, slats, crates } from '../../src/belts.js';
@@ -21,7 +21,7 @@ import { HORDE } from '../../src/story-depot.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
 // Nombre maximal d'exemplaires affichés de chaque objet.
-const CAPS = { chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 3, page: 170, slat: 260, freight: 40, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90 };
+const CAPS = { chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 3, page: 170, slat: 260, freight: 260, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90 };
 // Axes de l'image des ombres, vue depuis le soleil.
 const sunX = new T.Vector3(0, 1, 0).cross(SUN).normalize(), sunY = SUN.clone().normalize().cross(sunX);
 const NIGHT = 0.6; // part de lumière qui reste pendant la coupure de courant
@@ -179,8 +179,8 @@ export function createWorld(canvas, ground) {
   // Tapis des convoyeurs et leurs caisses, seulement ce qui est à l'écran.
   function belts({ belt: [off, speed], view, now }) {
     const seen = (x, y) => Math.abs(x - view.x) < view.vw * 0.75 + 80 && y > view.y - view.vh * 1.05 - 80 && y < view.y + view.vh * 0.8 + 80, mad = speed > BELT.speed * 1.5, tint = mad ? col.set('#ffb09a') : WHITE;
-    for (const p of slats(off)) { if (seen(p.x, p.y)) item('slat').at(p.x / U, 0.02, p.y / U, 0, Math.atan2(p.dx, p.dy), 0, 1, tint); }
-    for (const b of crates(off)) if (seen(b.x, b.y)) item('freight').at(b.x / U, 0.06 + (mad ? Math.abs(Math.sin(now / 45 + b.k)) * 0.12 : 0), b.y / U, 0, Math.atan2(b.dx, b.dy) + (mad ? Math.sin(now / 60 + b.k) * 0.15 : 0), 0, 0.92 + (b.k & 1) * 0.12);
+    for (const p of slats(off)) { if (seen(p.x, p.y)) item('slat').at(p.x / U, 0, p.y / U, 0, Math.atan2(p.dx, p.dy), 0, v2.set(1, 1, p.len / U), tint); }
+    for (const b of crates(off)) if (seen(b.x, b.y)) item('freight').at(b.x / U, 0.02 + (mad ? Math.abs(Math.sin(now / 45 + b.k)) * 0.12 : 0), b.y / U, 0, Math.atan2(b.dx, b.dy) + (mad ? Math.sin(now / 60 + b.k) * 0.15 : 0), 0, 0.92 + (b.k & 1) * 0.12);
   }
   // Assis sur une chaise lancée ?
   const seated = (s, x, y) => { if (s.map !== 0 || s.ride?.[4] !== RIDE.go) return false; const [axis, lane, u] = s.ride; return Math.abs((axis ? y : x) - u) < 9 && RIDES[0].seats.some(q => Math.abs((axis ? x : y) - lane - q) < 6); };
@@ -256,6 +256,15 @@ export function createWorld(canvas, ground) {
     for (const e of b.z) if (e[3] === DEADZONE) { const [x, y] = at(a.Z, e); mark('disc', x, y, ZOMBIES[DEADZONE].jam, '#1b222c', 0.32); mark('dash', x, y, ZOMBIES[DEADZONE].jam, '#d6dde2', 0.8, 0.03, now / 5000); }
     if (ev?.[0] === EVENT.drill) { mark('disc', ev[2], ev[3], ev[4], '#1fd07a', 0.3); mark('dash', ev[2], ev[3], ev[4], '#d9ffe8', 1, 0.03, now / 1500); mark('square', ev[2], ev[3], 40, '#ffffff', 1, 0.03, 0, meet); }
     if (s.belt) belts(s);
+    if (s.map === 1) for (const [i, rack] of maps[1]?.userData.racks ?? []) { // racks debout, qui tremblent, ou tombés
+      const q = s.gag?.[0] === GAG.rack ? s.gag : null, down = s.fallen.find(f => GAPS[f[0]].racks[f[1]] === i), mine = q && GAPS[q[6]].racks[q[7]] === i;
+      const k = !down ? 0 : mine && q[4] ? clamp((GAGS[GAG.rack].last - q[5]) / 0.45, 0, 1) : 1, side = (down ?? [0, q?.[7]])[1] ? -1 : 1;
+      rack.userData.lean(down ? side * 0.95 * k * k : mine ? side * (0.05 + 0.04 * Math.sin(now / 28)) : 0); if (!down) continue;
+      const f = GAPS[down[0]]; for (let j = 0; j < 58; j++) { // les cartons remplissent l'allée d'un bord à l'autre
+        const col0 = j % 15, row = (j / 15) | 0, wave = Math.sin(j * 12.9) * 0.5, x = f.x + 14 + (col0 + 0.5 + wave * 0.5) / 15 * (f.w - 28), z = 0.12 + row / 3 * 0.76, y = side > 0 ? f.y + z * f.h : f.y + f.h - z * f.h, from = side > 0 ? f.y - 30 : f.y + f.h + 30;
+        item('freight').at(x / U, (1 - k * k) * 2 + (row === 1 ? 0.35 : 0) * k, (from + (y - from) * k) / U, k * wave * 0.5, j * 1.7, k * Math.cos(j * 7.7) * 0.35, 0.95 + j % 4 * 0.1);
+      }
+    }
     if (s.map === 1) item('spool').at(1622 / U, 0.05, 997 / U, 0, s.gag?.[0] === GAG.wrapper ? now / (s.gag[4] ? 70 : 200) : 0.6, 0, 1);
     if (s.ride) { // l'allée clignote, puis les chaises ou le transpalette passent
       const [axis, lane, u, dir, state] = s.ride, chairs = s.map === 0, size = axis ? WORLD.h : WORLD.w, x = axis ? lane : u, y = axis ? u : lane, yaw = axis ? (dir > 0 ? 0 : Math.PI) : dir * Math.PI / 2;
@@ -272,13 +281,9 @@ export function createWorld(canvas, ground) {
         if (on) for (let j = 0; j < 100; j++) { const q = j * 2.39996, d = Math.sqrt((j + 0.5) / 100) * r * 0.97; item('page').at((x + Math.cos(q) * d) / U, 0.03 + j % 7 * 0.004, (y + Math.sin(q) * d) / U, 0, j * 1.7, 0, fade); }
         for (let j = 0, n = on ? 60 : 8; j < n; j++) { const f = (now / 1100 + j * 0.618) % 1, q = j * 2.39996 + Math.floor(now / 1100 + j * 0.618), d = f * (on ? Math.max(r, 60) * (0.35 + j % 5 * 0.13) : 40); item('page').at((x + Math.cos(q) * d) / U, 1.5 + Math.sin(f * Math.PI) * (on ? 2.6 : 0.8) - f * 1.4, (y + Math.sin(q) * d) / U, now / 170 + j, now / 230 + j, 0, on ? fade : 0.7); }
       } else if (kind === GAG.rack) {
-        const w = 210, h = 40 + GAGS[kind].side, fell = GAGS[kind].last - left, drop = clamp(fell / 0.45, 0, 1);
-        if (!on) { mark('square', x, y, 1, '#ff2a20', 0.25 + 0.15 * Math.sin(now / 70), 0.04).scale.set(w / U, 1, h / U); light(1, x, y, '#ff3a20', 30 + 30 * Math.sin(now / 70)); }
-        for (let j = 0; j < 26; j++) { // les cartons vibrent, puis tombent des deux côtés
-          const side = j % 2 ? 1 : -1, px = x + (j / 25 - 0.5) * 2 * (w - 25), far = 62 + j * 37 % 60, shake = on ? 0 : Math.sin(now / 24 + j * 2) * 0.09;
-          item('freight').at(px / U + shake, on ? 2.2 * (1 - drop * drop) + (j % 3) * 0.02 : 2.1 + Math.abs(shake), (y + side * (on ? 20 + (far - 20) * drop : j % 4 * 5)) / U, on ? drop * side * (1.2 + j % 3) : 0, j * 0.7 * (on ? drop : 0), 0, (on ? 0.85 : 0.7) * Math.min(1, left / 0.6));
-        }
-        if (on && fell < 0.9) for (let j = 0; j < 24; j++) puff(x + (j / 23 - 0.5) * 2 * w, 0.2 + fell * 0.8, y + (j % 2 ? 1 : -1) * (50 + fell * 90), 0.35 * (1 - fell / 0.9), '#cdbfa8');
+        const f = GAPS[tx], fell = GAGS[kind].last - left;
+        if (!on) { mark('square', x, y, 1, '#ff2a20', 0.25 + 0.15 * Math.sin(now / 70), 0.04).scale.set(f.w / 2 / U, 1, f.h / 2 / U); light(1, x, y, '#ff3a20', 30 + 30 * Math.sin(now / 70)); }
+        else if (fell < 1) for (let j = 0; j < 40; j++) puff(x + (j / 39 - 0.5) * f.w * (1 + fell * 0.4), 0.2 + fell * (0.5 + j % 4 * 0.4), y + (j % 5 / 4 - 0.5) * f.h, 0.55 * (1 - fell), '#cdbfa8');
       } else if (kind === GAG.lorry) {
         const back = on ? y : WORLD.h + 70, fell = GAGS[kind].last - left;
         if (!on) { mark('square', x, (LORRY.y + WORLD.h) / 2, 1, '#ff2a20', 0.25 + 0.15 * Math.sin(now / 90), 0.04).scale.set(LORRY.half / U, 1, (WORLD.h - LORRY.y) / 2 / U); light(1, x, WORLD.h - 60, '#ffb21a', 40 + 40 * Math.sin(now / 90)); }

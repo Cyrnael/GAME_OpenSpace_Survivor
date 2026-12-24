@@ -2,7 +2,7 @@
 // et des surprises rares, absentes de la plupart des parties. Celles-là ne sont annoncées nulle part, pour étonner même les habitués.
 import { PLAYER, WORLD, ZOMBIES, TEMP, GIANT, clamp, moveCircle } from './shared.js';
 import { BELT, crates, carry } from './belts.js';
-import { MAPS } from './maps.js';
+import { MAPS, GAPS, DOCKS } from './maps.js';
 
 export const GAG = { copier: 0, coffee: 1, belt: 2, rack: 3, lorry: 4, wrapper: 5, duck: 6 };
 // warn : secondes d'avertissement ; last : durée ; on : meuble concerné ; often : une ou deux fois par partie.
@@ -10,8 +10,8 @@ export const GAGS = [
   { map: 0, warn: 2, last: 15, on: 'printer', r: 430, grow: 3, text: 'Le photocopieur devient fou !' },
   { map: 0, warn: 3, last: 16, on: 'coffee', r: 160, grow: 0.3, blast: 210, text: 'La machine à café va exploser !' },
   { map: 1, warn: 2, last: 9, often: true, text: "Le convoyeur s'emballe !" },
-  { map: 1, warn: 2.4, last: 5, often: true, on: 'rack', r: 0, side: 95, text: 'Un rack va tomber ! Écarte-toi !' },
-  { map: 1, warn: 2.5, last: 14, docks: [640, 1040], r: 0, text: 'Un camion arrive beaucoup trop vite au quai !' },
+  { map: 1, warn: 2.6, last: 3, often: true, r: 0, text: "Un rack va basculer ! Sors de l'allée !" },
+  { map: 1, warn: 2.5, last: 14, docks: DOCKS.slice(1, 3), r: 0, text: 'Un camion arrive beaucoup trop vite au quai !' },
   { map: 1, warn: 2, last: 16, on: 'wrapper', r: 240, grow: 0.5, text: 'La filmeuse devient folle !' },
   { map: 1, warn: 0, last: 0 },
 ];
@@ -55,6 +55,11 @@ export function stepBelts(g, alive, dt) {
 function begin(g, alive, kind) {
   const t = GAGS[kind], q = { kind, x: 0, y: 0, r: 0, on: false, left: t.warn, was: [] };
   if (kind === GAG.duck) return void g.spawnGiant(alive);
+  if (kind === GAG.rack) {
+    const open = GAPS.map((_, i) => i).filter(i => !g.fallen.some(f => f[0] === i)), near = open.filter(i => { const f = GAPS[i]; return alive.some(p => Math.hypot(p.x - f.x - f.w / 2, p.y - f.y - f.h / 2) < 480); }), list = near.length ? near : open;
+    if (!list.length) return;
+    const i = list[(g.random() * list.length) | 0], f = GAPS[i]; Object.assign(q, { x: f.x + f.w / 2, y: f.y + f.h / 2, was: [i, g.random() < 0.5 ? 0 : 1] });
+  }
   if (t.docks) { q.x = t.docks[(g.random() * t.docks.length) | 0]; q.y = WORLD.h; }
   if (t.on) {
     let spots = MAPS[g.map].obstacles.filter(f => f.kind === t.on);
@@ -70,10 +75,16 @@ const START = {
     for (const p of alive) if (Math.hypot(p.x - q.x, p.y - q.y) < t.blast) bump(g, p, HEAT.blast);
     for (const z of zombies) if (Math.hypot(z.x - q.x, z.y - q.y) < t.blast) harm(g, z, 0.6);
   },
+  // Le rack bascule et barre l'allée jusqu'à la fin de la partie. Ce qui s'y trouve est chassé par le bout le plus proche : personne ne reste dessous.
   [GAG.rack](g, q, t, alive, zombies) {
-    const under = (o, r) => Math.abs(o.x - q.x) < q.box.w / 2 + r && Math.abs(o.y - q.y) < q.box.h / 2 + t.side + r * 0.5;
-    for (const p of alive) if (under(p, PLAYER.r)) bump(g, p, FALL.player);
-    for (const z of zombies) if (under(z, ZOMBIES[z.type].r)) { z.stun = Math.max(z.stun ?? 0, g.time + FALL.stun); harm(g, z, FALL.zombie); }
+    const f = GAPS[q.was[0]], out = (o, r) => {
+      if (o.x + r <= f.x || o.x - r >= f.x + f.w || o.y < f.y - 20 || o.y > f.y + f.h + 20) return false;
+      o.x = o.x < q.x ? f.x - r - 1 : f.x + f.w + r + 1; o.y = clamp(o.y, f.y + Math.min(r, f.h / 2), f.y + f.h - Math.min(r, f.h / 2)); return true;
+    };
+    g.block(q.was);
+    for (const p of g.players.values()) if (out(p, PLAYER.r) && p.alive) bump(g, p, FALL.player);
+    for (const z of g.zombies) if (out(z, ZOMBIES[z.type].r) && zombies.includes(z)) { z.stun = Math.max(z.stun ?? 0, g.time + FALL.stun); harm(g, z, FALL.zombie); }
+    for (const o of [...g.gems, ...g.donuts]) out(o, 14);
   },
   [GAG.lorry](g, q) { q.toCome = 6 + 3 * g.team; q.next = 0.9; q.hit = new Set(); },
   [GAG.wrapper](g, q) { q.next = 0.4; },
