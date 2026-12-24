@@ -54,7 +54,6 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `src/maps.js` | Les deux cartes |
 | `src/events.js` | Les six événements surprises |
 | `src/traffic.js`, `src/belts.js`, `src/gags.js` | Ce qui bouge dans le décor : passages, convoyeurs, incidents |
-| `src/dice.js` | Le lancer de dé pour un objet unique |
 | `scripts/icon.js`, `assets/icon.ico` | L'icône du `.exe` |
 | `src/story.js`, `src/story-depot.js` | Déroulé des deux introductions |
 | `src/awards.js` | Bilan de fin de partie et titres |
@@ -67,7 +66,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
-- **0.12 :** entrepôt refait avec des convoyeurs en marche, zombies en tenue de magasinier, transpalette, rack qui tombe et convoyeur fou ; course de chaises à roulettes dans l'open space ; icône du programme. Et quelques surprises, à découvrir en jouant.
+- **0.12 :** entrepôt refait avec des convoyeurs en marche, zombies en tenue de magasinier, transpalette, rack qui tombe et convoyeur fou ; course de chaises à roulettes dans l'open space ; icône du programme.
 - **0.11 :** introduction propre à l'entrepôt, exercice incendie avec un feu qui se referme, pouvoir au maximum de chaque bonus passif, retour au menu avec la touche Échap (vote à plusieurs), réseau ouvert seulement en multijoueur, panne de Wi-Fi de 5 secondes, code-barres et logo « 5S » sur les t-shirts des zombies.
 - **0.10 :** scène d'introduction au lancement, personnage toujours au centre de l'écran en 3D, décor autour des cartes.
 - **0.9.1 :** correction des saccades après une pause et des tremblements, affichage plus léger sur les PC modestes.
