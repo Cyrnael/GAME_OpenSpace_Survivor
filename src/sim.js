@@ -1,5 +1,5 @@
 // Règles du jeu. Ce fichier ne connaît ni le réseau ni l'affichage.
-import { WORLD, PLAYER, ZOMBIES, FURNITURE, ORBIT, DUCK, FIRST_BOSS, moveCircle, clamp } from './shared.js';
+import { WORLD, PLAYER, ZOMBIES, FURNITURE, ORBIT, DUCK, PALLET, DEADZONE, FIVES, FIRST_BOSS, moveCircle, clamp } from './shared.js';
 import { BOSSES, BOSS_EVERY } from './bosses.js';
 import { fire, moveDevices, moveBullets, deviceView } from './weapons.js';
 import { UPGRADES, UP, MAX_WEAPONS } from './upgrades.js';
@@ -16,7 +16,10 @@ const DOWN_TIME = 60, LIFE_CHANCE = 0.5, SAFE_TIME = 2;
 const HEALTH = [0.52, 0.72, 0.98, 1.25, 1.45, 1.65, 1.85, 2.05];
 const HARM = [0.55, 0.63, 0.75, 0.85, 0.95, 1, 1, 1];
 // Fin de partie plus corsée, pour répondre aux pouvoirs ultimes : vie en plus selon la vague, et selon le rang du boss.
-const LATE = { zombie: 0.055, boss: 0.2 };
+const LATE = { zombie: 0.038, boss: 0.16 };
+// Colis piégés de la Palette vivante : un joueur trop près déclenche une explosion annoncée au sol.
+const TRAP = { every: 4.5, max: 24, life: 14, near: 42, r: 80, dmg: 16, fuse: 0.6 };
+const LINE = 6; // écart entre deux 5S, en points de la trace laissée par le premier
 const PICK_TIME = 15, MAX_GEMS = 200;
 export const REVIVE = { range: 65, time: 2.5 };
 
@@ -41,7 +44,7 @@ export class Game {
   clear() {
     this.zombies = []; this.bullets = []; this.gems = []; this.devices = []; this.rings = []; this.fx = []; this.donuts = [];
     this.lives = 0; this.gone = new Map();
-    this.shots = []; this.zones = []; this.boss = null; this.won = false;
+    this.shots = []; this.zones = []; this.traps = []; this.boss = null; this.won = false;
     this.level = 1; this.xp = 0; this.pending = 0; this.choice = null;
     this.wave = 0; this.waveLeft = 0; this.toSpawn = 0; this.spawnIn = 0; this.spawnGap = 1;
     this.time = 0; this.flowIn = 0;
@@ -71,7 +74,7 @@ export class Game {
 
   reset(p) {
     p.up = new Array(UPGRADES.length).fill(0); p.up[UP[JOBS[p.job].weapon]] = JOBS[p.job].level ?? 1;
-    p.cd = {}; p.beams = []; p.boost = 1; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0;
+    p.cd = {}; p.beams = []; p.boost = 1; p.jam = false; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0;
     this.place(p);
   }
 
@@ -160,8 +163,9 @@ export class Game {
 
   // Le manager motive ses collègues proches. S'il ne reste que lui, il se motive tout seul.
   motivate(alive) {
-    const bosses = alive.filter(p => JOBS[p.job].aura);
+    const bosses = alive.filter(p => JOBS[p.job].aura), jammers = this.zombies.filter(z => ZOMBIES[z.type].jam);
     for (const p of alive) {
+      p.jam = jammers.some(z => Math.hypot(z.x - p.x, z.y - p.y) < ZOMBIES[z.type].jam);
       const m = bosses.find(m => m === p ? this.team === 1 : Math.hypot(m.x - p.x, m.y - p.y) < AURA);
       p.boost = m ? JOBS[m.job].aura : 1;
     }
@@ -171,7 +175,15 @@ export class Game {
     const pool = ZOMBIES.filter(t => t.from <= this.wave);
     let pick = this.random() * pool.reduce((s, t) => s + t.weight, 0), type = pool[0];
     for (const t of pool) { if ((pick -= t.weight) <= 0) { type = t; break; } }
-    this.add(ZOMBIES.indexOf(type), this.edge(alive));
+    // Au plus deux zones blanches et une équipe de 5S à la fois, pour que l'écran reste lisible.
+    const kind = ZOMBIES.indexOf(type), there = this.zombies.filter(z => z.type === kind).length;
+    if ((kind === DEADZONE && there > 1) || (kind === FIVES && there)) type = pool[0];
+    const at = this.edge(alive), n = type.group ?? 1, squad = type.group && kind === FIVES ? { line: [], trail: [] } : null;
+    for (let i = 0; i < n; i++) {
+      const z = this.add(ZOMBIES.indexOf(type), n > 1 && !squad ? this.beside(at, 30) : { ...at });
+      if (squad && z) { z.squad = squad; z.s = i; z.bag = 0; squad.line.push(z); }
+    }
+    this.toSpawn = Math.max(0, this.toSpawn - n + 1); // un groupe compte pour tous ses membres
   }
 
   // Un point au bord de la salle, loin des joueurs.
@@ -191,7 +203,9 @@ export class Game {
   add(type, at) {
     if (this.zombies.length >= MAX_ZOMBIES) return;
     const hp = ZOMBIES[type].hp * (1 + 0.1 * (this.wave - 1) + LATE.zombie * (this.wave - 1) ** 2) * HEALTH[this.team - 1];
-    this.zombies.push({ id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0 });
+    const z = { id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0 };
+    this.zombies.push(z);
+    return z;
   }
 
   // --- Boss ------------------------------------------------------------------
@@ -205,7 +219,7 @@ export class Game {
 
   bossDown() {
     const b = this.boss, last = b.type === ZOMBIES.length - 1;
-    this.boss = null; this.shots = []; this.zones = [];
+    this.boss = null; this.shots = []; this.zones = []; this.traps = [];
     if (last) { this.won = true; this.phase = 'over'; this.zombies = []; this.bullets = []; this.devices = []; return; }
     // Butin : de quoi gagner environ un niveau, et du répit avant la vague suivante.
     const v = Math.ceil(this.xpNeeded() / 10);
@@ -255,8 +269,15 @@ export class Game {
     if (p.hp <= 0) { p.hp = 0; p.alive = false; p.down = DOWN_TIME; p.revive = 0; }
   }
 
-  // Projectiles des boss et zones annoncées au sol.
+  // Projectiles des boss, colis piégés et zones annoncées au sol.
   moveHazards(alive, dt) {
+    this.traps = this.traps.filter(t => {
+      if ((t.arm -= dt) > 0) return true;
+      if ((t.life -= dt) <= 0) return false;
+      if (!alive.some(p => p.alive && Math.hypot(p.x - t.x, p.y - t.y) < TRAP.near)) return true;
+      this.zones.push({ id: this.nextId++, x: t.x, y: t.y, r: TRAP.r, left: TRAP.fuse, dmg: TRAP.dmg });
+      return false;
+    });
     this.shots = this.shots.filter(s => {
       s.x += Math.cos(s.a) * s.speed * dt; s.y += Math.sin(s.a) * s.speed * dt;
       if ((s.life -= dt) <= 0) return false;
@@ -383,20 +404,30 @@ export class Game {
   }
 
   hit(z, dmg, p) {
-    if (z.hp <= 0) return;
+    if (z.hp <= 0 || z.down > this.time) return;
+    const type = ZOMBIES[z.type];
+    if (type.dodge && this.random() < type.dodge) {
+      if (!(z.missAt > this.time)) { z.missAt = this.time + 0.5; this.fx.push(['m', Math.round(z.x), Math.round(z.y)]); }
+      return;
+    }
     z.hp -= dmg * (1 + 0.12 * p.up[UP.overtime]) * (JOBS[p.job].damage ?? 1) * p.boost;
     if (z.hp > 0) return;
+    if (type.reboot && !z.rose) { // le terminal redémarre une fois, avec la moitié de sa vie
+      z.rose = true; z.hp = z.max / 2; z.down = this.time + type.reboot; z.stun = Math.max(z.stun ?? 0, z.down);
+      return;
+    }
     p.kills++;
     if (z === this.boss) return; // butin et suite gérés par bossDown
     if (this.donuts.length < DONUT.max && this.random() < DONUT.chance) this.donuts.push({ id: this.nextId++, x: z.x, y: z.y, life: DONUT.life });
-    if (this.gems.length < MAX_GEMS) this.gems.push({ id: this.nextId++, x: z.x, y: z.y, v: ZOMBIES[z.type].xp });
-    else this.gems[(this.random() * MAX_GEMS) | 0].v += ZOMBIES[z.type].xp;
+    if (this.gems.length < MAX_GEMS) this.gems.push({ id: this.nextId++, x: z.x, y: z.y, v: type.xp + (z.bag ?? 0) });
+    else this.gems[(this.random() * MAX_GEMS) | 0].v += type.xp + (z.bag ?? 0);
   }
 
   moveZombies(alive, dt) {
     const grid = new Map();
     for (const z of this.zombies) { const c = cellOf(z); grid.has(c) ? grid.get(c).push(z) : grid.set(c, [z]); }
     for (const z of this.zombies) {
+      if (z.hp <= 0) continue;
       const t = ZOMBIES[z.type], p = nearest(z, alive, Infinity);
       if (!p) return;
       const gap = Math.hypot(p.x - z.x, p.y - z.y);
@@ -404,6 +435,11 @@ export class Game {
       if (z.stun > this.time && !t.boss) continue;
       const acts = t.boss && this.bossActs(z, p, dt);
       const speed = (t.boss ? t.speed : Math.min(PLAYER.speed * 0.95, t.speed * (1 + 0.04 * (this.wave - 1)))) * (z.slow > this.time ? (t.boss ? 0.75 : 0.45) : 1);
+      if (z.type === PALLET && (z.drop = (z.drop ?? 2) - dt) <= 0) {
+        z.drop = TRAP.every;
+        if (this.traps.length < TRAP.max) this.traps.push({ id: this.nextId++, x: z.x, y: z.y, arm: 0.8, life: TRAP.life });
+      }
+      if (z.squad && this.tidy(z, speed, dt)) { this.bite(z, p, gap); continue; }
       let tx = p.x, ty = p.y;
       const c = cellOf(z), cx = c % GW, cy = (c / GW) | 0;
       if (gap > 70) {
@@ -430,11 +466,54 @@ export class Game {
       }
       const reach = t.r + PLAYER.r;
       if (gap > reach - 4 && !acts) moveCircle(z, dx * speed * dt, dy * speed * dt, t.r);
-      if (gap < reach + 4 && z.cool <= 0 && p.alive) {
-        z.cool = 0.8;
-        this.hurt(p, t.dmg * (t.boss ? 1 : 1 + 0.05 * (this.wave - 1)));
-      }
+      this.bite(z, p, gap);
+      if (z.squad) this.trace(z);
     }
+  }
+
+  bite(z, p, gap) {
+    const t = ZOMBIES[z.type];
+    if (gap >= t.r + PLAYER.r + 4 || z.cool > 0 || !p.alive) return;
+    z.cool = 0.8;
+    this.hurt(p, t.dmg * (t.boss ? 1 : 1 + 0.05 * (this.wave - 1)));
+  }
+
+  // Les 5S : le premier va de post-it en post-it, les autres suivent sa trace en ligne.
+  // Renvoie false quand le premier n'a rien à ranger : il marche alors vers les joueurs comme les autres zombies.
+  tidy(z, speed, dt) {
+    const s = z.squad, line = s.line.filter(o => o.hp > 0), gone = s.line.indexOf(line[0]);
+    if (gone > 0) s.trail.length = Math.max(0, s.trail.length - gone * LINE); // le suivant prend la tête, là où il est
+    s.line = line;
+    this.gems = this.gems.filter(g => {
+      if (g.fly || Math.hypot(g.x - z.x, g.y - z.y) > 30) return true;
+      z.bag += g.v;
+      return false;
+    });
+    const rank = line.indexOf(z), t = ZOMBIES[z.type];
+    if (rank > 0) {
+      const at = s.trail[s.trail.length - 1 - rank * LINE] ?? s.trail[0] ?? z;
+      const d = Math.hypot(at.x - z.x, at.y - z.y), m = Math.min(d, speed * 1.35 * dt);
+      if (d > 1) moveCircle(z, (at.x - z.x) / d * m, (at.y - z.y) / d * m, t.r);
+      return true;
+    }
+    if (z.skip > this.time) return false;
+    let goal = null, best = 520;
+    for (const g of this.gems) { const d = Math.hypot(g.x - z.x, g.y - z.y); if (!g.fly && d < best) { best = d; goal = g; } }
+    if (!goal) return false;
+    const x = z.x, y = z.y, step = Math.min(best, speed * dt);
+    moveCircle(z, (goal.x - x) / best * step, (goal.y - y) / best * step, t.r);
+    // Bloqué par un meuble : on laisse ce post-it pour quelques secondes.
+    z.stuck = Math.hypot(z.x - x, z.y - y) < step * 0.4 ? (z.stuck ?? 0) + dt : 0;
+    if (z.stuck > 0.4) { z.stuck = 0; z.skip = this.time + 3; }
+    this.trace(z);
+    return true;
+  }
+
+  trace(z) {
+    const { trail } = z.squad, last = trail.at(-1);
+    if (last && Math.hypot(last.x - z.x, last.y - z.y) < 6) return;
+    trail.push({ x: z.x, y: z.y });
+    if (trail.length > 60) trail.shift();
   }
 
   snapshot() {
@@ -443,8 +522,8 @@ export class Game {
     return {
       t: 's', phase: this.phase, wave: this.wave, left: Math.max(0, Math.ceil(this.waveLeft)), time: r(this.time),
       lvl: this.level, xp: r(Math.min(1, this.xp / this.xpNeeded()) * 100), orbit: r(this.time * ORBIT.speed * 100) / 100,
-      p: [...this.players.values()].map(p => [p.id, r(p.x), r(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0]),
-      z: this.zombies.map(z => [z.id, r(z.x), r(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.stun > this.time ? 2 : z.slow > this.time ? 3 : 0]),
+      p: [...this.players.values()].map(p => [p.id, r(p.x), r(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0]),
+      z: this.zombies.map(z => [z.id, r(z.x), r(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.down > this.time ? 4 : z.stun > this.time ? 2 : z.slow > this.time ? 3 : 0, z.s ?? 0]),
       won: this.won, lives: this.lives, boss: this.boss && [this.boss.type - FIRST_BOSS, Math.ceil(Math.max(0, this.boss.hp / this.boss.max) * 100)],
       h: this.shots.map(s => [s.id, r(s.x), r(s.y), r(s.a * 100) / 100, s.kind]),
       w: this.zones.map(q => [q.id, r(q.x), r(q.y), q.r, r(q.left * 100) / 100]),
@@ -453,6 +532,7 @@ export class Game {
       d: this.devices.map(deviceView), f: fx,
       l: [...this.players.values()].flatMap(p => p.alive ? (p.beams ?? []).filter(b => b.z?.hp > 0).map(b => { const e = b.end ?? b.z; return [p.id, r(e.x), r(e.y), r(b.heat * 100)]; }) : []),
       o: this.donuts.map(o => [o.id, r(o.x), r(o.y), Math.ceil(o.life)]),
+      k: this.traps.map(t => [t.id, r(t.x), r(t.y)]),
       e: rings,
       c: c && { left: Math.ceil(c.left), o: [...c.offers] },
     };

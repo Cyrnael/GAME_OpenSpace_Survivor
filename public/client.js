@@ -1,4 +1,4 @@
-import { WORLD, PLAYER, COLORS, ZOMBIES, FURNITURE, ORBIT, DUCK, FIRST_BOSS, terminals, moveCircle, clamp } from '../src/shared.js';
+import { WORLD, PLAYER, COLORS, ZOMBIES, FURNITURE, ORBIT, DUCK, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, FIRST_BOSS, terminals, moveCircle, clamp } from '../src/shared.js';
 import { BOSSES } from '../src/bosses.js';
 import { icon } from './icons.js';
 import { DEVICE } from '../src/devices.js';
@@ -53,6 +53,8 @@ function receive(m) {
     if (!mine || !p[4] || Math.hypot(mine.x - p[1], mine.y - p[2]) > 90) mine = { x: p[1], y: p[2] };
     mine.sx = p[1]; mine.sy = p[2]; mine.alive = !!p[4]; mine.speed = p[7];
   }
+  if (m.phase !== 'play') met.clear();
+  else for (const z of m.z) if (ZOMBIES[z[3]].hint && !met.has(z[3])) { met.add(z[3]); announce(`${ZOMBIES[z[3]].name} : ${ZOMBIES[z[3]].hint}`); }
   picking = !!m.c;
   if (paused !== m.paused) { paused = m.paused; $('pause').hidden = !paused; if (paused) $('resume').focus(); else document.activeElement?.blur(); }
   hud(s); choice(s);
@@ -96,13 +98,16 @@ function renderLobby() {
 const clock = t => `${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')} s`;
 // Annonces : vie gagnée (+), joueur mort (x), joueur revenu (r).
 let newsTimer, newsLines = [];
+const met = new Set(); // zombies déjà annoncés dans cette partie
+function announce(line) {
+  newsLines.push(line); newsLines = newsLines.slice(-3);
+  $('news').textContent = newsLines.join('\n'); $('news').hidden = false;
+  clearTimeout(newsTimer); newsTimer = setTimeout(() => { newsLines = []; $('news').hidden = true; }, 4500);
+}
 function news([kind, id]) {
   if (!'+xr'.includes(kind)) return false;
   const who = roster.get(id)?.name ?? 'Un collègue';
-  newsLines.push(kind === '+' ? 'Le boss lâche une vie bonus pour le groupe !' : kind === 'x' ? (id === me ? "Tu n'as pas survécu." : `${who} n'a pas survécu.`) : id === me ? 'Tu reviens grâce à une vie du groupe !' : `${who} revient grâce à une vie du groupe !`);
-  newsLines = newsLines.slice(-3);
-  $('news').textContent = newsLines.join('\n'); $('news').hidden = false;
-  clearTimeout(newsTimer); newsTimer = setTimeout(() => { newsLines = []; $('news').hidden = true; }, 4500);
+  announce(kind === '+' ? 'Le boss lâche une vie bonus pour le groupe !' : kind === 'x' ? (id === me ? "Tu n'as pas survécu." : `${who} n'a pas survécu.`) : id === me ? 'Tu reviens grâce à une vie du groupe !' : `${who} revient grâce à une vie du groupe !`);
   return true;
 }
 
@@ -332,6 +337,57 @@ for (const [i, c] of [...document.querySelectorAll('.portrait')].entries()) {
   const main = g; g = c.getContext('2d'); employee2d(76, 82, 44, '#4f86c6', i, 0, true); g = main;
 }
 
+// Les zombies de l'entreprise, reconnaissables à leur costume ou à leur objet.
+function staff2d(x, y, r, [id, , , type, , state, s], now, right) {
+  const walk = now / 130 + id, skin = '#8fbf6a', f = right ? 1 : -1;
+  if (type === PALLET) {
+    g.fillStyle = '#0003'; g.beginPath(); g.ellipse(x, y + r * 0.95, r * 1.15, r * 0.35, 0, 0, 7); g.fill();
+    const st = Math.sin(walk * 0.6) * 4; box(g, x - r * 0.45, y + r * 0.55 + Math.max(0, st), r * 0.3, r * 0.42, 3, '#2b3338'); box(g, x + r * 0.15, y + r * 0.55 + Math.max(0, -st), r * 0.3, r * 0.42, 3, '#2b3338');
+    box(g, x - r * 0.75, y - r * 1.5, r * 0.8, r * 0.75, 2, '#b98549'); box(g, x + r * 0.05, y - r * 1.25, r * 0.7, r * 0.55, 2, '#c99a5e'); box(g, x - r * 0.42, y - r * 1.5, r * 0.12, r * 0.75, 0, '#e2c48d');
+    box(g, x - r, y - r * 0.72, r * 2, r * 1.32, 3, '#8a6238');
+    for (let i = 0; i < 4; i++) box(g, x - r, y - r * (0.72 - i * 0.35), r * 2, r * 0.24, 2, '#c69a62');
+    disc(g, x + f * r * 0.25, y - r * 0.28, r * 0.42, skin); for (const e of [0.12, 0.46]) disc(g, x + f * r * e, y - r * 0.33, r * 0.07, '#1c2226'); box(g, x + f * r * 0.28 - r * 0.16, y - r * 0.1, r * 0.32, r * 0.08, 1, '#4a2f2f');
+    box(g, x - r * 1.12, y - r * 0.1, r * 0.3, r * 0.26, 4, skin); box(g, x + r * 0.82, y - r * 0.1, r * 0.3, r * 0.26, 4, skin);
+    g.strokeStyle = '#e4f7ff8c'; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 4; i++) { g.moveTo(x - r * 0.78, y - r * (1.35 - i * 0.18)); g.lineTo(x + r * 0.78, y - r * (1.2 - i * 0.18)); } g.stroke();
+    return;
+  }
+  if (type === TERMINAL && state === 4) { // éteint au sol : l'écran redémarre
+    g.save(); g.translate(x, y + r * 0.4); g.fillStyle = '#0003'; g.beginPath(); g.ellipse(0, r * 0.35, r * 1.5, r * 0.4, 0, 0, 7); g.fill();
+    g.rotate(1.5); person2d(0, 0, r, '#3c6a78', skin, null, 0, true); box(g, -r * 0.62, -r * 1.75, r * 1.24, r * 1.6, 4, '#20262b'); box(g, -r * 0.46, -r * 1.58, r * 0.92, r * 0.9, 2, now % 400 < 200 ? '#39d98a' : '#12331f'); g.restore();
+    return;
+  }
+  person2d(x, y, r, { [TEMP]: '#5e6b73', [BARCODE]: '#f2f0e6', [DEADZONE]: '#59646b', [TERMINAL]: '#3c6a78', [FIVES]: '#f4f7f8' }[type], type === BARCODE ? '#dfe3d2' : skin, type === FIVES ? '#2b2622' : type === DEADZONE ? '#4b5257' : null, walk, right);
+  g.save(); g.translate(x, y); g.scale(f, 1);
+  if (type === TEMP) { // gilet trop grand, casque de travers, bras en avant
+    box(g, -r * 0.95, -r * 0.35, r * 1.9, r * 1.25, 4, '#f07a1c'); box(g, -r * 0.95, r * 0.2, r * 1.9, r * 0.2, 0, '#ffe9a8'); g.fillStyle = '#5e6b73'; g.beginPath(); g.moveTo(-r * 0.2, -r * 0.35); g.lineTo(r * 0.3, -r * 0.35); g.lineTo(r * 0.05, r * 0.15); g.fill();
+    const w = Math.sin(walk) * r * 0.12; box(g, r * 0.3, -r * 0.2 + w, r * 1.15, r * 0.24, 3, skin); box(g, r * 0.3, r * 0.12 - w, r * 1.05, r * 0.24, 3, '#7fae5c');
+    g.translate(-r * 0.12, -r * 1.02); g.rotate(-0.42); g.fillStyle = '#ffd21f'; g.beginPath(); g.arc(0, 0, r * 0.66, Math.PI, 0); g.fill(); box(g, -r * 0.72, -r * 0.08, r * 1.6, r * 0.17, 2, '#d99a08');
+  } else if (type === BARCODE) { // rayures de code-barres, effacées par endroits
+    for (const [u, w, a] of [[-0.66, 0.1, 1], [-0.5, 0.05, 0.9], [-0.38, 0.14, 0.35], [-0.17, 0.05, 1], [-0.05, 0.11, 0.9], [0.13, 0.05, 0.25], [0.24, 0.14, 1], [0.44, 0.05, 0.5], [0.55, 0.11, 0.95]]) {
+      g.globalAlpha = a; box(g, u * r, -r * 0.3, w * r, r * 1.03, 0, '#14181b'); if (Math.abs(u) < 0.5) box(g, u * r, -r * 1.24, w * r, r * 0.36, 0, '#14181b');
+    }
+    g.globalAlpha = 1; for (const e of [0.12, 0.4]) disc(g, r * e, -r * 0.7, r * 0.1, '#d42a2a');
+  } else if (type === DEADZONE) { // antenne cassée et Wi-Fi barré sur le torse
+    g.strokeStyle = '#20262b'; g.lineWidth = r * 0.12; g.beginPath(); g.moveTo(-r * 0.1, -r * 1.3); g.lineTo(-r * 0.1, -r * 1.85); g.lineTo(r * 0.38, -r * 2.05); g.stroke(); disc(g, r * 0.4, -r * 2.05, r * 0.12, '#e8485a'); box(g, -r * 0.35, -r * 1.42, r * 0.5, r * 0.2, 2, '#20262b');
+    g.strokeStyle = '#fff'; g.lineWidth = r * 0.09; for (const q of [0.2, 0.4]) { g.beginPath(); g.arc(-r * 0.1, r * 0.55, r * q, -2.3, -0.84); g.stroke(); } disc(g, -r * 0.1, r * 0.52, r * 0.08, '#fff');
+    g.strokeStyle = '#ff5a4a'; g.lineWidth = r * 0.12; g.beginPath(); g.moveTo(-r * 0.5, r * 0.62); g.lineTo(r * 0.3, 0); g.stroke();
+  } else if (type === TERMINAL) { // un PDA fissuré en guise de tête
+    box(g, -r * 0.66, -r * 1.75, r * 1.32, r * 1.5, 4, '#20262b'); box(g, -r * 0.78, -r * 1.35, r * 0.16, r * 0.6, 2, '#e8872a'); box(g, r * 0.62, -r * 1.35, r * 0.16, r * 0.6, 2, '#e8872a');
+    box(g, -r * 0.5, -r * 1.6, r, r * 0.86, 2, '#2f6fd0'); for (const e of [-0.2, 0.22]) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(r * (e - 0.1), -r * 1.35); g.lineTo(r * (e + 0.1), -r * 1.15); g.moveTo(r * (e + 0.1), -r * 1.35); g.lineTo(r * (e - 0.1), -r * 1.15); g.stroke(); }
+    g.strokeStyle = '#d6ecff'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(r * 0.5, -r * 1.5); g.lineTo(r * 0.1, -r * 1.05); g.lineTo(r * 0.3, -r * 0.95); g.lineTo(-r * 0.1, -r * 0.76); g.stroke();
+    for (let i = 0; i < 6; i++) box(g, r * (-0.36 + (i % 3) * 0.28), -r * (0.62 - (i / 3 | 0) * 0.17), r * 0.18, r * 0.1, 1, '#9fb0b8');
+  } else { // blouse impeccable, balai ou étiqueteuse
+    box(g, -r * 0.72, -r * 0.3, r * 1.44, r * 1.15, 3, '#f8fbfc'); g.strokeStyle = '#b9c6cc'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -r * 0.3); g.lineTo(0, r * 0.85); g.stroke();
+    if (s % 2) { box(g, r * 0.62, 0, r * 0.62, r * 0.3, 2, '#c8402f'); box(g, r * 0.7, r * 0.2, r * 0.2, r * 0.35, 2, '#8f2a1d'); box(g, r * 1.2, r * 0.05, r * 0.25, r * 0.2, 0, '#fff'); }
+    else { box(g, r * 0.86, -r * 0.95, r * 0.13, r * 1.6, 1, '#a9753c'); box(g, r * 0.62, r * 0.6, r * 0.6, r * 0.32, 2, '#e7c04a'); }
+  }
+  g.restore();
+  if (type === FIVES) {
+    g.textAlign = 'center'; g.font = `800 ${Math.round(r * 0.85)}px "Segoe UI",system-ui,sans-serif`; g.fillStyle = '#c8402f'; g.fillText('S', x, y + r * 0.6);
+    g.font = '700 11px "Segoe UI",system-ui,sans-serif'; g.lineWidth = 3; g.strokeStyle = '#20262b'; g.fillStyle = '#fff'; g.strokeText(FIVE_S[s], x, y - r * 2.05); g.fillText(FIVE_S[s], x, y - r * 2.05);
+  }
+}
+
 function duck(x, y, r, right, zombie, step = 0) {
   g.save(); g.translate(x, y); g.scale(right ? 1 : -1, 1); g.rotate(Math.sin(step) * 0.12);
   g.fillStyle = zombie ? '#c9cf6a' : '#ffd21f'; g.beginPath(); g.ellipse(0, r * 0.25, r, r * 0.68, 0, 0, 7); g.fill();
@@ -476,6 +532,7 @@ function effects(dt) {
     }
     if (f[0] === 'c') { g.globalAlpha *= 0.45; g.fillStyle = '#c4ecfa'; g.beginPath(); g.moveTo(f[1], f[2]); g.arc(f[1], f[2], f[4], f[3] - f[5], f[3] + f[5]); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; for (let j = 1; j < 5; j++) { g.beginPath(); g.arc(f[1], f[2], f[4] * j / 5, f[3] - f[5], f[3] + f[5]); g.stroke(); } }
     if (f[0] === 'h') { g.font = '800 18px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = '#6ff0a0'; const y = f[2] - 48 - (0.9 - life) * 30; g.strokeText('+' + f[3], f[1], y); g.fillText('+' + f[3], f[1], y); }
+    if (f[0] === 'm') { g.font = '700 13px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#20262b'; g.fillStyle = '#fff'; const y = f[2] - 34 - (0.3 - life) * 40; g.strokeText('Illisible', f[1], y); g.fillText('Illisible', f[1], y); }
     if (f[0] === 'q') { g.fillStyle = '#b9ffd5'; g.fillRect(f[1] - f[3], f[2] - f[3], f[3] * 2, f[3] * 2); }
   }
   g.globalAlpha = 1;
@@ -523,6 +580,14 @@ function frame(now) {
     g.fillStyle = '#ff3b3055'; g.beginPath(); g.arc(q[1], q[2], q[3] * f, 0, 7); g.fill();
     g.strokeStyle = '#ff3b30'; g.lineWidth = 3; g.beginPath(); g.arc(q[1], q[2], q[3], 0, 7); g.stroke();
   }
+  for (const e of b.z) if (e[3] === DEADZONE) { // sans réseau : les armes ralentissent dans ce cercle
+    const [x, y] = lerpMap(a.Z, [0, e], k, e[0]), r = ZOMBIES[DEADZONE].jam;
+    disc(g, x, y, r, '#3a424838'); g.save(); g.strokeStyle = '#c3cbd08c'; g.lineWidth = 2.5; g.setLineDash([4, 10]); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.restore();
+  }
+  for (const [id, x, y] of b.k) { // colis piégés de la palette : cerclés de rouge, à la différence de ceux des joueurs
+    g.strokeStyle = '#ff3b30'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 23 + Math.sin(now / 150 + id) * 3, 0, 7); g.stroke(); carton(x, y, 28, 24);
+    g.strokeStyle = '#d42a2a'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 7, y - 6); g.lineTo(x + 7, y + 6); g.moveTo(x + 7, y - 6); g.lineTo(x - 7, y + 6); g.stroke();
+  }
   for (const e of b.g) { // post-it d'expérience
     const [x, y] = lerpMap(a.G, [0, e], k, e[0]), w = e[3] >= 6 ? 17 : 11;
     g.save(); g.translate(x, y); g.rotate((e[0] % 7 - 3) * 0.09); box(g, -w / 2 + 1, -w / 2 + 2, w, w, 1, '#0004'); box(g, -w / 2, -w / 2, w, w, 1, e[3] >= 6 ? '#ff7eb0' : '#ffe14d'); box(g, -w / 2 + 2, -1, w - 5, 1.5, 0, '#0005'); g.restore();
@@ -546,8 +611,9 @@ function frame(now) {
       const r = ZOMBIES[e[3]].r;
       if (e[3] >= FIRST_BOSS) return boss2d(x, y, e[3] - FIRST_BOSS, now, target > x, e[5] === 1);
       if (e[3] === DUCK) return duck(x, y, r, target > x, true, now / 70 + e[0]);
+      if (e[3] > DUCK) staff2d(x, y, r, e, now, target > x); else
       person2d(x, y, r, ['#66757c', '#a48c4c', '#4a3f5c'][e[3]], '#8fbf6a', '#3d4a33', now / 130 + e[0], target > x);
-      if (e[5] >= 2) wrap(x, y, r, e[5] === 2);
+      if (e[5] === 2 || e[5] === 3) wrap(x, y, r, e[5] === 2);
       if (e[4] < 100) { box(g, x - r, y - r * 1.8, r * 2, 4, 1, '#0008'); box(g, x - r, y - r * 1.8, r * 2 * e[4] / 100, 4, 1, '#ff6b57'); }
     }]);
   }
@@ -587,6 +653,10 @@ function frame(now) {
       const top = p[4] ? y - 41 : y - 30; // debout : pseudo, puis barre de vie juste dessous
       g.strokeText(r?.name ?? '', x, top); g.fillText(r?.name ?? '', x, top);
       if (p[4]) { box(g, x - 23, y - 37, 46, 8, 3, '#20262b'); box(g, x - 21, y - 35, 42 * p[3] / 100, 4, 1.5, p[3] > 35 ? '#5fd08a' : '#ff6b57'); }
+      if (p[12]) { // gêné par une zone blanche
+        const at = x + g.measureText(r?.name ?? '').width / 2 + 12; g.lineWidth = 2; g.strokeStyle = '#fff'; for (const q of [4, 8]) { g.beginPath(); g.arc(at, top, q, -2.3, -0.84); g.stroke(); }
+        g.strokeStyle = '#ff5a4a'; g.beginPath(); g.moveTo(at - 7, top + 1); g.lineTo(at + 7, top - 9); g.stroke(); g.lineWidth = 4;
+      }
       if (p[11]) { // motivé par un manager
         const at = x - g.measureText(r?.name ?? '').width / 2 - 11; g.fillStyle = '#ffd54f'; g.lineWidth = 3; g.beginPath(); g.moveTo(at, top - 12); g.lineTo(at + 7, top - 1); g.lineTo(at - 7, top - 1); g.closePath(); g.stroke(); g.fill();
       }

@@ -1,7 +1,7 @@
 import { test, expect } from 'bun:test';
 import { Game } from '../src/sim.js';
 import { serve } from '../src/server.js';
-import { FURNITURE, PLAYER, MAX_PLAYERS } from '../src/shared.js';
+import { FURNITURE, PLAYER, MAX_PLAYERS, ZOMBIES, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, TEMP, FIRST_BOSS } from '../src/shared.js';
 import { hasIcon } from '../public/icons.js';
 import { BOSSES, BOSS_EVERY } from '../src/bosses.js';
 import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
@@ -73,7 +73,7 @@ test('une vie du groupe ramène un mort, ou sauve la partie quand tout le monde 
   run(2.1); g.hurt(a, 1e4); g.hurt(b, 1e4); run(0.1); expect(g.phase).toBe('over');
   // Boss battu : une chance sur deux, et la vie sert tout de suite s'il y a un mort.
   let won = 0;
-  for (let i = 1; i <= 400; i++) { [g, a, b] = calm(i * 7919); g.boss = { type: 4, x: 500, y: 500 }; if (i % 2) { b.alive = false; b.dead = true; } g.bossDown(); if (i % 2 ? b.alive : g.lives === 1) won++; }
+  for (let i = 1; i <= 400; i++) { [g, a, b] = calm(i * 7919); g.boss = { type: FIRST_BOSS, x: 500, y: 500 }; if (i % 2) { b.alive = false; b.dead = true; } g.bossDown(); if (i % 2 ? b.alive : g.lives === 1) won++; }
   expect(won).toBeGreaterThan(160); expect(won).toBeLessThan(240);
 });
 
@@ -108,6 +108,31 @@ test('chaque métier a son arme de départ et son pouvoir', () => {
   // Support : attaque plus souvent.
   const shots = job => { const [g, a, , run] = pair(job, 'sav'); a.up[UP.gun] = 1; let n = 0; const z = g.zombies[0]; g.hit = () => n++; for (let i = 0; i < 300; i++) { z.x = a.x + 150; z.y = a.y; z.cool = 9; g.step(1 / 30); } return n; };
   expect(shots('support')).toBeGreaterThan(shots('sav'));
+});
+
+test('les zombies de l’entreprise arrivent peu à peu et ont chacun leur comportement', () => {
+  // Aucun avant sa vague, tous présents avant la fin.
+  const g0 = new Game(rng(12)); g0.addPlayer(1, 'A', 0); g0.start(); const seen = new Set();
+  for (let w = 1; w <= 15; w++) { g0.wave = w; for (let i = 0; i < 300; i++) { g0.zombies = []; g0.toSpawn = 9; g0.spawn([...g0.players.values()]); for (const z of g0.zombies) { expect(ZOMBIES[z.type].from).toBeLessThanOrEqual(w); seen.add(z.type); } } }
+  for (const t of [TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES]) expect(seen.has(t)).toBe(true);
+  const wide = s => { const c = calm(); c[0].zombies = s.map(([type, x, y], i) => ({ id: 50 + i, type, x, y, hp: 100, max: 100, cool: 1e9 })); return [c[0], c[1], c[0].zombies, n => { for (let i = 0; i < n * 30; i++) c[0].step(1 / 30); }]; };
+  // Palette : ses colis blessent un joueur qui reste dessus, après une annonce au sol.
+  let [g, a, z, run] = wide([[PALLET, 300, 1000]]); run(3); expect(g.traps.length).toBe(1); const t = g.traps[0]; a.x = t.x; a.y = t.y; run(0.1); expect(g.zones.length).toBe(1); expect(a.hp).toBe(100); run(1); expect(a.hp).toBeLessThan(100);
+  // Code-barres : évite environ un tir sur trois.
+  [g, a] = wide([[TEMP, 30, 30]]); let hit = 0; for (let i = 0; i < 3000; i++) { const o = { type: BARCODE, x: 0, y: 0, hp: 100, max: 100 }; g.hit(o, 1, a); if (o.hp < 100) hit++; } expect(hit).toBeGreaterThan(1850); expect(hit).toBeLessThan(2150);
+  // Zone blanche : gêne seulement dans son cercle.
+  [g, a, z, run] = wide([[DEADZONE, 1320, 640]]); g.step(1 / 30); expect(a.jam).toBe(true); a.x = 1600; g.step(1 / 30); expect(a.jam).toBe(false);
+  // Terminal : intouchable pendant son redémarrage, puis meurt pour de bon.
+  [g, a, z, run] = wide([[TERMINAL, 300, 1000]]); g.hit(z[0], 999, a); expect(z[0].hp).toBe(50); expect(a.kills).toBe(0); g.hit(z[0], 999, a); expect(z[0].hp).toBe(50); run(1.5); g.hit(z[0], 999, a); expect(z[0].hp).toBeLessThanOrEqual(0); expect(a.kills).toBe(1);
+  // 5S : en ligne, ramassent les post-it, et les rendent quand on les élimine.
+  g = new Game(rng(21)); a = g.addPlayer(1, 'A', 0); g.start(); a.up.fill(0); a.hp = a.maxHp = 1e6; g.toSpawn = 0; g.waveLeft = 1e9; g.level = 999;
+  const squad = { line: [], trail: [] }; g.zombies = [0, 1, 2, 3, 4].map(s => ({ id: 60 + s, type: FIVES, x: 200, y: 1100, hp: 100, max: 100, cool: 1e9, squad, s, bag: 0 })); squad.line = [...g.zombies];
+  a.x = 2200; a.y = 200; g.gems = [400, 500, 600].map((x, i) => ({ id: 80 + i, x, y: 1100, v: 5 })); const five = [...g.zombies];
+  for (let i = 0; i < 30 * 5; i++) g.step(1 / 30);
+  expect(five.reduce((n, o) => n + o.bag, 0)).toBe(15); expect(g.gems.length).toBe(0);
+  for (let i = 1; i < 5; i++) { const d = Math.hypot(five[i].x - five[i - 1].x, five[i].y - five[i - 1].y); expect(d).toBeGreaterThan(18); expect(d).toBeLessThan(60); }
+  g.hit(five[0], 999, a); g.step(1 / 30); expect(g.zombies.length).toBe(4); for (let i = 0; i < 60; i++) g.step(1 / 30);
+  for (const o of five.slice(1)) g.hit(o, 999, a); expect(g.gems.reduce((n, o) => n + o.v, 0)).toBe(15 + 5 * ZOMBIES[FIVES].xp);
 });
 
 test('un donut disparaît au bout d’une minute', () => {
@@ -244,7 +269,7 @@ test('les cinq boss arrivent dans l’ordre, attaquent, et battre le dernier fai
   for (let i = 0; i < 30 * 1500 && g.phase === 'play'; i++) {
     p.hp = p.maxHp = 1e6;
     if (g.choice) g.pick(1, 0);
-    if (g.boss && !g.boss.seen) { g.boss.seen = g.time; g.boss.hp = g.boss.max = 1e9; seen.push([g.wave, g.zombies.find(z => z === g.boss) && BOSSES[g.boss.type - 4].name, new Set()]); }
+    if (g.boss && !g.boss.seen) { g.boss.seen = g.time; g.boss.hp = g.boss.max = 1e9; seen.push([g.wave, g.zombies.find(z => z === g.boss) && BOSSES[g.boss.type - FIRST_BOSS].name, new Set()]); }
     if (g.boss) {
       if (g.shots.length) seen.at(-1)[2].add('tir'); if (g.zones.length) seen.at(-1)[2].add('zone');
       if (g.boss.dash > 0) seen.at(-1)[2].add('charge'); if (g.zombies.some(z => z.type === 3)) seen.at(-1)[2].add('canards');

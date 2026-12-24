@@ -162,7 +162,7 @@ const WEAPONS = {
   } },
 };
 
-const hasteOf = p => (1 + 0.08 * p.up[UP.espresso]) * (JOBS[p.job].haste ?? 1);
+const hasteOf = p => (1 + 0.08 * p.up[UP.espresso]) * (JOBS[p.job].haste ?? 1) * (p.jam ? 0.6 : 1); // jam : dans une zone blanche
 
 export function fire(g, alive, dt) {
   for (const p of alive) {

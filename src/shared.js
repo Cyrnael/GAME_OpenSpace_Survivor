@@ -13,8 +13,17 @@ export const ZOMBIES = [
   { name: 'Stagiaire', r: 12, speed: 135, hp: 10, dmg: 5, from: 2, weight: 4, xp: 1 },
   { name: 'Manager', r: 24, speed: 55, hp: 90, dmg: 18, from: 4, weight: 1.5, xp: 6, heavy: true },
   { name: 'Canard zombie', r: 11, speed: 125, hp: 8, dmg: 5, from: Infinity, weight: 0, xp: 1 },
+  // Zombies propres à l'entreprise. Ils arrivent un par un au fil des vagues ; hint est annoncé à leur première apparition.
+  { name: "L'Intérimaire du picking", r: 12, speed: 160, hp: 10, dmg: 5, from: 4, weight: 0.9, xp: 1, group: 4, hint: 'rapide et fragile, il arrive en bande.' },
+  { name: 'La Palette vivante', r: 27, speed: 44, hp: 190, dmg: 18, from: 5, weight: 0.7, xp: 8, heavy: true, hint: 'elle encaisse beaucoup et lâche des colis piégés.' },
+  { name: 'Le Code-barres illisible', r: 15, speed: 84, hp: 30, dmg: 9, from: 7, weight: 2, xp: 2, dodge: 1 / 3, hint: 'il évite un tir sur trois.' },
+  { name: 'La Zone blanche', r: 17, speed: 58, hp: 75, dmg: 10, from: 8, weight: 0.6, xp: 5, jam: 190, hint: 'tes armes tirent moins vite dans son cercle gris.' },
+  { name: 'Le Terminal en panne', r: 17, speed: 72, hp: 45, dmg: 11, from: 10, weight: 1.5, xp: 3, reboot: 1.3, hint: 'il se relève une fois.' },
+  { name: 'Les 5S', r: 15, speed: 92, hp: 45, dmg: 9, from: 11, weight: 0.5, xp: 2, group: 5, hint: 'ils nettoient les post-it. Élimine-les pour les récupérer.' },
 ];
-export const DUCK = 3, FIRST_BOSS = ZOMBIES.length;
+export const DUCK = 3, TEMP = 4, PALLET = 5, BARCODE = 6, DEADZONE = 7, TERMINAL = 8, FIVES = 9;
+export const FIVE_S = ['Seiri', 'Seiton', 'Seiso', 'Seiketsu', 'Shitsuke']; // trier, ranger, nettoyer, standardiser, maintenir
+export const FIRST_BOSS = ZOMBIES.length;
 for (const b of BOSSES) ZOMBIES.push({ ...b, boss: true, heavy: true, from: Infinity, weight: 0, xp: 0 });
 
 // Meubles : obstacles pour les personnages, mais on tire par-dessus.
