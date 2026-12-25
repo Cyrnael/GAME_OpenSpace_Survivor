@@ -1,4 +1,4 @@
-// Les deux cartes. Même taille, mêmes vagues et mêmes boss : seuls les obstacles et le décor changent.
+// Les trois cartes. Même taille, mêmes vagues et mêmes boss : seuls les obstacles et le décor changent.
 // harm : dégâts reçus, un peu réduits dans l'entrepôt où les allées laissent moins de place pour fuir.
 // Les obstacles arrêtent les personnages, mais on tire par-dessus.
 // Allées sans obstacle, pour les chaises à roulettes et le transpalette (traffic.js) : axe suivi, et position sur l'autre axe.
@@ -7,9 +7,16 @@ const AISLES = [{ axis: 'x', at: 190 }, { axis: 'x', at: 1410 }, { axis: 'y', at
 export const LANES = [{ axis: 'x', at: 112 }, { axis: 'x', at: 875 }, { axis: 'y', at: 64 }, { axis: 'y', at: 780 }, { axis: 'y', at: 1280 }];
 // Quais de l'entrepôt, sur le mur du bas : jamais sur le passage d'un convoyeur ni du transpalette.
 export const DOCKS = [290, 560, 1030, 1460];
+// Chambre froide (cold.js) : centre des stations de recharge, des portiques, des sondes et de l'imprimante.
+export const COLD = 2;
+export const PRINTER = { x: 1200, y: 800 };
+export const STATIONS = [{ x: 1200, y: 384 }, { x: 1200, y: 1216 }, { x: 490, y: 800 }, { x: 1910, y: 800 }, { x: 490, y: 64 }, { x: 1910, y: 1536 }];
+export const PORTALS = [{ x: 490, y: 470 }, { x: 1910, y: 470 }, { x: 490, y: 1130 }, { x: 1910, y: 1130 }]; // dans les allées entre deux racks
+export const PROBES = [{ x: 1200, y: 110 }, { x: 1200, y: 1490 }, { x: 110, y: 800 }, { x: 2290, y: 800 }, { x: 150, y: 130 }, { x: 2250, y: 130 }, { x: 150, y: 1470 }, { x: 2250, y: 1470 }];
 export const MAPS = [
   { key: 'bureau', name: 'Open space', saved: 'le bureau est sauvé', obstacles: office(), lanes: AISLES },
   { key: 'entrepot', name: 'Entrepôt', saved: "l'entrepôt est sauvé", harm: 0.88, obstacles: warehouse(), lanes: LANES },
+  { key: 'froid', name: 'Chambre froide', saved: 'la chambre froide est sauvée', harm: 0.88, obstacles: coldRoom(), lanes: [] },
 ];
 export const validMap = n => Number.isInteger(n) && n >= 0 && n < MAPS.length ? n : 0;
 
@@ -36,6 +43,17 @@ function warehouse() {
   put('wall', 1720, 1060, 200, 24); put('wall', 2080, 1060, 320, 24);
   put('wall', 1720, 1060, 24, 180); put('wall', 1720, 1400, 24, 200);
   put('bench', 1980, 1200, 240, 70); put('bench', 1980, 1420, 240, 70);
+  return list;
+}
+
+function coldRoom() {
+  const list = [], put = (kind, x, y, w, h) => list.push({ kind, x, y, w, h });
+  for (const x of [300, 1720]) for (const y of [300, 560, 960, 1220]) put('frozen', x, y, 380, 80);
+  for (const x of [880, 1440]) for (const y of [230, 1050]) put('frozen', x, y, 80, 320);
+  put('thermal', PRINTER.x - 100, PRINTER.y - 55, 200, 110);
+  for (const q of STATIONS) put('station', q.x - 28, q.y - 24, 56, 48);
+  // Zombies pris dans la glace.
+  for (const [x, y] of [[760, 120], [1576, 120], [790, 768], [1546, 768], [760, 1416], [1576, 1416]]) put('ice', x, y, 64, 64);
   return list;
 }
 

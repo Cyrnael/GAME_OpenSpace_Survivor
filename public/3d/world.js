@@ -3,7 +3,8 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { WORLD, PLAYER, ZOMBIES, ORBIT, DUCK, GIANT, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, BONE, COPY, GUARD, GHOST, FIRST_BOSS, terminals, clamp } from '../../src/shared.js';
-import { BOSSES } from '../../src/bosses.js';
+import { BOSSES, YETI } from '../../src/bosses.js';
+import { YETI_FIGHT } from '../../src/yeti.js';
 import { HOURS, TASKS } from '../../src/fights.js';
 import { DEVICE } from '../../src/devices.js';
 import { UP, isUltimate } from '../../src/upgrades.js';
@@ -18,12 +19,13 @@ import { Kit } from './kit.js';
 import { JOINTS, employee, zombie, boss, gun, bruno, baker, duck, storeman } from './people.js';
 import { prop } from './props.js';
 import { buildMap, buildMeeting, buildDepot, carKit, U } from './decor.js';
+import { coldStage } from './cold.js';
 import { TALES, SEATS } from '../../src/story.js';
 import { HORDE, DUCK_SIZE, MAN_SIZE } from '../../src/story-depot.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
 // Nombre maximal d'exemplaires affichés de chaque objet.
-const CAPS = { chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 3, page: 170, slat: 260, freight: 260, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90, shot5: 90, shot6: 90, cup: 1 };
+const CAPS = { chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 3, page: 170, slat: 260, freight: 260, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90, shot5: 90, shot6: 90, shot7: 90, cup: 1, shard: 110, sticker: 14, portal: 4, portalOff: 4, probe: 8, battery: 10, star: 8 };
 // Axes de l'image des ombres, vue depuis le soleil.
 const sunX = new T.Vector3(0, 1, 0).cross(SUN).normalize(), sunY = SUN.clone().normalize().cross(sunX);
 const NIGHT = 0.6; // part de lumière qui reste pendant la coupure de courant
@@ -78,8 +80,8 @@ export function createWorld(canvas, ground) {
   }
   const GRIP = new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -0.55, 0.06);
   const made = new Map(), crowd = (key, make, cap, skin) => { if (!made.has(key)) made.set(key, new Crowd(make(), cap, undefined, skin)); return made.get(key); };
-  // Zombies d'un type donné ; à l'entrepôt, plusieurs types changent de tenue.
-  const horde = (type, n, depot) => { const own = depot && type < BONE && type !== DUCK && type !== GIANT && type !== PALLET && type !== BARCODE && type !== FIVES; return type === COPY || type === GHOST ? chief(type === COPY ? 3 : n, type === GHOST) : crowd('z' + type + (type === FIVES ? n % 2 : '') + (own ? 'w' : ''), () => zombie(type, n, own), 250); };
+  // Zombies d'un type donné. style : numéro de la carte, plusieurs types y changent de tenue.
+  const horde = (type, n, style) => { const own = style && type < BONE && type !== DUCK && type !== GIANT && type !== PALLET && type !== BARCODE && (style === 2 || type !== FIVES); return type === COPY || type === GHOST ? chief(type === COPY ? 3 : n, type === GHOST) : crowd('z' + type + (type === FIVES ? n % 2 : '') + (own ? 'w' + style : ''), () => zombie(type, n, own ? style : 0), 250); };
   const chief = (n, ghost) => ghost ? crowd('g' + n, () => boss(n), 1, ghostly) : crowd('b' + (FIRST_BOSS + n), () => boss(n), n === 3 ? 1 + HOLO.copies : 1);
   const props = {}, item = (name, cap = CAPS[name]) => props[name] ??= new Batch(prop(name).body, cap);
   const guns = new Batch(gun(), 8);
@@ -88,6 +90,7 @@ export function createWorld(canvas, ground) {
   const flatGeo = { disc: new T.CircleGeometry(1, 48), thin: new T.RingGeometry(0.975, 1, 72), ring: new T.RingGeometry(0.93, 1, 56), thick: new T.RingGeometry(0.82, 1, 40), square: new T.PlaneGeometry(2, 2) };
   { const seg = []; for (let i = 0; i < 24; i++) { const g = new T.RingGeometry(0.955, 1, 4, 1, i * Math.PI / 12, Math.PI / 21).toNonIndexed(); seg.push(...g.attributes.position.array); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(seg, 3)); flatGeo.dash = g; }
   for (const g of Object.values(flatGeo)) g.rotateX(-Math.PI / 2);
+  let stage; // animations de la chambre froide, créées plus bas
   const chevron = new T.ShapeGeometry(new T.Shape([[-1, -0.5], [0, 0.5], [1, -0.5], [1, 0.1], [0, 1.1], [-1, 0.1]].map(([x, y]) => new T.Vector2(x, y)))).rotateX(Math.PI / 2); chevron.scale(-1, 1, 1);
   // Deux réserves, avec et sans texture : changer la texture d'un matériau à chaque image coûte cher.
   const plain = [], printed = [], fresh = pool => { const m = new T.Mesh(flatGeo.disc, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })); scene.add(m); pool.push(m); return m; };
@@ -200,14 +203,15 @@ export function createWorld(canvas, ground) {
       const [x, y] = at(a.Z, e); if (Math.abs(x - view.x) > view.vw * 0.75 + 120 || y < view.y - view.vh * 1.05 - 120 || y > view.y + view.vh * 0.8 + 120) continue;
       const [id, , , type, hp, state, n] = e, t = ZOMBIES[type], big = type >= FIRST_BOSS, old = a.Z.get(id), p = nearest(b.p, x, y);
       const moved = type === FIVES && old && Math.hypot(e[1] - old[1], e[2] - old[2]) > 1 ? Math.atan2(e[1] - old[1], e[2] - old[2]) : p ? Math.atan2(p[1] - x, p[2] - y) : 0;
-      const yaw = turn(id, moved, dt), size = big ? t.r / 14.1 * (n && type === FIRST_BOSS + 4 ? LAST.size : 1) : type === COPY || type === GHOST ? t.r / 14.1 : type === BONE ? 1.15 : type === DUCK || type === GIANT ? t.r / 12 : type === PALLET ? t.r / 17 : t.r / 14;
+      const yaw = turn(id, moved, dt), size = big ? t.r / 14.1 * (n && type === FIRST_BOSS + 4 ? LAST.size : type === FIRST_BOSS + YETI ? 1 - YETI_FIGHT.small * (s.ft?.[6]?.[0] ?? 0) / 100 : 1) : type === COPY || type === GHOST ? t.r / 14.1 : type === BONE ? 1.15 : type === DUCK || type === GIANT ? t.r / 12 : type === PALLET ? t.r / 17 : t.r / 14;
       if (type === BONE) { horde(type, n).put(x / U, 0, y / U, id * 1.7, size, { tint: hp < 100 ? col.set('#ffffff').lerp(new T.Color('#ff9a80'), 0.5 - hp / 200) : WHITE }); heads.push({ x, y, type, hp, size, n, state, yaw: 0 }); mark('ring', x, y, 30, '#fff3cf', 0.7, 0.04); continue; }
-      const kind = big ? chief(type - FIRST_BOSS) : horde(type, n, s.map === 1);
+      const kind = big ? chief(type - FIRST_BOSS) : horde(type, n, s.map);
       const sat = seated(s, x, y);
-      const held = state === 2, off = state === 4, shake = state === 1 ? Math.sin(now / 18) * 0.12 : 0;
-      kind.put(x / U + shake, sat ? 0.42 : off ? 0.3 : type === DUCK || type === GIANT ? Math.abs(Math.sin(now / (type === GIANT ? 170 : 90) + id)) * (type === GIANT ? 0.4 : 0.12) : 0, y / U, yaw, size, { walk: held || off || sat || state === 5 || state === 7 ? 0.01 : now / (big ? 160 : 130) + id, arms: state === 5 ? undefined : 'zombie', lie: off ? -1.4 : state === 5 ? 0.24 + Math.sin(now / 700) * 0.05 : state === 7 ? 0.35 + Math.sin(now / 70) * 0.1 : 0, tilt: held || off ? 0 : Math.sin(now / 260 + id) * 0.05, tint: held ? col.set('#a9d8ff') : state === 3 ? col.set('#d0ecff') : state === 1 || state === 9 && now % 300 < 150 ? col.set('#ffb0a0') : off ? col.set('#8a93a0') : state === 8 ? col.set(now % 160 < 80 ? '#7fe9ff' : '#dffaff') : state === 5 ? col.set('#aab4d8') : WHITE });
+      const held = state === 2 || state === 10 || state === 11, off = state === 4, shake = state === 10 ? Math.sin(now / 30 + id) * 0.05 : state === 1 ? Math.sin(now / 18) * 0.12 : 0;
+      kind.put(x / U + shake, sat ? 0.42 : off ? 0.3 : type === DUCK || type === GIANT ? Math.abs(Math.sin(now / (type === GIANT ? 170 : 90) + id)) * (type === GIANT ? 0.4 : 0.12) : 0, y / U, yaw, size, { walk: held || off || sat || state === 5 || state === 7 || state === 12 || state === 13 || state === 14 ? 0.01 : now / (big ? 160 : 130) + id, arms: state === 5 || state === 12 ? undefined : state === 13 ? 'hold' : 'zombie', lie: off ? -1.4 : state === 5 ? 0.24 + Math.sin(now / 700) * 0.05 : state === 7 ? 0.35 + Math.sin(now / 70) * 0.1 : state === 14 ? 0.5 : state === 13 ? 0.16 : 0, tilt: held || off ? 0 : state === 12 ? Math.sin(now / 240) * 0.2 : Math.sin(now / 260 + id) * 0.05, tint: state === 10 ? WHITE : held ? col.set('#a9d8ff') : state === 3 ? col.set('#d0ecff') : state === 1 || state === 9 && now % 300 < 150 ? col.set(type === FIRST_BOSS + YETI ? '#8fd0ff' : '#ffb0a0') : off ? col.set('#8a93a0') : state === 8 ? col.set(now % 160 < 80 ? '#7fe9ff' : '#dffaff') : state === 5 ? col.set('#aab4d8') : WHITE });
       if (type >= COPY) extras(s, { id, x, y, type, state, n, size, yaw, r: t.r });
-      if (held) item('film').at(x / U, 0, y / U, 0, yaw, 0, size);
+      if (state === 11) stage.ice(x, y, yaw, size * 0.92); else if (state === 10) mark('ring', x, y, 26 * size, '#ffd21f', 0.9, 0.09);
+      if (state === 2) item('film').at(x / U, 0, y / U, 0, yaw, 0, size);
       if (type === GIANT) { mark('ring', x, y, t.r * 1.5, '#ffd23f', 0.8, 0.04); if (state === 1) mark('disc', x, y, t.r * 1.5, '#ff4a30', 0.4, 0.04); }
       if (big) mark('ring', x, y, t.r * 1.5, BOSSES[type - FIRST_BOSS].color, 0.8, 0.04);
       heads.push({ x, y, type, hp, size, n, state, yaw });
@@ -221,9 +225,19 @@ export function createWorld(canvas, ground) {
     if (boss3 && state !== 5) wisps(x + Math.sin(yaw) * r * 1.32, y + Math.cos(yaw) * r * 1.32, size * 1.4, size * 1.25, 0.34, now);
     if (state === 5) mark('disc', x, y, r * 1.5, '#5b78ff', 0.3 + 0.1 * Math.sin(now / 400), 0.05);
     if (state === 7) for (let j = 0; j < 7; j++) { const f = (now / 450 + j / 7) % 1, a = j * 2.4; item('chunk').at((x + Math.sin(yaw) * r + Math.cos(a) * f * 34) / U, 1.1 + f * (1 - f) * 4, (y + Math.cos(yaw) * r + Math.sin(a) * f * 34) / U, a + f * 8, a, 0, 0.12, col.set('#f3ecd6')); }
+    if (type === FIRST_BOSS + YETI) frost(s, x, y, state, size, yaw, r);
     if (type === GHOST) { mark('disc', x, y, r * 1.6, '#6fa0ff', 0.35, 0.04, 0, null, true); light(1, x, y, '#6f9bff', 26); }
     if (last && state === 6) { bubble.visible = true; bubble.position.set(x / U, size * 1.05, y / U); bubble.scale.setScalar(size * (1.42 + Math.sin(now / 200) * 0.03)); light(0, x, y, '#b06cf0', 30); for (const e of s.b.z) if (e[3] === GUARD) { const [u, v] = s.at(s.a.Z, e); beam(u, 1.6, v, x, size, y, 0.12, '#8b3bff', '#f0dcff'); } }
     if (last && n) light(0, x, y, '#b06cf0', 45);
+  }
+  // Le Yétiquette : il fond près de l'imprimante, glisse dans une gerbe de neige, souffle, ou voit des étoiles.
+  function frost(s, x, y, state, size, yaw, r) {
+    const { now } = s, melt = (s.ft?.[6]?.[0] ?? 0) / 100, ax = Math.sin(yaw), ay = Math.cos(yaw);
+    if (melt > 0.05) { mark('disc', x, y, r * (0.8 + melt), '#6fc8ff', 0.45 * melt, 0.035); for (let j = 0; j < 14 * melt; j++) { const f = (now / 600 + j * 0.37) % 1; stage.flake(x + Math.cos(j * 2.4) * r * 0.7, size * 1.6 * (1 - f), y + Math.sin(j * 2.4) * r * 0.6, 0.09, '#8fdcff'); } }
+    if (state === 12) for (let j = 0; j < 5; j++) { const a = now / 300 + j * 1.257; item('star').at((x + Math.cos(a) * r * 0.9) / U, size * 2.55 + Math.sin(a * 2) * 0.1, (y + Math.sin(a) * r * 0.9) / U, 0, now / 200, 0, 1.2); }
+    if (state === 13) for (let j = 0; j < 16; j++) { const f = (now / 420 + j / 16) % 1, w = (j % 5 - 2) * 0.12, a = Math.atan2(ay, ax) + w; stage.flake(x + Math.cos(a) * (r + f * 190), size * 1.75 * (1 - f * 0.4), y + Math.sin(a) * (r + f * 190), (0.12 + f * 0.4) * (1 - f), '#ffffff'); }
+    if (state === 14) for (let j = 0; j < 12; j++) { const f = (now / 330 + j / 12) % 1; stage.flake(x - ax * (r * 0.4 + f * 130) + Math.cos(j * 5) * 26, 0.15 + f * 0.6, y - ay * (r * 0.4 + f * 130) + Math.sin(j * 5) * 26, 0.32 * (1 - f), '#ffffff'); }
+    if (state === 1) { const a = Math.atan2(ay, ax); for (let j = 1; j < 9; j++) mark(chevron, x + Math.cos(a) * j * 80, y + Math.sin(a) * j * 80, 40, '#7fdcff', 0.7 * (1 - j / 10) + 0.2 * Math.sin(now / 80 - j), 0.05, yaw); }
   }
   // Réunion obligatoire : le cercle se vide à mesure que le temps passe.
   function meetingRoom([x, y, r, left], now) {
@@ -291,7 +305,7 @@ export function createWorld(canvas, ground) {
     } else { const [x, y] = at(a.G, e), big = e[3] >= 6, w = big ? 0.5 : 0.35, bob = Math.sin(now / 300 + e[0]) * 0.05; item('note').at(x / U, 0.2 + bob, y / U, 0.35, e[0] % 7 * 0.2 - 0.6, 0.12, w, col.set(big ? '#ff6aa8' : '#ffdc2e')); }
     for (const [id, x, y, left] of b.o) if (left > 10 || now % 500 > 180) { item('donut').at(x / U, 0.62 + Math.sin(now / 250 + id) * 0.09, y / U, -0.35, now / 900 + id, 0, 1.15); mark('disc', x, y, 26, '#ff9ecb', 0.35); }
     for (const [id, x, y] of b.k) { item('trap').at(x / U, 0, y / U, 0, 0.2, 0, 1); mark('ring', x, y, 27 + Math.sin(now / 150 + id) * 4, '#ff3b30', 0.9); }
-    for (const q of b.w) { const f = clamp(1 - q[4] / 1.6, 0, 1); mark('disc', q[1], q[2], q[3], '#ff2a20', 0.28); mark('disc', q[1], q[2], q[3] * f, '#ff2a20', 0.4); mark('ring', q[1], q[2], q[3], '#ff5a4a', 1); }
+    for (const q of b.w) { const f = clamp(1 - q[4] / 1.6, 0, 1); if (q[5]) stage.burning(q, now); mark('disc', q[1], q[2], q[3], '#ff2a20', 0.28); mark('disc', q[1], q[2], q[3] * f, '#ff2a20', 0.4); mark('ring', q[1], q[2], q[3], '#ff5a4a', 1); }
     for (const e of b.z) if (e[3] === DEADZONE) { const [x, y] = at(a.Z, e); mark('disc', x, y, ZOMBIES[DEADZONE].jam, '#1b222c', 0.32); mark('dash', x, y, ZOMBIES[DEADZONE].jam, '#d6dde2', 0.8, 0.03, now / 5000); }
     if (ev?.[0] === EVENT.drill) { mark('disc', ev[2], ev[3], ev[4], '#1fd07a', 0.3); mark('dash', ev[2], ev[3], ev[4], '#d9ffe8', 1, 0.03, now / 1500); mark('square', ev[2], ev[3], 40, '#ffffff', 1, 0.03, 0, meet); }
     if (s.belt) belts(s);
@@ -365,6 +379,7 @@ export function createWorld(canvas, ground) {
       if (q.danger === 3) { mark('disc', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ff9a30', (1 - f) * 0.4, 0.1, 0, null, true); mark('ring', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ffe2a8', 1 - f, 0.12); for (let j = 0; j < 6; j++) { const t = j * 1.05 + q.x, d = q.r * f * 0.9; item('label').at((q.x + Math.cos(t) * d) / U, 0.6 + f * (1 - f) * 4, (q.y + Math.sin(t) * d) / U, t + f * 9, t, 0, 0.7); } }
       if (q.danger === 4) { for (const w of [1, 0.78, 0.56]) mark('thick', q.x, q.y, q.r * f * w, '#ffe14d', (1 - f) * w, 0.12); mark('disc', q.x, q.y, q.r * f, '#ffe14d', (1 - f) * 0.3, 0.1, 0, null, true); light(0, q.x, q.y, '#ffd23f', 60 * (1 - f)); }
       if (q.danger === 5) { mark('thick', q.x, q.y, q.r * (1 + f * 0.5), '#ffffff', 1 - f, 0.12); mark('disc', q.x, q.y, q.r, '#6fb0ff', (1 - f) * 0.6, 0.1, 0, null, true); }
+      if (q.danger === 6) { mark('thick', q.x, q.y, q.r * (0.4 + 0.8 * f), '#dff6ff', 1 - f, 0.12); mark('disc', q.x, q.y, q.r, '#7fd8ff', (1 - f) * 0.5, 0.1, 0, null, true); for (let j = 0; j < 9; j++) { const t = j * 0.7 + q.x, d = q.r * (0.3 + f); item('shard').at((q.x + Math.cos(t) * d) / U, 0.3 + f * (1 - f) * 5, (q.y + Math.sin(t) * d) / U, t + f * 8, t, f * 5, 0.3, col.set('#b5e8ff')); } }
       if (q.danger < 2) { mark('thick', q.x, q.y, q.r * (0.4 + 0.6 * f), q.danger ? '#ff4a30' : '#ff3d6a', 1 - f, 0.08); mark('disc', q.x, q.y, q.r * (0.4 + 0.6 * f), q.danger ? '#ff6a30' : '#ff6a90', (1 - f) * 0.35, 0.07); }
     }
     booms = booms.filter(o => (o.t += dt / 0.55) < 1);
@@ -375,6 +390,7 @@ export function createWorld(canvas, ground) {
     }
     for (const p of parts) { const t = 1 - p.life * 2; item('drop').at(p.x / U, 0.7 + t * (1 - t) * 3 - t * 0.55, p.y / U, 0, 0, 0, p.r / U * 1.7 * (1 - t * 0.6), col.set('#7ed04a')); }
   }
+  stage = coldStage({ item, mark, beam, puff, light, horde, scene, U });
   function light(i, x, y, color, power) { const l = flashes[i]; if (level < 1 || power < l.intensity) return; l.color.set(color); l.position.set(x / U, 2.4, y / U); l.intensity = power; }
 
   function draw(s) {
@@ -384,16 +400,16 @@ export function createWorld(canvas, ground) {
     if (s.ev?.[0] === EVENT.drill) burn(s.ev[2], s.ev[3], s.ev[4], s.ev[7], view, s.now); else if (s.ft?.[3]) burn(...s.ft[3], view, s.now, true); else blaze.visible = flames.visible = false;
     for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
     const dark = s.ev?.[0] === EVENT.blackout; night += ((dark ? NIGHT : 1) - night) * Math.min(1, s.dt * 6);
-    sun.intensity = 3 * night; sky.intensity = 0.8 * night; scene.environmentIntensity = 0.32 * night; maps[s.map].userData.shine.color.setScalar(night);
+    sun.color.set(s.cd ? s.cd[3] ? '#ffb48a' : '#e6f1ff' : '#ffe2b4'); sun.intensity = 3 * night; sky.intensity = 0.8 * night; scene.environmentIntensity = 0.32 * night; maps[s.map].userData.shine.color.setScalar(night);
     if (s.b) { s.view = view; devices(s); items(s); bubble.visible = false; if (s.ft?.[4]?.[2]) { const [, , , x, y] = s.ft[4]; item('cup').at(x / U, 0, y / U, 0, 0.4, 0, 1); mark('ring', x, y, 42 + Math.sin(s.now / 200) * 3, '#ffb36a', 0.8, 0.04); wisps(x, y, 0.9, 1.7, 0.24, s.now); }
-      if (s.ft?.[2]) meetingRoom(s.ft[2], s.now); if (s.ft?.[5]) desks(s.ft[5], s.me, s.now); team = people(s); heads = zombies(s, view); effects(s); if (level === 0) { for (const t of team) mark('disc', t.x, t.y + 4, 22, '#05081a', 0.35, 0.02); for (const h of heads.slice(0, 120)) mark('disc', h.x, h.y + 4, 18 * h.size, '#05081a', 0.3, 0.02); } }
+      if (s.ft?.[2]) meetingRoom(s.ft[2], s.now); if (s.ft?.[5]) desks(s.ft[5], s.me, s.now); team = people(s); if (s.cd) stage.draw({ cd: s.cd, now: s.now, view, wind: s.ft?.[6]?.[1], players: team.filter(o => o.p[4] && o.p[17] >= 0).map(o => ({ x: o.x, y: o.y, frozen: true, crack: o.p[17] > 0 })) }); heads = zombies(s, view); effects(s); if (level === 0) { for (const t of team) mark('disc', t.x, t.y + 4, 22, '#05081a', 0.35, 0.02); for (const h of heads.slice(0, 120)) mark('disc', h.x, h.y + 4, 18 * h.size, '#05081a', 0.3, 0.02); } }
     if (yaws.size > 900) yaws.clear();
     flush();
     R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
     return { team, heads, view };
   }
   function flush() {
-    for (const c of made.values()) c.end(); for (const p of Object.values(props)) p.end(); guns.end();
+    for (const c of made.values()) c.end(); for (const p of Object.values(props)) p.end(); guns.end(); stage.end();
     for (const [k, pool] of [plain, printed].entries()) for (let i = taken[k]; i < pool.length; i++) pool[i].visible = false;
     for (const r of [cores, halos]) { r.m.count = r.n; r.m.visible = r.n > 0; if (r.n) send(r.m, r.n); r.m.instanceMatrix.needsUpdate = r.m.instanceColor.needsUpdate = true; r.n = 0; }
     steam.count = steams; steam.visible = steams > 0; steam.instanceMatrix.needsUpdate = true; steams = 0;
@@ -428,13 +444,13 @@ export function createWorld(canvas, ground) {
     room.userData.open(o.door); const at = (x, y, z) => [(FAR + x) * U, y, z * U];
     room.userData.roof.visible = !o.inside;
     if (o.duck.seen) { const d = o.duck; crowd('canard', () => duck('#c9cf6a', true, true), 1).put(FAR + d.x, d.y, d.z, d.yaw, DUCK_SIZE, { lie: d.pitch, tilt: d.tilt ?? 0, arms: { l: 0, r: 0, wide: d.flap ? d.flap * (1.35 + Math.sin(t * 30) * 0.75) : 0.05 } }); }
-    if (o.worker.seen && t > 3) { const w = o.worker; (w.zombie ? horde(0, 0, true) : crowd(w.hurt ? 'mordu' : 'magasinier', () => storeman(w.hurt), 1)).put(FAR + w.x, 0, w.z, w.yaw, MAN_SIZE, { walk: w.walk, arms: w.arms, tint: o.shake ? col.set('#ffffff').lerp(new T.Color('#7be05a'), o.shake * (0.5 + 0.5 * Math.sin(t * 22))) : WHITE }); }
+    if (o.worker.seen && t > 3) { const w = o.worker; (w.zombie ? horde(0, 0, 1) : crowd(w.hurt ? 'mordu' : 'magasinier', () => storeman(w.hurt), 1)).put(FAR + w.x, 0, w.z, w.yaw, MAN_SIZE, { walk: w.walk, arms: w.arms, tint: o.shake ? col.set('#ffffff').lerp(new T.Color('#7be05a'), o.shake * (0.5 + 0.5 * Math.sin(t * 22))) : WHITE }); }
     if (o.pinch !== null) { const [x, y, z] = at(o.worker.hand.x, o.worker.hand.y, o.worker.hand.z); for (let j = 0; j < 9; j++) { const q = j * 0.698, r = (0.18 + o.pinch * 0.5) * U; puff(x + Math.cos(q) * r, y + Math.sin(q) * r / U, z + 0.25 * U, 0.07 * (1 - o.pinch), j % 2 ? '#ffe14d' : '#ff5a3c'); } }
     if (o.venom && !o.zombie) { const [x, y, z] = at(o.worker.hand.x, o.worker.hand.y, o.worker.hand.z); for (let j = 0; j < 7; j++) { const f = (t * 1.3 + j / 7) % 1, q = j * 2.4; puff(x + Math.cos(q) * 0.16 * U, y + f * 0.4, z + Math.sin(q) * 0.16 * U, 0.075 * o.venom * (1 - f), ['#8be04a', '#c8f56a', '#4fae3a'][j % 3]); } }
     if (o.shake || o.burst !== null) { const p = o.burst ?? 0, [px, , py] = at(o.worker.x, 0, o.worker.z); for (let j = 0; j < 16; j++) { const q = j * 2.4 + t * 3, r = (o.burst === null ? 0.8 : 0.5 + p * 2.6) * U; puff(px + Math.cos(q) * r, 0.3 + j % 5 * 0.45, py + Math.sin(q) * r, 0.13 * (o.burst === null ? o.shake : 1 - p), ['#8be04a', '#c8f56a', '#4fae3a'][j % 3]); } if (o.burst !== null) mark('thick', px, py, 40 + p * 170, '#d8ff8a', 1 - p, 0.08); }
     if (!o.inside) for (let i = 0; i < (team.length > 4 ? 2 : 1); i++) (props['car' + i] ??= new Batch(carKit(['#4d8fe0', '#d6424e'][i]), 1)).at(FAR + o.car.x - i * 7.4, o.car.walk ? Math.abs(Math.sin(t * 15)) * 0.03 : 0, o.car.z, 0, o.car.yaw, 0, 1.6);
     team.forEach(({ job, color }, i) => { const c = o.crew(i); if (c.seen) crowd('p' + job + color, () => employee(job, color), 8).put(FAR + c.x, o.scare * Math.abs(Math.sin(t * 9 + i)) * 0.25, c.z + o.scare * 0.3, c.yaw, 1.12, { walk: c.walk, arms: o.scare ? 'up' : null }); });
-    if (o.horde !== null) for (const [i, z] of HORDE.entries()) horde(z.type, z.n, true).put(FAR + z.x, 0, z.z + o.horde, Math.sin(t + i) * 0.12, z.type === 2 ? 1.6 : 1.1, { arms: 'zombie', walk: o.horde ? t * 7 + i : 0.01, tilt: Math.sin(t * 3 + i) * 0.05 });
+    if (o.horde !== null) for (const [i, z] of HORDE.entries()) horde(z.type, z.n, 1).put(FAR + z.x, 0, z.z + o.horde, Math.sin(t + i) * 0.12, z.type === 2 ? 1.6 : 1.1, { arms: 'zombie', walk: o.horde ? t * 7 + i : 0.01, tilt: Math.sin(t * 3 + i) * 0.05 });
     flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
     const first = o.crew(0); return { duck: head(o.duck.x, o.duck.y + 0.9, o.duck.z), worker: head(o.worker.x, 2.75, o.worker.z), team: first.seen ? head(first.x, 2.75, first.z) : head(o.car.x, 2.7, o.car.z) };
   }
@@ -466,7 +482,7 @@ export function createWorld(canvas, ground) {
   // Prépare d'avance tous les modèles et réglages de la carte graphique, sous le sol : sinon l'image se fige à chaque nouveau zombie.
   function warm() {
     for (let n = 0; n < 4; n++) chief(n, true).put(30, -40, 20, 0, 1);
-    for (let t = 0; t < FIRST_BOSS; t++) if (t !== FIVES && t !== COPY && t !== GHOST) for (const depot of [false, true]) horde(t, 0, depot).put(30, -40, 20, 0, 1);
+    for (let t = 0; t < FIRST_BOSS; t++) if (t !== FIVES && t !== COPY && t !== GHOST) for (const style of [0, 1, 2]) horde(t, 0, style).put(30, -40, 20, 0, 1);
     for (const n of [0, 1]) crowd('z' + FIVES + n, () => zombie(FIVES, n), 250).put(30, -40, 20, 0, 1);
     for (let n = 0; n < BOSSES.length; n++) chief(n).put(30, -40, 20, 0, 1);
     for (const [name, cap] of Object.entries(CAPS)) item(name, cap).at(30, -40, 20, 0, 0, 0, 1);

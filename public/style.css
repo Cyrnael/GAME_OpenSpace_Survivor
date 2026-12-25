@@ -248,3 +248,7 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 #dice-roll{width:auto;margin:0;padding:16px 34px;font-size:22px;color:#3a2a00;background:#ffd54f}
 @media(max-width:760px){#dice h2{font-size:23px}#dice-rows li{width:104px;padding:8px 4px}.d20{width:70px}.d20 b{font-size:23px;padding-top:5px}}
 @media(max-width:760px){#dice-rows em{font-size:12px}}
+/* Trois cartes sur une seule ligne, avec leur image en grand. */
+#maps{grid-template-columns:repeat(3,1fr)}:is(#picks,#job-slot) #maps label{flex-direction:column;justify-content:flex-start;gap:5px;padding:6px 6px 8px;text-align:center;font-size:16px}
+:is(#picks,#job-slot) #maps canvas{width:100%;height:auto;aspect-ratio:2.5;object-fit:cover}
+@media(max-width:480px){:is(#picks,#job-slot) #maps label{font-size:13px;padding:4px 4px 6px}}

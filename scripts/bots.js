@@ -1,9 +1,10 @@
 // Équipe simulée qui esquive, ramasse, relève et suit les consignes : sert à mesurer la difficulté, pas à jouer.
-// bun scripts/bots.js <dossier du jeu> <carte 0|1> <joueurs> <première partie> <dernière + 1> [options JSON : job, noEvents, noRides, noGags]
+// bun scripts/bots.js <dossier du jeu> <carte 0|1|2> <joueurs> <première partie> <dernière + 1> [options JSON : job, noEvents, noRides, noGags]
 const [,,dir,map,n,from,to,opt]=process.argv,O=JSON.parse(opt??'{}');
-const {Game}=await import(dir+'/src/sim.js'),{UPGRADES}=await import(dir+'/src/upgrades.js'),S=await import(dir+'/src/shared.js'),EV=await import(dir+'/src/events.js').catch(()=>({})),MP=await import(dir+'/src/maps.js').catch(()=>null);
+const {Game}=await import(dir+'/src/sim.js'),{UPGRADES}=await import(dir+'/src/upgrades.js'),S=await import(dir+'/src/shared.js'),EV=await import(dir+'/src/events.js').catch(()=>({})),MP=await import(dir+'/src/maps.js').catch(()=>null),CO=await import(dir+'/src/cold.js').catch(()=>null);
 const {PLAYER,WORLD,ZOMBIES}=S;
 const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const {sheltered}=await import(dir+'/src/yeti.js').catch(()=>({}));
 const DIRS=[[0,0]];for(let i=0;i<16;i++)DIRS.push([Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
 const sp0=PLAYER.speed;
 function think(g,p,i){
@@ -15,6 +16,12 @@ function think(g,p,i){
   else if(down){goal=down;w=Math.hypot(p.x-down.x,p.y-down.y)>40?1.6:0.2}
   else if(p.hp<p.maxHp*0.7&&close(g.donuts??[],700)){goal=close(g.donuts,700);w=1.5}
   else{goal=close(g.gems,600);w=0.8;if(!goal||p.i%2&&!goal){goal={x:1200,y:g.map?660:220};w=0.3}}
+  const C=g.cold;if(C&&!down){ // chambre froide : sondes, puis batterie, puis bonus, et délivrer un collègue gelé
+    const iced=mates.find(q=>q.cold.ice>0&&Math.hypot(q.x-p.x,q.y-p.y)<600),todo=C.chain?.probes.filter(q=>q.k<1)??[];
+    if(iced){goal=iced;w=Math.hypot(iced.x-p.x,iced.y-p.y)>55?2.5:0.2}
+    else if(todo.length&&!O.ignoreChain){goal=todo.length>1&&mates.length?todo[i%todo.length]:close(todo,9999);w=Math.hypot(goal.x-p.x,goal.y-p.y)>40?2.5:0.1}
+    else if(p.cold.bat<0.3||p.cold.plug&&p.cold.bat<0.95){goal=close(MP.STATIONS,9999);p.cold.plug=true;w=Math.hypot(goal.x-p.x,goal.y-p.y)>70?1.8:0.3}else p.cold.plug=false;
+  }
   const F=g.fight;if(F?.meeting&&!down){const m=F.meeting,q=Math.hypot(p.x-m.x,p.y-m.y);if(q>110){goal=m;w=q/sp0+2>m.left?6:1.5}}
   if(F?.hours){const t=F.hours.who.get(p.id);if(t>=0){goal=F.hours.boxes[t];w=4}}
   if(F?.area&&!down){const q=Math.hypot(p.x-F.area.x,p.y-F.area.y);if(q>F.area.r*0.6){goal=F.area;w=2.5}}
@@ -30,6 +37,7 @@ function think(g,p,i){
       for(const s of shots){const u=x-(s.x+Math.cos(s.a)*s.speed*t),v=y-(s.y+Math.sin(s.a)*s.speed*t);if(Math.hypot(u,v)<42)c+=6*f}
       for(const q of zones)if(Math.hypot(x-q.x,y-q.y)<q.r+22&&q.left>t-0.45)c+=6*f*(q.left<0.7?1.5:0.8);
       for(const q of traps)if(Math.hypot(x-q.x,y-q.y)<55)c+=3*f;
+      if(C){for(const q of C.labels??[])if(!q.back&&!(p.cold.peel>g.time)&&Math.hypot(x-q.x,y-q.y)<52)c+=2.5*f;if(F?.wind&&!sheltered(obs,{x,y},F.wind.a))c+=0.8*f}
       if(F?.area?.k>0&&EV.inFire(EV.safeArea(F.area.x,F.area.y,F.area.r,Math.min(1,F.area.k+0.04)),x,y))c+=6*f;
       if(k===E.drill&&e.k>0&&EV.safeArea&&EV.inFire(EV.safeArea(e.x,e.y,e.r,Math.min(1,e.k+0.05*t)),x,y))c+=6*f;
       const R=g.ride;if(R&&R.state<2){const a=R.lane.axis==='x'?y:x,al=R.lane.axis==='x'?x:y;if((al-R.u)*R.dir>-30&&Math.abs(a-R.lane.at)<(g.map?70:210)&&!(g.map===0&&Math.abs(a-R.lane.at)<45))c+=(1+Math.min(3,Math.abs(a-R.lane.at)<30?3:2))*f}

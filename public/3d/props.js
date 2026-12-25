@@ -1,9 +1,15 @@
 // Objets posés ou lancés pendant la partie : armes, projectiles, bonus et événements.
 import { Kit } from './kit.js';
-import { mug } from './people.js';
+import { mug, COLD_TAG } from './people.js';
 
 const quack = (k, s = 1) => k.at(0, 0, 0, d => { const c = '#ffd21f'; d.ball(0.36, c, 0, 0.3, 0, { scale: [0.95, 0.78, 1.2] }).ball(0.24, c, 0, 0.66, 0.24).cone(0.1, 0.22, '#ff8a1f', 0, 0.62, 0.53, { rot: [1.57, 0, 0] }); for (const u of [-1, 1]) d.ball(0.04, '#20242c', u * 0.11, 0.73, 0.43); }, undefined, s);
 const carton = (k, w, h, d) => k.box(w, h, d, '#b98549', 0, h / 2, 0).box(0.12, h + 0.01, d + 0.01, '#e8cf9c', 0, h / 2, 0).box(w * 0.28, h * 0.32, 0.02, '#ffffff', w * 0.27, h * 0.4, d / 2 + 0.005);
+
+// Portique RFID en travers d'une allée : on passe dessous, d'ouest en est.
+function portal(k, c, glow = true) {
+  for (const s of [-1, 1]) k.soft(0.42, 2.9, 0.3, '#eef3f7', 0, 1.45, s * 2.02, 0.08).box(0.44, 2.1, 0.12, c, 0, 1.5, s * 2.02, { glow }).box(0.2, 2.1, 0.32, c, 0, 1.5, s * 2.02, { glow }).soft(0.7, 0.16, 0.56, '#39434a', 0, 0.08, s * 2.02, 0.04);
+  k.soft(0.5, 0.42, 4.34, '#eef3f7', 0, 3, 0, 0.1).box(0.52, 0.12, 3.6, c, 0, 3, 0, { glow }); for (const u of [-1, 1]) for (let i = 0; i < 3; i++) k.ring(0.12 + i * 0.13, 0.025, glow ? '#ffffff' : '#8b979e', u * 0.27, 2.86, 0, { arc: 1.9, rot: [0, 1.57, 0.62], glow }); k.box(0.2, 0.06, 3.7, c, 0, 3.22, 0, { glow }).blob(0.4, 8, '#ffffff', 0, 3.16, -1.75, { scale: [0.7, 0.35, 0.9] }).blob(0.4, 8, '#ffffff', 0, 3.16, 1.6, { scale: [0.7, 0.35, 1.1] });
+}
 
 export const PROPS = {
   // --- Projectiles et petits objets, tournés vers +z
@@ -19,6 +25,20 @@ export const PROPS = {
   shot5: k => k.soft(0.8, 0.54, 0.06, '#fff4d6', 0, 0, 0, 0.02).box(0.5, 0.03, 0.08, '#c8782a', -0.16, 0.1, 0, { rot: [0, 0, -0.6] }).box(0.5, 0.03, 0.08, '#c8782a', 0.16, 0.1, 0, { rot: [0, 0, 0.6] }).at(0.05, -0.12, 0.045, m => m.box(0.5, 0.17, 0.02, '#d8302a').box(0.4, 0.05, 0.03, '#ffffff'), [0, 0, 0.14]), // message d'absence
   // Tasse posée par terre par Samuel le vendredi.
   shot6: k => k.box(0.6, 0.76, 0.05, '#ffffff').box(0.6, 0.14, 0.07, '#542490', 0, 0.31, 0).box(0.44, 0.06, 0.07, '#8fc7a4', 0, 0.12, 0).box(0.44, 0.06, 0.07, '#8fc7a4', 0, -0.04, 0).box(0.44, 0.08, 0.07, '#d8302a', 0, -0.22, 0), // feuille d'heures
+  shot7: k => k.at(0, 0, 0, t => COLD_TAG(t, 0, 0, 0, [0, 0, 0], 2.1)), // étiquette du Yétiquette
+  // --- Chambre froide
+  sticker: k => { // étiquette géante posée au sol, un coin qui rebique
+    k.box(2.1, 0.05, 1.5, '#fffdf2', 0, 0.03, 0).box(2.1, 0.054, 0.3, '#ffd21f', 0, 0.032, -0.6); for (let i = 0, u = -0.8; i < 11; i++) { const w = [0.12, 0.05, 0.08, 0.05][i % 4]; k.box(w, 0.056, 0.6, '#14181b', u + w / 2, 0.034, 0.02); u += w + 0.07; } k.box(1.1, 0.056, 0.09, '#59646e', -0.25, 0.034, 0.5);
+    k.box(0.5, 0.03, 0.5, '#e9e2c4', 0.92, 0.13, 0.6, { rot: [0.35, 0.78, 0.5] });
+  },
+  portal: k => portal(k, '#33c8ff'), portalOff: k => portal(k, '#52616c', false),
+  probe: k => { // sonde de température sur trépied
+    for (let i = 0; i < 3; i++) k.tube(0.04, 0.04, 0.8, '#59707f', Math.cos(i * 2.09) * 0.22, 0.36, Math.sin(i * 2.09) * 0.22, { rot: [Math.sin(i * 2.09) * -0.5, 0, Math.cos(i * 2.09) * 0.5] });
+    k.soft(0.66, 0.9, 0.28, '#f4f8fb', 0, 1.15, 0, 0.07).soft(0.5, 0.4, 0.04, '#17324a', 0, 1.3, 0.14, 0.02).box(0.12, 0.05, 0.02, '#7fe9ff', -0.12, 1.3, 0.17, { glow: true }).box(0.05, 0.22, 0.02, '#7fe9ff', 0, 1.3, 0.17, { glow: true }).box(0.1, 0.22, 0.02, '#7fe9ff', 0.13, 1.3, 0.17, { glow: true }).tube(0.05, 0.05, 0.34, '#d8302a', 0, 0.9, 0.16).ball(0.09, '#d8302a', 0, 0.76, 0.16).tube(0.02, 0.02, 0.5, '#59707f', 0.2, 1.8, 0);
+  },
+  battery: k => k.soft(0.62, 0.9, 0.4, '#20262b', 0, 0, 0, 0.08).box(0.24, 0.14, 0.24, '#c9d2d8', 0, 0.5, 0).box(0.48, 0.2, 0.42, '#4bf08a', 0, -0.25, 0, { glow: true }).box(0.48, 0.2, 0.42, '#4bf08a', 0, 0, 0, { glow: true }).box(0.48, 0.2, 0.42, '#4bf08a', 0, 0.25, 0, { glow: true }),
+  shard: k => k.box(1, 0.7, 0.8, '#ffffff', 0, 0, 0, { glow: true }),
+  star: k => k.at(0, 0, 0, s => { for (let i = 0; i < 5; i++) s.at(0, 0, 0, a => a.cone(0.13, 0.36, '#ffd83a', 0, 0.2, 0, { glow: true, scale: [1, 1, 0.4] }), [0, 0, i * 1.257]); }),
   cup: k => k.tube(0.42, 0.37, 0.8, '#ffffff', 0, 0.42, 0).tube(0.36, 0.36, 0.03, '#4a2916', 0, 0.81, 0).tube(0.41, 0.4, 0.17, '#e8872a', 0, 0.42, 0).ring(0.22, 0.065, '#ffffff', 0.5, 0.42, 0),
   shot4: k => { k.box(0.6, 0.03, 0.78, '#efe6ff'); for (let i = 0; i < 4; i++) k.box(0.42, 0.04, 0.05, '#6b3f8f', 0, 0, -0.25 + i * 0.13); k.ball(0.07, '#e8485a', 0.15, 0.02, 0.28); },
   chunk: k => k.box(1, 0.7, 0.3, '#c99a5e'),

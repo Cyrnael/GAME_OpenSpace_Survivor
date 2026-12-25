@@ -6,6 +6,7 @@ import { DEVICE } from '../src/devices.js';
 import { FINAL } from '../src/bosses.js';
 import { TIP } from '../src/fights.js';
 import { EVENT } from '../src/events.js';
+import { PRINTER } from '../src/maps.js';
 
 const $ = id => document.getElementById(id);
 let ctx, sound, heard = 0, xpNote = 0;
@@ -38,7 +39,7 @@ apply();
 export const hear = (name, opt) => sound?.play(name, opt);
 export function silence() { heard = 0; sound?.setMusic('off'); sound?.setMuffled(false); }
 
-const BULLET = ['label', 'plane', 'roll'], RING = ['stamp', 'slam', 'boom', 'pop', 'coin', 'gate'], FX = { z: 'zap', c: 'film', q: 'qr', h: 'donut', m: 'miss', '+': 'life', x: 'dead', r: 'up', b: 'miss', a: 'slam', j: 'event3', k: 'event5', ho: 'donut', hn: 'miss', hu: 'miss', ha: 'slam' };
+const BULLET = ['label', 'plane', 'roll'], RING = ['stamp', 'slam', 'boom', 'pop', 'coin', 'gate', 'ice'], FX = { z: 'zap', c: 'film', q: 'qr', h: 'donut', m: 'miss', '+': 'life', x: 'dead', r: 'up', b: 'miss', a: 'slam', j: 'event3', k: 'event5', ho: 'donut', hn: 'miss', hu: 'miss', ha: 'slam', cn: 'powerdown', cs: 'stick', cb: 'portal', cg: 'pick', ck: 'qr', cf: 'freeze', cl: 'ice', cw: 'crash' };
 const PLACED = { [DEVICE.printer]: 'print', [DEVICE.gate]: 'gate', [DEVICE.jack]: 'jack', [DEVICE.parcel]: 'drop', [DEVICE.ink]: 'ink' };
 
 // s : dernière image, prev : la précédente, me : numéro du joueur.
@@ -64,6 +65,7 @@ export function listen(s, prev, me) {
   for (const f of s.f) {
     if (f[0] === 'z') at('zap', ...f[1][0]);
     else if (f[0] === 'v') sound.play(f[2] ? 'eventWin' : 'eventLose');
+    else if (f[0] === 'cv') sound.play(f[1] ? 'eventWin' : 'eventLose');
     else if ('+xr'.includes(f[0])) sound.play(FX[f[0]]);
     else if (FX[f[0]]) at(FX[f[0]], f[1], f[2]);
   }
@@ -87,6 +89,13 @@ export function listen(s, prev, me) {
     if (kind === GAG.rack) { if (!on) at('creak', x, y); else if (began) { at('crash', x, y); at('slam', x, y); } }
     if (kind === GAG.lorry) { if (first) sound.play('horn'); else if (!on || left < 1.3) at('beep', x, y); if (began) { at('crash', x, y); at('boom', x, y); } }
     if (kind === GAG.wrapper) { at('spin', x, y); if (s.gag[6] !== prev.gag?.[6] || s.gag[7] !== prev.gag?.[7]) at('film', x, y); }
+  }
+  if (s.cd && prev.cd) { // chambre froide : alarme, imprimante, recharge, vent
+    const [, , , alert, [state]] = s.cd, had = prev.cd[3], { x: px, y: py } = PRINTER;
+    if (alert && !had) sound.play('event3'); if (alert && had && alert[0] !== had[0]) sound.play(alert[0] < 6 ? 'beep' : 'siren', { vol: alert[0] < 6 ? 1 : 0.35 });
+    if (state === 1) at('whistle', px, py); if (state === 2) at('burnt', px, py);
+    if (was && p[15] > was[15] && p[15] < 100) sound.play('charge', { n: p[15] }); if (was && p[15] === 100 && was[15] < 100 && was[15] > 0) sound.play('pick');
+    if (s.ft?.[6]?.[1]) sound.play('wind', { vol: s.ft[6][1][1] ? 1 : 0.5 });
   }
   if (s.dice && !prev.dice) sound.play('eventWin');
   if (s.dice) { const n = d => d?.[3].filter(q => q[1]).length ?? 0; if (n(s.dice) > n(prev.dice)) sound.play('dice'); if (s.dice[2] !== null && prev.dice && prev.dice[2] === null) sound.play('ultimate'); }

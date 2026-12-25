@@ -1,5 +1,5 @@
 import { VERSION, TICK, WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, BONE, COPY, GUARD, GHOST, FIRST_BOSS, terminals, moveCircle, clamp } from '../src/shared.js';
-import { BOSSES, FINAL, RARE } from '../src/bosses.js';
+import { BOSSES, FINAL, RARE, YETI } from '../src/bosses.js';
 import { TIP, TIPS, DAYS, LAST, HOURS, TASKS, bump } from '../src/fights.js';
 import { icon } from './icons.js';
 import { hear, listen, silence } from './audio.js';
@@ -12,6 +12,9 @@ import { RIDE, RIDES } from '../src/traffic.js';
 import { GAG, GAGS, LORRY, lorryBox } from '../src/gags.js';
 import { BELT, TRACKS, slats, crates, carry } from '../src/belts.js';
 import { EVENT, EVENTS, SIGHT, safeArea, inFire } from '../src/events.js';
+import { grip, CHAIN } from '../src/cold.js';
+import { YETI_FIGHT } from '../src/yeti.js';
+import { frostGround, frostFurniture, coldMarks, degrees, tagShot2d, burning2d, iceBlock2d, coldGround2d, coldThings2d, coldAir2d, coated, parka2d, yeti2d, yetiMood2d } from './cold.js';
 import { createWorld } from './3d/world.js';
 import { TALES, SEATS, DOOR } from '../src/story.js';
 import { HORDE as INVADERS, PORT, CRATE } from '../src/story-depot.js';
@@ -55,7 +58,7 @@ function receive(m) {
   if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; renderLobby(); }
   if (m.t !== 's') return;
   const s = { ...m, at: clockAt(m.n, performance.now()), P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d) };
-  for (const f of m.f) if (!news(f)) fx.push({ f, life: f[0] === 'h' || f[0] === 'a' || f[0] === 'ho' || f[0] === 'hu' ? 0.9 : f[0] === 'hn' ? 1.4 : f[0] === 'j' || f[0] === 'k' || f[0] === 'ha' ? 2.6 : 0.3 });
+  for (const f of m.f) if (!news(f)) fx.push({ f, life: LASTS[f[0]] ?? (f[0] === 'h' || f[0] === 'a' || f[0] === 'ho' || f[0] === 'hu' ? 0.9 : f[0] === 'hn' ? 1.4 : f[0] === 'j' || f[0] === 'k' || f[0] === 'ha' ? 2.6 : 0.3) });
   for (const [x, y, r, danger] of m.e) rings.push({ x, y, r, danger, life: 0.35 });
   const prev = snaps.at(-1);
   if (prev) for (const z of prev.z) if (!s.Z.has(z[0]) && m.phase === 'play' && z[3] !== BONE && z[3] !== COPY && z[3] !== GHOST && !(s.ft?.[4]?.[2] && z[3] >= FIRST_BOSS)) for (let n = z[3] >= FIRST_BOSS ? 8 : 1; n--;) splat(z[1], z[2], ZOMBIES[z[3]].r);
@@ -67,7 +70,7 @@ function receive(m) {
   if (p) {
     if (lastHp - p[3] >= 8 && !calm.matches) shake = 1; // seulement pour les gros coups
     lastHp = p[3];
-    if (!mine || !p[4] || Math.hypot(mine.x - p[1], mine.y - p[2]) > 90) mine = { x: p[1], y: p[2] };
+    if (!mine || !p[4] || Math.hypot(mine.x - p[1], mine.y - p[2]) > 90) mine = { x: p[1], y: p[2], vx: 0, vy: 0 };
     mine.sx = p[1]; mine.sy = p[2]; mine.seen = s.at; mine.alive = !!p[4]; mine.speed = p[7];
   }
   if (m.phase !== 'play') met.clear();
@@ -197,6 +200,7 @@ function announce(line) {
   clearTimeout(newsTimer); newsTimer = setTimeout(() => { newsLines = []; $('news').hidden = true; }, 4500);
 }
 function news([kind, id, ok]) {
+  if (kind === 'cv') { announce(id ? 'La chaîne du froid est sauvée : les zombies gèlent sur place !' : 'La glace a fondu : les zombies congelés se réveillent !'); return true; }
   if (kind === 'v') { const e = EVENTS[id]; announce(ok ? e.win : e.lose); return true; }
   if (!'+xr'.includes(kind)) return false;
   const who = roster.get(id)?.name ?? 'Un collègue';
@@ -263,7 +267,7 @@ let introFor = -1, introTimer;
 function bossHud(s) {
   const b = s.phase === 'play' ? s.boss : null, info = b && BOSSES[b[0]];
   $('boss').hidden = !b;
-  if (!b) { if (introFor >= 0 && s.phase === 'play') { quote(introFor, 'last'); if (introFor === RARE) announce(`Plus d'heures à déclarer ! ${solo ? 'Tu cours' : "Toute l'équipe court"} plus vite pendant ${HOURS.reward} secondes.`); } else if (s.phase !== 'play') $('intro').hidden = true; introFor = -1; return; }
+  if (!b) { if (introFor >= 0 && s.phase === 'play') { quote(introFor, 'last'); if (introFor === YETI) announce(`Le froid est vaincu : ${mode === 'solo' ? 'ta batterie reste pleine' : 'vos batteries restent pleines'} pendant 60 secondes.`); if (introFor === RARE) announce(`Plus d'heures à déclarer ! ${mode === 'solo' ? 'Tu cours' : "Toute l'équipe court"} plus vite pendant ${HOURS.reward} secondes.`); } else if (s.phase !== 'play') $('intro').hidden = true; introFor = -1; return; }
   $('boss-name').textContent = `${info.name}, ${info.title}`;
   const [tip, left] = s.ft ?? [0, 0], task = taskOf(s.ft, me), line = tip === TIP.hours && task >= 0 ? `Déclare « ${TASKS[task].text} » : cours sur la case ${TASKS[task].on} ! ${left} s` : tip === TIP.hours && task === -1 ? `Tes heures sont validées ! ${left} s` : tip ? TIPS[tip] + (left ? ` ${left} s` : '') : ''; if ($('boss-tip').textContent !== line) $('boss-tip').textContent = line; $('boss-tip').hidden = !line;
   const week = s.ft?.[4], page = week ? week.slice(0, 2).join() : ''; // calendrier de Samuel
@@ -300,7 +304,8 @@ let eventFor = -1;
 function eventHud(s) {
   const e = s.phase === 'play' ? s.ev : null, box = $('event'), ring = s.phase === 'play' && s.ft?.[3] || (e?.[0] === EVENT.drill ? [e[2], e[3], e[4], e[7]] : null), hot = ring && mine?.alive && inFire(safeArea(...ring), mine.x, mine.y);
   $('burn').hidden = !hot; if (hot && performance.now() - scorch > 420) { scorch = performance.now(); hear('burn'); }
-  box.hidden = !e;
+  const alert = s.phase === 'play' && s.cd?.[3]; box.hidden = !e && !alert;
+  if (!e && alert) return chainHud(box, alert);
   if (!e) { eventFor = -1; return; }
   const [kind, left, , , , n, total] = e, info = EVENTS[kind];
   if (eventFor !== kind) {
@@ -311,6 +316,15 @@ function eventHud(s) {
   if ($('event-text').textContent !== text + count) $('event-text').textContent = text + count;
   $('event-left').textContent = `${left} s`; $('event-bar').style.width = left / info.time * 100 + '%';
   box.classList.toggle('late', left <= 5);
+}
+
+// Rupture de la chaîne du froid : trois sondes à scanner avant que la glace ne fonde.
+function chainHud(box, alert) {
+  const [left, total, probes] = alert, text = `Scannez les trois sondes, en restant dans leur cercle ! ${probes.filter(q => q[2] >= 100).length} sur ${probes.length}`;
+  if (eventFor !== 'chain') { eventFor = 'chain'; $('event-icon').replaceChildren(icon('chain')); box.style.animation = 'none'; void box.offsetWidth; box.style.animation = ''; }
+  const t = degrees(alert), title = `Rupture de la chaîne du froid : ${t > 0 ? '+' : t < 0 ? '−' : ''}${Math.abs(t)}\u00a0°C`; if ($('event-name').textContent !== title) $('event-name').textContent = title;
+  if ($('event-text').textContent !== text) $('event-text').textContent = text;
+  $('event-left').textContent = `${left} s`; $('event-bar').style.width = left / total * 100 + '%'; box.classList.toggle('late', left <= 5);
 }
 
 let hudKey = '', scorch = 0;
@@ -410,7 +424,8 @@ function paintFloor(obstacles, paintGround) {
       disc(c, cx, cy, 9, '#56a863');
       continue;
     }
-    box(c, x + 4, y + 7, w, h, 6, '#0003');
+    if (f.kind !== 'ice') box(c, x + 4, y + 7, w, h, 6, '#0003');
+    if (['frozen', 'thermal', 'station', 'ice'].includes(f.kind)) { frostFurniture(c, f); continue; }
     if (f.kind === 'desk') {
       for (const dx of [28, 118]) { box(c, x + dx, y + h - 4, 36, 28, 9, '#35566b'); box(c, x + dx - 2, y + h + 20, 40, 9, 4, '#274354'); }
       box(c, x, y, w, h, 5, '#d3b489'); box(c, x, y + h - 9, w, 9, 4, '#a98a60');
@@ -455,6 +470,7 @@ function paintFloor(obstacles, paintGround) {
   return floor;
 }
 const GROUND = {
+  froid: frostGround,
   bureau(c) {
     for (let y = 0; y < WORLD.h; y += 80) for (let x = 0; x < WORLD.w; x += 80) { c.fillStyle = (x + y) / 80 % 2 ? '#76858c' : '#707f86'; c.fillRect(x, y, 80, 80); }
     box(c, 1000, 670, 400, 260, 14, '#8a7f6c');
@@ -562,6 +578,7 @@ function person2d(x, y, r, body, skin, hair, walk, right, work) {
 // Les trois zombies ordinaires, en tenue de bureau ou de magasinier selon la carte.
 const CREW = [['#2f62ad', '#e9f03a', '#dfe6ea', '#2f62ad'], ['#3f8f5a', '#7a5a38', '#5f4529', '#d6342a'], ['#33405a', '#ff8a1c', '#fff6c8', '#f4f6f8']];
 function common2d(x, y, r, type, walk, right) {
+  if (map === 2) { person2d(x, y, r, '#2c3646', type === 2 ? '#86b3a0' : '#9bcfb4', null, walk, right, []); return parka2d(g, x, y, r, type, right); }
   if (map !== 1) return person2d(x, y, r, ['#66757c', '#a48c4c', '#4a3f5c'][type], '#8fbf6a', '#3d4a33', walk, right);
   const [body, ...work] = CREW[type]; person2d(x, y, r, body, '#8fbf6a', null, walk, right, work);
 }
@@ -699,6 +716,7 @@ function staff2d(x, y, r, [id, , , type, , state, s], now, right) {
     return;
   }
   person2d(x, y, r, { [TEMP]: '#5e6b73', [BARCODE]: '#f2f0e6', [DEADZONE]: '#59646b', [TERMINAL]: '#8f2f3f', [FIVES]: '#f4f7f8' }[type], type === BARCODE ? '#dfe3d2' : skin, type === FIVES ? '#2b2622' : type === DEADZONE ? '#4b5257' : null, walk, right, type === TERMINAL || map === 1 && type !== TEMP ? [] : undefined);
+  if (map === 2 && coated(type)) parka2d(g, x, y, r, type, right);
   g.save(); g.translate(x, y); g.scale(f, 1);
   if (type === TEMP) { // gilet trop grand, casque de travers, bras en avant
     box(g, -r * 0.95, -r * 0.35, r * 1.9, r * 1.25, 4, '#f07a1c'); box(g, -r * 0.95, r * 0.2, r * 1.9, r * 0.2, 0, '#ffe9a8'); g.fillStyle = '#5e6b73'; g.beginPath(); g.moveTo(-r * 0.2, -r * 0.35); g.lineTo(r * 0.3, -r * 0.35); g.lineTo(r * 0.05, r * 0.15); g.fill();
@@ -747,6 +765,7 @@ function bone(x, y, a, l) {
 function boss2d(x, y, n, now, right, charging, r = BOSSES[n].r, label = BOSSES[n].name) {
   const f = right ? 1 : -1, bob = Math.sin(now / 180) * 2;
   if (charging) x += (Math.random() - 0.5) * 7;
+  if (n === YETI) { yeti2d(g, x, y, r, f, bob, charging); return nameTag(label, x, y - r * 2); }
   if (n === RARE) { bear2d(x, y, r, f, bob, charging); return nameTag(label, x, y - r * 2.3); }
   if (n === 4) { g.fillStyle = '#4b1f33'; g.beginPath(); g.moveTo(x - r * 0.5, y - r * 0.4); g.lineTo(x + r * 0.5, y - r * 0.4); g.lineTo(x + r * 1.05, y + r * 0.95); g.lineTo(x - r * 1.05, y + r * 0.95); g.fill(); }
   person2d(x, y, r, ['#d9a514', '#31508f', '#66733f', '#357b88', '#332a45'][n], ['#9cc06f', '#a9c79a', '#c2c79c', '#93c3b4', '#a99bc4'][n], ['#5a4a2a', '#22262e', '#4a3a2c', '#e6e6e6', null][n], now / 160, right);
@@ -833,6 +852,7 @@ function tasks(ft, players, to, q, arrow) {
   }
   g.restore(); if (own >= 0) arrow(...boxes[own], TASKS[own].color);
 }
+let melted = 0; // le Yétiquette fond : 0 à 100
 const spirit = n => `Fantôme de ${BOSSES[n].name.split(' ')[0]}`;
 // Combats de boss en 2D : os plantés, gardes du corps, fantômes, et ce que fait le boss (il dort, il ronge, il est protégé).
 function fighter2d([id, , , type, hp, state, n], x, y, now, right, all) {
@@ -842,11 +862,12 @@ function fighter2d([id, , , type, hp, state, n], x, y, now, right, all) {
     person2d(x, y, r, '#1d2028', '#8fae78', '#17181c', now / 130 + id, right); g.save(); g.translate(x, y); g.scale(f, 1); box(g, -r * 0.05, -r * 0.84, r * 0.3, r * 0.24, 2, '#0c0d11'); box(g, r * 0.3, -r * 0.84, r * 0.27, r * 0.24, 2, '#0c0d11'); box(g, -r * 0.5, -r * 0.82, r * 0.85, r * 0.08, 0, '#0c0d11');
     box(g, 0, -r * 0.2, r * 0.3, r * 0.6, 1, '#fff'); box(g, r * 0.1, -r * 0.2, r * 0.11, r * 0.5, 1, '#d23b2d'); g.restore(); if (hp < 100) { box(g, x - r, y - r * 1.8, r * 2, 4, 1, '#0008'); box(g, x - r, y - r * 1.8, r * 2 * hp / 100, 4, 1, '#ff6b57'); } return;
   }
-  const b = type === COPY ? 3 : type === GHOST ? n : type - FIRST_BOSS, R = type === FIRST_BOSS + 4 && n ? BOSSES[4].r * LAST.size : BOSSES[b].r;
+  const b = type === COPY ? 3 : type === GHOST ? n : type - FIRST_BOSS, R = type === FIRST_BOSS + 4 && n ? BOSSES[4].r * LAST.size : b === YETI ? BOSSES[b].r * (1 - YETI_FIGHT.small * melted / 100) : BOSSES[b].r;
   g.save(); if (type === GHOST) { disc(g, x, y, R * 1.3, '#6fa0ff55'); g.globalAlpha = 0.6; } if (state === 8) g.globalAlpha = now % 160 < 80 ? 0.35 : 0.8;
   if (state === 6) for (const e of all) if (e[3] === GUARD) { g.strokeStyle = '#a35bff'; g.lineWidth = 5; g.beginPath(); g.moveTo(e[1], e[2]); g.lineTo(x, y - R * 0.3); g.stroke(); }
   if (state === 7) y += Math.sin(now / 60) * 3;
   boss2d(x, y, b, state === 5 ? 0 : now, right, state === 1 || state === 9, R, type === GHOST ? spirit(n) : BOSSES[b].name); g.restore();
+  if (b === YETI) yetiMood2d(g, x, y, R, state, melted / 100, now);
   if (type === FIRST_BOSS + 3 && state !== 5) for (let j = 0; j < 6; j++) { const q = (now / 1500 + j / 6) % 1; g.globalAlpha = 0.75 * Math.sin(q * Math.PI); disc(g, x + f * R * 1.06 + Math.sin(j * 4 + now / 260) * 6 * q, y - R * 0.15 - q * 44, 5 + q * 6, '#fff'); }
   g.globalAlpha = 1;
   if (state === 5) zzz((t, u, v, size) => { g.font = `800 ${size}px "Segoe UI",system-ui,sans-serif`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = '#cfe0ff'; g.strokeText(t, u, v); g.fillText(t, u, v); }, x, y - R * 2.4, now);
@@ -861,6 +882,7 @@ function shot2d(x, y, a, kind, now) {
   disc(g, x, y, 14, '#ff3b3055');
   if (kind === 0) return duck(x, y, 10, Math.cos(a) > 0, false, now / 60);
   if (kind === 2) return bone(x, y, now / 90, 20);
+  if (kind === 7) return tagShot2d(g, x, y, now);
   g.save(); g.translate(x, y); g.rotate(kind === 1 ? a : now / 160);
   if (kind === 6) { g.rotate(-now / 160 + Math.sin(now / 120) * 0.3); sheet2d(19, 2); }
   if (kind === 5) { g.rotate(-now / 160); box(g, -15, -10, 30, 20, 2, '#fff4d6'); g.strokeStyle = '#c8782a'; g.lineWidth = 2; g.beginPath(); g.moveTo(-15, -10); g.lineTo(0, 1); g.lineTo(15, -10); g.stroke(); box(g, -8, 2, 18, 6, 1, '#d8302a'); }
@@ -941,7 +963,10 @@ function wrap(x, y, r, held) { // film étirable autour d'un zombie
 }
 // Mots affichés pendant un combat : coup paré, joueur absent à la réunion, cri d'Effrédéric.
 const SHOUT = { b: ['Bouclier !', 16, '#d9b3ff', 2.9], a: ['Absent !', 24, '#ff7a6a', 2], j: ['Un petit point rapide !', 24, '#ffffff', 2.9], k: ['Je suis à 80 %, voyez ça lundi !', 24, '#ffffff', 1.4],
+  cn: ['Batterie à plat !', 20, '#ff9a8a', 2.7], cs: ['Collé !', 20, '#ffe14d', 2.7], cb: ['BIP ! Butin repéré', 21, '#8fe6ff', 3.6], cg: ['', 20, '#ffe14d', 2.7], ck: ['Sonde scannée !', 21, '#6ff0a0', 3], cl: ['Libéré !', 21, '#bff3ff', 2.7], cw: ['SONNÉ ! Frappez !', 27, '#ffe14d', 3.6],
   ho: ['Validé !', 21, '#6ff0a0', 2.7], hn: ['Saisie refusée !', 25, '#ff7a6a', 2.7], hu: ['Heures manquantes !', 21, '#ff7a6a', 2.7], ha: ['SEMAINE INCOMPLÈTE !', 27, '#ff7a6a', 2.9] };
+const LASTS = { cn: 1.6, cs: 0.9, cb: 1.8, cg: 1.4, ck: 1.2, cl: 1.1, cw: 1.8 }, LOOT = ['Un donut !', 'Des post-it !', 'Batteries pleines !']; // durée d'affichage, et contenu des bonus du portique
+const shout = f => f[0] === 'cg' ? SHOUT.cg.with(0, LOOT[f[3]]) : SHOUT[f[0]];
 function effects(dt) {
   fx = fx.filter(q => (q.life -= dt) > 0);
   for (const { f, life } of fx) {
@@ -955,7 +980,7 @@ function effects(dt) {
     if (f[0] === 'h') { g.font = '800 18px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = '#6ff0a0'; const y = f[2] - 48 - (0.9 - life) * 30; g.strokeText('+' + f[3], f[1], y); g.fillText('+' + f[3], f[1], y); }
     if (f[0] === 't') { g.font = '800 20px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = '#ffcf3a'; const y = f[2] - 34 - (0.3 - life) * 40; g.strokeText('×3', f[1], y); g.fillText('×3', f[1], y); }
     if (f[0] === 'm') { g.font = '700 13px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#20262b'; g.fillStyle = '#fff'; const y = f[2] - 34 - (0.3 - life) * 40; g.strokeText('Illisible', f[1], y); g.fillText('Illisible', f[1], y); }
-    if (SHOUT[f[0]]) { const [t, size, c, up] = SHOUT[f[0]]; g.font = `800 ${size}px "Segoe UI",system-ui,sans-serif`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = c; g.strokeText(t, f[1], f[2] - up * 38); g.fillText(t, f[1], f[2] - up * 38); }
+    if (SHOUT[f[0]]) { const [t, size, c, up] = shout(f); g.font = `800 ${size}px "Segoe UI",system-ui,sans-serif`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = c; g.strokeText(t, f[1], f[2] - up * 38); g.fillText(t, f[1], f[2] - up * 38); }
     if (f[0] === 'q') { g.fillStyle = '#b9ffd5'; g.fillRect(f[1] - f[3], f[2] - f[3], f[3] * 2, f[3] * 2); }
   }
   g.globalAlpha = 1;
@@ -1086,11 +1111,14 @@ function frame(now) {
     const last = snaps.at(-1), free = isUltimate({ up: snaps.at(-1)?.P.get(me)?.[9] ?? [] }, 'shoes'), lorry = last?.gag?.[0] === GAG.lorry && last.gag[4] ? [lorryBox(last.gag[1], last.gag[2])] : []; // baskets au maximum : on traverse le mobilier
     const solid = [...free ? [] : solids(map, last?.fr), ...lorry], [off, belt] = last?.bt ?? [0, 0], since = clamp((now - lag - mine.seen) / 1000, 0, 0.15), boxes = belt ? crates(off + belt * since) : [];
     const loose = snaps.at(-1)?.P.get(me)?.[13], go = loose ? { x: 0, y: 0 } : dir; // emporté ou en glissade : on suit l'hôte de près
-    for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); moveCircle(mine, go.x * mine.speed * t, go.y * mine.speed * t, PLAYER.r, solid); if (belt && !(loose === 1 || loose === 2)) carry(mine, PLAYER.r, belt, boxes, t, solid); }
+    for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); if (last?.cd) { // sol verglacé : même inertie que chez l'hôte
+      const hold = 1 - Math.exp(-grip(mine, last.cd[4][0] !== 2) * t); if (loose > 3) mine.vx = mine.vy = 0;
+      mine.vx += (dir.x * mine.speed - mine.vx) * hold; mine.vy += (dir.y * mine.speed - mine.vy) * hold; if (loose !== 4 && loose !== 5) moveCircle(mine, mine.vx * t, mine.vy * t, PLAYER.r, solid);
+    } else moveCircle(mine, go.x * mine.speed * t, go.y * mine.speed * t, PLAYER.r, solid); if (belt && !(loose === 1 || loose === 2)) carry(mine, PLAYER.r, belt, boxes, t, solid); }
     if (!free && last?.ft) bump(mine, PLAYER.r, last.z.filter(e => e[3] === BONE).map(e => ({ x: e[1], y: e[2] })), (o, dx, dy, r) => moveCircle(o, dx, dy, r, solid));
     // La position de l'hôte est prolongée jusqu'à maintenant : sans cela, elle avance par bonds et la caméra tremble.
-    const pull = 1 - Math.exp(-real * (loose ? 14 : dir.x || dir.y ? 2 : 8)), age = since, to = { x: mine.sx, y: mine.sy };
-    moveCircle(to, go.x * mine.speed * age, go.y * mine.speed * age, PLAYER.r, solid);
+    const pull = 1 - Math.exp(-real * (loose ? 14 : dir.x || dir.y ? 2 : last?.cd ? 4 : 8)), age = since, to = { x: mine.sx, y: mine.sy };
+    if (last?.cd) moveCircle(to, loose > 3 ? 0 : mine.vx * age, loose > 3 ? 0 : mine.vy * age, PLAYER.r, solid); else moveCircle(to, go.x * mine.speed * age, go.y * mine.speed * age, PLAYER.r, solid);
     if (belt && !(loose === 1 || loose === 2)) carry(to, PLAYER.r, belt, boxes, age, solid);
     mine.x += (to.x - mine.x) * pull; mine.y += (to.y - mine.y) * pull;
   }
@@ -1099,7 +1127,7 @@ function frame(now) {
   while (i > 0 && snaps[i - 1].at > at) i--;
   const b = snaps[i], a = snaps[i - 1] ?? b, k = b && b !== a ? clamp((at - a.at) / (b.at - a.at), 0, 1) : 1;
 
-  const told = joined && phase === 'play' && snaps.at(-1)?.intro; if (told) return frameTale(clamp((now - lag) / 1000 - told[0] * TICK, 0, TALES[map].time), W, H, dpr);
+  const told = joined && phase === 'play' && snaps.at(-1)?.intro && TALES[map]; if (told) return frameTale(clamp((now - lag) / 1000 - snaps.at(-1).intro[0] * TICK, 0, TALES[map].time), W, H, dpr);
 
   // Un joueur à terre suit un collègue encore debout.
   let eye = mine ?? { x: WORLD.w / 2, y: WORLD.h / 2 };
@@ -1128,13 +1156,15 @@ function frame(now) {
   if (b.ft?.[2]) meeting2d(b.ft[2], now);
   if (b.ft?.[5]) desks2d(b.ft[5], now);
   if (ev) eventGround(ev, now);
+  const wind = b.ft?.[6]?.[1], area = { x: -ox, y: -oy, w: vw, h: vh }; melted = b.ft?.[6]?.[0] ?? 0;
+  if (b.cd) { coldGround2d(g, b.cd, now, wind); list0.push(...coldThings2d(g, b.cd, now, (x, y, type) => common2d(x, y, 20, type, 0, type !== 1))); }
   for (const f of b.fr ?? []) fallen2d(f, b.gag);
   if (b.bt) belts2d(beltNow(a.bt, b.bt, k));
   const ride = rideNow(a.v, b.v, k); if (ride) ride2d(ride, now);
   if (b.gag) b.gag[0] > GAG.coffee ? depotGag2d(b.gag, now, false) : gag2d(b.gag, now);
   for (const d of devices) floorDevice(d, now);
   for (const q of b.w) { // zones dangereuses annoncées
-    const f = clamp(1 - q[4] / 1.6, 0, 1);
+    const f = clamp(1 - q[4] / 1.6, 0, 1); if (q[5]) list0.push([WORLD.h * 2, () => burning2d(g, q, now)]);
     g.fillStyle = '#ff3b3033'; g.beginPath(); g.arc(q[1], q[2], q[3], 0, 7); g.fill();
     g.fillStyle = '#ff3b3055'; g.beginPath(); g.arc(q[1], q[2], q[3] * f, 0, 7); g.fill();
     g.strokeStyle = '#ff3b30'; g.lineWidth = 3; g.beginPath(); g.arc(q[1], q[2], q[3], 0, 7); g.stroke();
@@ -1175,6 +1205,7 @@ function frame(now) {
       if (e[3] === GIANT) return giant2d(x, y, r, target > x, now, e);
       if (e[3] > DUCK) staff2d(x, y, r, e, now, target > x); else
       common2d(x, y, r, e[3], now / 130 + e[0], target > x);
+      if (e[5] === 11) iceBlock2d(g, x, y, r, 0);
       if (e[5] === 2 || e[5] === 3) wrap(x, y, r, e[5] === 2);
       if (e[4] < 100) { box(g, x - r, y - r * 1.8, r * 2, 4, 1, '#0008'); box(g, x - r, y - r * 1.8, r * 2 * e[4] / 100, 4, 1, '#ff6b57'); }
     }]);
@@ -1201,6 +1232,7 @@ function frame(now) {
         if (p[10] === -2) { g.strokeStyle = '#ffe14d'; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 2, 30, 0, 7); g.stroke(); disc(g, x, y - 2, 30, '#ffe14d33'); }
         g.strokeStyle = r?.color ?? '#fff'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 15, 20, 9, 0, 0, 7); g.stroke();
         employee2d(x, y, PLAYER.r, r?.color ?? '#999', r?.job ?? 0, moving ? now / 75 : 0, Math.cos(p[5]) >= 0);
+        if (p[17] >= 0) iceBlock2d(g, x, y, PLAYER.r, p[17]);
         if (p[13] === 3) wrap(x, y, PLAYER.r, true);
         if (p[14]) pet2d(p[0], x, y, now);
         if (p[9][UP.gun]) { g.save(); g.translate(x, y + 2); g.rotate(p[5]); box(g, 10, -4, 17, 7, 2, '#c8402f'); box(g, 12, 1, 5, 9, 2, '#8f2a1d'); disc(g, 17, -5, 4, '#f6f3e8'); g.restore(); }
@@ -1228,6 +1260,7 @@ function frame(now) {
   }
   list.sort((m, n) => m[0] - n[0]).forEach(e => e[1]());
   if (b.gag?.[0] > GAG.coffee) depotGag2d(b.gag, now, true);
+  if (b.cd) coldAir2d(g, b.cd, now, wind, area);
   for (const e of b.b) {
     const [x, y] = lerpMap(a.B, [0, e], k, e[0]);
     g.save(); g.translate(x, y); g.rotate(e[4] === 2 ? now / 70 : e[3]);
@@ -1255,12 +1288,14 @@ function frame(now) {
   if (far && b.ft?.[0] !== TIP.holo) pointer(far[1], far[2], BOSSES[b.boss[0]].color, eye, ox, oy, vw, vh); // pas pendant l'illusion : elle le trahirait
   if (b.ft?.[2]) { const [x, y] = b.ft[2]; pointer(x, y, '#3b8bff', eye, ox, oy, vw, vh); g.font = '800 44px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = '#20262b'; g.fillStyle = '#fff'; const left = snaps.at(-1).ft?.[1] ?? 0; g.strokeText(left, x, y + 14); g.fillText(left, x, y + 14); }
   twinkle(b.g, (x, y) => [x, y], 1, now, (x, y, c) => pointer(x, y, c, eye, ox, oy, vw, vh));
+  if (b.cd) coldMarks(g, { cd: b.cd, me, now, q: 1, players: b.p.map(p => { const [x, y] = p[0] === me && mine?.alive ? [mine.x, mine.y] : lerpMap(a.P, [0, p], k, p[0]); return { id: p[0], x, y, p }; }), to: (x, y, h) => [x, y - h * 24], at: o => [o.x, o.y - 26], arrow: (x, y, c) => pointer(x, y, c, eye, ox, oy, vw, vh) });
   tasks(b.ft, b.p.filter(p => p[4]).map(p => { const [x, y] = lerpMap(a.P, [0, p], k, p[0]); return p[0] === me && mine?.alive ? { id: me, x: mine.x, y: mine.y } : { id: p[0], x, y }; }), (x, y, h) => [x, y - h * 18], 1, (x, y, c) => pointer(x, y, c, eye, ox, oy, vw, vh));
   for (const e of b.h) { const [x, y] = lerpMap(a.H, [0, e], k, e[0]); shot2d(x, y, e[3], e[4], now); }
   rings = rings.filter(q => (q.life -= dt) > 0);
   for (const q of rings) {
     const f = 1 - q.life / 0.35;
     if (q.danger === 4) { const f = 1 - q.life / 0.35; g.strokeStyle = '#ffe14d'; g.globalAlpha = 1 - f; for (const w of [1, 0.78, 0.56]) { g.lineWidth = 9 * w; g.beginPath(); g.arc(q.x, q.y, q.r * f * w, 0, 7); g.stroke(); } g.globalAlpha = 1; continue; }
+    if (q.danger === 6) { g.globalAlpha = 1 - f; disc(g, q.x, q.y, q.r * (0.4 + 0.6 * f), '#bfeeff88'); g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(q.x, q.y, q.r * (0.4 + 0.6 * f), 0, 7); g.stroke(); for (let j = 0; j < 9; j++) { const t = j * 0.7 + q.x, d = q.r * (0.3 + f); g.save(); g.translate(q.x + Math.cos(t) * d, q.y + Math.sin(t) * d); g.rotate(t + f * 6); box(g, -7, -6, 14, 12, 2, '#d6f6ff'); g.restore(); } g.globalAlpha = 1; continue; }
     if (q.danger === 5) { g.globalAlpha = 1 - f; g.strokeStyle = '#fff'; g.lineWidth = 9; g.beginPath(); g.arc(q.x, q.y, q.r * (1 + f * 0.5), 0, 7); g.stroke(); g.globalAlpha = 1; continue; }
     if (q.danger === 3) { // éclat : étiquette explosive ou film qui éclate
       g.globalAlpha = (1 - f) * 0.7; disc(g, q.x, q.y, q.r * (0.35 + 0.65 * f), '#ffe9a8'); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(q.x, q.y, q.r * (0.35 + 0.65 * f), 0, 7); g.stroke();
@@ -1297,7 +1332,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; }
   const at = (m, e) => lerpMap(m, [0, e], k, e[0]), ev = b?.ev?.[0] === EVENT.drill ? b.ev.with(7, fireNow(a.ev, b.ev, k)) : b?.ev, offline = ev?.[0] === EVENT.wifi;
   const dev = b ? b.d.map(d => [d[0], ...at(a.D, d), ...d.slice(3)]) : [], orbit = !b || picking || paused || b === a || b.orbit < a.orbit ? b?.orbit ?? 0 : a.orbit + (b.orbit - a.orbit) * k;
-  const { team, heads } = world.draw({ W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1] }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, ft: b?.ft && [b.ft[0], b.ft[1], b.ft[2], areaNow(a.ft, b.ft, k), b.ft[4], b.ft[5]], ride: rideNow(a?.v, b?.v, k), gag: b?.gag, belt: beltNow(a?.bt, b?.bt, k), fallen: b?.fr ?? [], fx, rings, parts });
+  const { team, heads } = world.draw({ W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1] }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, cd: b?.cd, ft: b?.ft && [b.ft[0], b.ft[1], b.ft[2], areaNow(a.ft, b.ft, k), b.ft[4], b.ft[5], b.ft[6]], ride: rideNow(a?.v, b?.v, k), gag: b?.gag, belt: beltNow(a?.bt, b?.bt, k), fallen: b?.fr ?? [], fx, rings, parts });
   if (!b) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineJoin = 'round';
   const to = world.project, u = world.unit, q = clamp(u / 34, 0.72, 1.35); // u : pixels par unité 3D
@@ -1330,7 +1365,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
     g.globalAlpha = Math.min(1, life / 0.2);
     if (f[0] === 'h') { const [x, y] = to(f[1], f[2], 2.9 + (0.9 - life)); text('+' + f[3], x, y, 21, '#6ff0a0', 800); }
     if (f[0] === 't') { const [x, y] = to(f[1], f[2], 2.5 + (0.3 - life) * 2); text('×3', x, y, 20, '#ffcf3a', 800); }
-    if (SHOUT[f[0]]) { const [t, size, c, up] = SHOUT[f[0]], [x, y] = to(f[1], f[2], up * (f[0] === 'a' ? 1.3 : f[0][0] === 'h' && f[0] !== 'ha' ? 1.95 : 2.6)); const wide = f[0] === 'j' || f[0] === 'k' || f[0] === 'ha' ? 330 * q : 0; text(t, wide ? clamp(x, wide, W - wide) : x, wide ? clamp(y, 190, H - 60) : y, size, c, 800); }
+    if (SHOUT[f[0]]) { const [t, size, c, up] = shout(f), [x, y] = to(f[1], f[2], up * (f[0] === 'a' ? 1.3 : f[0][0] === 'h' && f[0] !== 'ha' ? 1.95 : 2.6)); const wide = f[0] === 'j' || f[0] === 'k' || f[0] === 'ha' ? 330 * q : 0; text(t, wide ? clamp(x, wide, W - wide) : x, wide ? clamp(y, 190, H - 60) : y, size, c, 800); }
     if (f[0] === 'm') { const [x, y] = to(f[1], f[2], 2.4 + (0.3 - life) * 2); text('Illisible', x, y, 12, '#e6ecf5'); }
   }
   for (const r of rings) if (r.danger === 0) { const [x, y] = to(r.x, r.y, 2.2); g.save(); g.globalAlpha = Math.min(1, r.life / 0.2); g.translate(x, y); g.rotate(-0.16); text('NON CONFORME', 0, 0, 23, '#ff5a70', 800); g.restore(); }
@@ -1341,6 +1376,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
   if (far && b.ft?.[0] !== TIP.holo) arrow(far[1], far[2], BOSSES[b.boss[0]].color);
   if (b.ft?.[2]) { const [x, y] = b.ft[2], [u0, v0] = to(x, y, 0.2); arrow(x, y, '#3b8bff'); text(snaps.at(-1).ft?.[1] ?? 0, u0, v0 + 16 * q, 52, '#fff', 800); }
   twinkle(b.g, to, q, now, arrow);
+  if (b.cd) coldMarks(g, { cd: b.cd, me, now, q, players: team.map(({ p, x, y }) => ({ id: p[0], x, y, p })), to, at: o => { const [x, y] = to(o.x, o.y, 2.75); return [x, y + 15 * q]; }, arrow });
   tasks(b.ft, team.filter(o => o.p[4]).map(({ p, x, y }) => ({ id: p[0], x, y })), to, q, arrow);
   if (still && now - still > 250) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-over'; g.drawImage($('gl'), 0, 0, cv.width, cv.height); g.globalCompositeOperation = 'source-over';

@@ -25,6 +25,7 @@ const ICONS = {
   passive: `<path d="M32 5 56 30H42v27H22V30H8z" fill="#fff" stroke="none"/>`,
   heal: `<path d="M23 6h18v17h17v18H41v17H23V41H6V23h17z" fill="#fff" stroke="none"/>`,
   // Événements surprises, dans l'ordre de src/events.js
+  chain: `<path d="M24 8a8 8 0 0 1 16 0v28a15 15 0 1 1-16 0z" fill="#fff"/><path d="M28 26h8v14a9 9 0 1 1-8 0z" fill="#d8302a" stroke="none"/><path d="M42 14h9M42 22h6M42 30h9"/><path d="M10 9v18M2 13l16 10M18 13 2 23" stroke="#1f8fe6" stroke-width="3.5"/>`,
   event0: `<g fill="none" stroke-width="6"><path d="M8 26c13-13 35-13 48 0M17 36c8-8 22-8 30 0"/></g><circle cx="32" cy="47" r="5" fill="#20262b"/><path d="M10 54 54 10" stroke="#fff" stroke-width="11"/><path d="M10 54 54 10" stroke="#d8302a" stroke-width="6"/>`,
   event1: `<path d="M32 5a19 19 0 0 1 11 34c-3 3-4 5-4 8H25c0-3-1-5-4-8A19 19 0 0 1 32 5z" fill="#5c6780"/><path d="M25 47h14v7a4 4 0 0 1-4 4h-6a4 4 0 0 1-4-4z" fill="#c9ced1"/><path d="M34 13 26 27h8l-3 12 10-16h-8z" fill="#ffd21f"/>`,
   event2: `<rect x="9" y="9" width="46" height="50" rx="4" fill="#a9753c"/><path d="M15 16h34v37H15z" fill="#fff"/><rect x="22" y="4" width="20" height="10" rx="3" fill="#c9ced1"/><path d="M20 26l3 3 5-6M20 38l3 3 5-6" fill="none" stroke="#2f9e5b" stroke-width="4"/><path d="M34 27h10M34 39h10" stroke-width="3"/>`,

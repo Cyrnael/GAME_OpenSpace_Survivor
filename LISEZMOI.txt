@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.13.3 (essai)
+OPEN SPACE SURVIVOR : version 0.14.0 (essai)
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -27,6 +27,11 @@ Ramassez les post-it pour faire monter l'équipe de niveau. À chaque niveau, le
 jeu se met en pause et chacun choisit une amélioration (clic, ou touches 1 à 3).
 Il y a 15 armes, et chacun peut en porter 4 : essayez d'être complémentaires.
 À son dernier niveau (carte dorée), chaque arme et chaque bonus passif débloque un pouvoir.
+Trois cartes : l'open space, l'entrepôt et la chambre froide. Dans la chambre
+froide, le sol glisse et le froid vide ta batterie (barre bleue sous ta vie) :
+à plat, tes armes ralentissent. Recharge-la aux bornes vertes. Les étiquettes au
+sol collent, les portiques révèlent un bonus mais attirent les zombies, et la
+grosse imprimante réchauffe et soigne, jusqu'à ce qu'elle s'emballe.
 Les donuts lâchés par les zombies rendent 30 points de santé et restent 1 minute.
 Pour relever un collègue à terre, restez 2 à 3 secondes à côté de lui.
 Au bout d'une minute à terre, un joueur meurt pour le reste de la partie. Chaque

@@ -98,7 +98,7 @@ export class Room {
     if (this.game.phase === 'play' || (!this.solo && !joined.every(m => m.ready))) return;
     for (const m of joined) m.ready = false;
     this.game.start();
-    if (this.story && !this.told.has(this.game.map)) this.intro = { from: this.ticks, skip: new Set() };
+    if (this.story && TALES[this.game.map] && !this.told.has(this.game.map)) this.intro = { from: this.ticks, skip: new Set() };
     this.told.add(this.game.map); // une seule fois par carte : « Rejouer » repart directement
     this.roster();
   }

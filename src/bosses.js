@@ -1,8 +1,9 @@
 // Les boss, dans l'ordre : un toutes les 3 vagues. Battre le dernier termine la partie.
 // line : sa phrase quand il arrive ; last : ses derniers mots.
 export const BOSS_EVERY = 3;
-// Le dernier de la liste est hors série : il surgit rarement, dans l'open space seulement (GRYZZLY).
-export const FINAL = 4, RARE = 5;
+// Après FINAL, les boss hors série : ils surgissent rarement, chacun sur sa carte (RARES, dans l'ordre des cartes ; 0 : aucun).
+export const FINAL = 4, RARE = 5, YETI = 6;
+export const RARES = [RARE, 0, YETI];
 export const BOSSES = [
   { name: 'Bruno COIN-COIN', title: 'Responsable Technique', line: 'Qui a touché à mes canards ?', last: 'Je suis… canné.',
     r: 36, speed: 72, hp: 360, dmg: 14, color: '#e8b820', shot: 0, attacks: [['fan', 2], ['ducks', 2.6], ['fan', 2]] },
@@ -18,4 +19,6 @@ export const BOSSES = [
     phases: [[['zones', 2.6], ['ring', 2.4], ['dash', 2.2]], [['zones', 4], ['fan', 3.4]], [['ring', 1.9], ['dash', 2.1], ['zones', 1.8], ['summon', 2.4], ['fan', 1.6]]] },
   { name: 'Gryzzly', title: 'Feuilles de temps', line: 'Il me manque 0,25 h sur ton mardi !', last: 'Je vais hiberner… Le Maître du Temps, lui, ne dort jamais. Il se vengera !',
     r: 45, speed: 74, hp: 0, dmg: 15, color: '#9c86ff', shot: 6, attacks: [['hours', 2.2], ['fan', 1.8], ['dash', 2.1], ['ring', 2.2], ['fan', 1.8]] },
+  { name: 'Le YÉTIQUETTE', title: 'Conservation à −18 °C', line: 'Vous allez être étiquetés… et congelés !', last: 'Rupture… de la chaîne… du froid…',
+    r: 45, speed: 72, hp: 0, dmg: 15, color: '#7fdcff', shot: 7, attacks: [['tags', 2], ['slide', 2.4], ['tags', 1.8], ['blizzard', 1.8], ['slide', 2.4], ['tags', 1.8]] },
 ];

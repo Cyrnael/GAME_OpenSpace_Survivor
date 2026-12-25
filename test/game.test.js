@@ -50,7 +50,7 @@ test('les zombies contournent les meubles et atteignent un joueur', () => {
     g.toSpawn = 0; g.waveLeft = 1e9;
     g.zombies = [{ id: 1, type: 0, x: f.x + f.w / 2, y: Math.max(20, f.y - 90), hp: 20, max: 20, cool: 0 }];
     for (let i = 0; i < 30 * 15; i++) g.step(1 / 30);
-    expect(p.hp).toBeLessThan(PLAYER.hp);
+    expect(p.stats.taken).toBeGreaterThan(0); // l’imprimante de la chambre froide peut l’avoir soigné depuis
   }
 });
 

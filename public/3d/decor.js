@@ -1,10 +1,10 @@
-// Les deux cartes en relief : murs, meubles et objets, fondus en une seule géométrie par carte.
+// Les trois cartes en relief : murs, meubles et objets, fondus en une seule géométrie par carte.
 import { LANES, DOCKS } from '../../src/maps.js';
 import { TRACKS, PORTS, BELT, under } from '../../src/belts.js';
 import { PORT, CRATE } from '../../src/story-depot.js';
 import * as T from 'three';
 import { Kit } from './kit.js';
-import { mug } from './people.js';
+import { mug, COLD_TAG } from './people.js';
 import { WORLD } from '../../src/shared.js';
 
 export const U = 40; // une unité 3D = 40 points du jeu
@@ -23,6 +23,7 @@ const carpet = () => paint(512, 512, g => {
   speckle(g, 512, 512, 22000); g.strokeStyle = '#2b3b5030'; g.lineWidth = 3; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256);
 }, [WORLD.w / 160, WORLD.h / 160]);
 const lawn = () => paint(256, 256, g => { g.fillStyle = '#6fae5c'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 5000; i++) { g.fillStyle = rnd() > 0.5 ? '#86c46e55' : '#4f8f4655'; g.fillRect(rnd() * 256, rnd() * 256, 2, 5); } }, [28, 24]);
+const drift = () => paint(256, 256, g => { g.fillStyle = '#e8f1f6'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 900; i++) { g.fillStyle = rnd() > 0.5 ? '#ffffff88' : '#c3d8e455'; g.fillRect(rnd() * 256, rnd() * 256, 6, 3); } }, [28, 24]);
 const parquet = () => paint(880, 560, g => { for (let r = 0; r < 14; r++) for (let k = -1; k < 7; k++) { g.fillStyle = `hsl(${27 + rnd() * 5} ${44 + rnd() * 9}% ${50 + rnd() * 12}%)`; g.fillRect(k * 150 + r % 3 * 50, r * 40, 148, 38.5); } });
 
 // --- Petits objets ----------------------------------------------------------
@@ -80,6 +81,35 @@ const MAKE = {
       u += cw + 0.12;
     }
   },
+  frozen(k, w, d) { // rack givré : acier clair, bacs et cartons bleutés, neige dessus et stalactites
+    if (d > w) return void k.at(0, 0, 0, m => MAKE.frozen(m, d, w), [0, Math.PI / 2, 0]);
+    for (let i = 0; i <= 4; i++) for (const s of [-1, 1]) k.box(0.14, 2.3, 0.14, '#4f7ba0', -w / 2 + 0.07 + i * (w - 0.14) / 4, 1.15, s * (d / 2 - 0.07));
+    for (const y of [0.12, 1.12, 2.2]) { for (const s of [-1, 1]) k.box(w, 0.14, 0.08, '#8fb9d6', 0, y, s * (d / 2 - 0.05)); k.box(w - 0.2, 0.05, d - 0.2, '#dbe9f2', 0, y + 0.06, 0); }
+    for (const y of [0.21, 1.21]) for (let u = -w / 2 + 0.25, i = Math.floor(rnd() * 9); u < w / 2 - 0.8; i++) {
+      const cw = 0.7 + i * 17 % 7 / 10, ch = 0.42 + i * 11 % 4 / 10; if (i % 9 !== 4 && u + cw < w / 2 - 0.1) {
+        const c = ['#cfe6f4', '#3f8fc9', '#ffffff', '#c7a67c', '#8fd0ea'][i % 5], x = u + cw / 2; k.box(cw, ch, d - 0.55, c, x, y + ch / 2, 0).box(cw * 0.34, 0.16, 0.02, '#ffffff', x + cw * 0.15, y + ch * 0.5, d / 2 - 0.265).box(cw * 0.34, 0.045, 0.022, '#1f6fd6', x + cw * 0.15, y + ch * 0.5 + 0.055, d / 2 - 0.262).box(cw + 0.02, 0.06, d - 0.53, '#ffffff', x, y + ch, 0);
+      } u += cw + 0.12;
+    }
+    for (let u = -w / 2 + 0.3, i = 0; u < w / 2 - 0.1; u += 0.62, i++) k.blob(0.42, 9, i % 4 ? '#ffffff' : '#e3f1fa', u, 2.25, (i % 3 - 1) * 0.36, { scale: [1.3, 0.2 + i % 3 * 0.06, 1.35 + i % 2 * 0.4] }); // neige tassée
+    for (let u = -w / 2 + 0.12, i = 0; u < w / 2; u += 0.24, i++) for (const [y, s] of [[2.14, 1], [1.06, 1], [2.14, -1]]) { const l = 0.14 + (i * 7 + y * 5 | 0) % 5 * 0.07; k.cone(0.042, l, '#c9f0ff', u, y - l / 2, s * (d / 2 - 0.02), { rot: [Math.PI, 0, 0], glow: i % 3 === 0 }); }
+  },
+  ice(k) { // socle de neige ; le bloc de glace et son zombie sont animés (world.js)
+    for (let i = 0; i < 9; i++) { const a = i * 0.7; k.blob(0.34, 8, i % 2 ? '#ffffff' : '#dff0fa', Math.cos(a) * 0.72, 0.03, Math.sin(a) * 0.72, { scale: [1.3, 0.5, 1] }); }
+  },
+  station(k) { // borne de recharge : trois PDA sur leur socle, éclair vert
+    k.soft(1.4, 0.24, 1.2, '#2b3a48', 0, 0.12, 0, 0.05).soft(1.2, 1.25, 0.7, '#eef4f8', 0, 0.78, -0.1, 0.08).box(1.22, 0.12, 0.72, '#2fbf71', 0, 1.34, -0.1);
+    for (const u of [-0.36, 0, 0.36]) k.at(u, 0.86, 0.3, p => p.soft(0.27, 0.5, 0.1, '#20262b', 0, 0, 0, 0.03).box(0.2, 0.26, 0.02, '#58f09a', 0, 0.07, 0.055, { glow: true }), [-0.2, 0, 0]);
+    k.box(1.15, 0.1, 0.35, '#2b3a48', 0, 0.56, 0.3).tube(0.05, 0.05, 0.8, '#7d8a92', 0, 1.75, -0.1).soft(0.8, 0.8, 0.16, '#17834a', 0, 2.3, -0.1, 0.1);
+    k.at(0, 2.3, 0.06, b => b.cone(0.17, 0.5, '#f4ff7a', 0.05, 0.16, 0, { rot: [0, 0, -0.4], glow: true, scale: [1, 1, 0.2] }).cone(0.17, 0.5, '#f4ff7a', -0.05, -0.16, 0, { rot: [0, 0, Math.PI - 0.4], glow: true, scale: [1, 1, 0.2] }), [-0.35, 0, 0]);
+  },
+  thermal(k, w, d) { // imprimante thermique géante : tête chauffante, voyants, et sa longue étiquette sortie vers l'avant
+    k.soft(w, 1.5, d, '#39434d', 0, 0.75, 0, 0.12).soft(w + 0.06, 0.2, d + 0.06, '#ff8a1e', 0, 1.38, 0, 0.06).soft(w - 0.3, 1.1, d - 0.5, '#e9eef2', 0, 1.95, -0.12, 0.16).box(w - 1.4, 0.3, 0.1, '#ffb03a', -0.35, 0.78, d / 2 + 0.01, { glow: true }).box(w - 1.2, 0.08, 0.3, '#20262b', -0.35, 1, d / 2 + 0.08).box(w - 1.2, 0.08, 0.3, '#20262b', -0.35, 0.56, d / 2 + 0.08);
+    for (let i = 0; i < 7; i++) k.box(0.34, 0.06, d - 0.9, i % 2 ? '#ff6a1a' : '#ffa53a', -w / 2 + 0.85 + i * 0.55, 2.5, -0.12, { glow: true }).box(0.1, 0.12, d - 0.7, '#59656f', -w / 2 + 0.58 + i * 0.55, 2.52, -0.12); // grille brûlante
+    k.soft(0.8, 0.62, 0.1, '#14202b', w / 2 - 0.75, 1.92, d / 2 - 0.35, 0.03).box(0.66, 0.48, 0.02, '#ffcf5a', w / 2 - 0.75, 1.92, d / 2 - 0.29, { glow: true }).box(0.12, 0.3, 0.02, '#d8302a', w / 2 - 0.75, 1.96, d / 2 - 0.275).tube(0.1, 0.1, 0.02, '#d8302a', w / 2 - 0.75, 1.8, d / 2 - 0.275, { rot: [1.57, 0, 0] });
+    for (const [i, c] of ['#4bf08a', '#ffd23f', '#ff4a3a'].entries()) k.ball(0.09, c, w / 2 - 0.45, 0.45 + i * 0.28, d / 2 + 0.02, { glow: true });
+    for (const s of [-1, 1]) k.tube(0.62, 0.62, 0.12, '#fbf8ee', s * (w / 2 + 0.04), 1.95, -0.12, { rot: [0, 0, 1.57] }).tube(0.24, 0.24, 0.16, '#b98a4a', s * (w / 2 + 0.05), 1.95, -0.12, { rot: [0, 0, 1.57] });
+    k.box(w - 1.7, 0.03, 0.55, '#ffffff', -0.35, 0.5, d / 2 + 0.3, { rot: [0.95, 0, 0] });
+  },
   wrapper(k) { // filmeuse : socle, plateau et palette déjà à moitié emballée
     k.soft(2.1, 0.22, 2.1, '#39434a', 0, 0.11, 0, 0.05).tube(0.95, 0.95, 0.1, '#8d989e', 0, 0.27, 0); carton(k, -0.24, 0.32, -0.2, 0.62, 0.6, 0.6); carton(k, 0.26, 0.32, 0.18, 0.62, 0.6, 0.6, 1); carton(k, 0, 0.92, 0, 0.7, 0.5, 0.65, 2);
     for (let i = 0; i < 3; i++) k.tube(0.66, 0.68, 0.1, '#dff6ff', 0, 0.5 + i * 0.3, 0, { rot: [0.06, i, 0.05] }); k.box(0.3, 0.5, 0.3, '#f2c21f', 0.85, 0.5, 0.85).box(0.2, 0.12, 0.04, '#49e08a', 0.85, 0.62, 1.01, { glow: true });
@@ -134,9 +164,30 @@ function walls(k, office) {
   }
 }
 
+// Chambre froide : panneaux isolants, groupes de froid qui soufflent, portes coulissantes, givre partout.
+function coldWalls(k) {
+  const c = '#e2edf4', trim = '#2f86c4', base = '#a9cfe4';
+  k.box(W + 1, 3.4, 0.5, c, W / 2, 1.7, -0.25).box(W + 1, 0.4, 0.56, base, W / 2, 0.2, -0.25).box(W + 1, 0.14, 0.62, trim, W / 2, 3.42, -0.25);
+  for (const x of [-0.25, W + 0.25]) k.box(0.5, 2, H + 1, c, x, 1, H / 2).box(0.62, 0.14, H + 1, trim, x, 2.04, H / 2).box(0.56, 0.4, H + 1, base, x, 0.2, H / 2);
+  k.box(W + 1, 0.5, 0.5, c, W / 2, 0.25, H + 0.25).box(W + 1, 0.1, 0.6, trim, W / 2, 0.54, H + 0.25);
+  for (let x = 2; x < W; x += 2) k.box(0.04, 3, 0.02, '#b9cfdc', x, 1.8, 0.02);
+  for (const x of [8, 22, 38, 52]) { // évaporateurs et leurs ventilateurs
+    k.soft(5, 1, 0.8, '#c9d7e0', x, 2.75, 0.4, 0.06); for (const u of [-1.6, 0, 1.6]) k.tube(0.4, 0.4, 0.06, '#24384a', x + u, 2.75, 0.82, { rot: [1.57, 0, 0] }).box(0.7, 0.1, 0.02, '#8fb0c4', x + u, 2.75, 0.86, { rot: [0, 0, u + 0.4] }).box(0.7, 0.1, 0.02, '#8fb0c4', x + u, 2.75, 0.86, { rot: [0, 0, u + 1.97] });
+    for (let i = 0; i < 16; i++) { const l = 0.2 + i * 7 % 5 * 0.1; k.cone(0.055, l, '#c9f0ff', x - 2.3 + i * 0.306, 2.25 - l / 2, 0.55, { rot: [Math.PI, 0, 0], glow: i % 3 === 0 }); }
+  }
+  for (const x of [15, 45]) { // porte isotherme et panneau « −18 °C »
+    k.box(3.6, 2.6, 0.16, '#f6fafc', x, 1.3, 0.06).box(3.8, 0.16, 0.24, trim, x, 2.68, 0.08).box(0.14, 1, 0.14, '#59707f', x + 1.4, 1.3, 0.2); for (let j = 0; j < 9; j++) k.box(0.4, 0.2, 0.02, j % 2 ? '#20262b' : '#f2c21f', x - 1.6 + j * 0.4, 0.14, 0.15);
+    COLD_TAG(k, x - 0.2, 1.65, 0.16, [0, 0, 0], 4.4);
+  }
+  for (let i = 0; i < 60; i++) { const x = rnd() * W; k.blob(0.4, 7, i % 3 ? '#ffffff' : '#dff0fa', x, 0.03, 0.12 + rnd() * 0.2, { scale: [1 + rnd() * 1.6, 0.4 + rnd() * 0.5, 0.8] }); }
+  for (let i = 0; i < 40; i++) for (const x of [0.1, W - 0.1]) k.blob(0.4, 7, i % 3 ? '#ffffff' : '#dff0fa', x, 0.03, rnd() * H, { scale: [0.8, 0.4 + rnd() * 0.5, 1 + rnd() * 1.6] });
+  for (let x = 0.2, i = 0; x < W; x += 0.45, i++) if (i % 5) { const l = 0.12 + i * 11 % 6 * 0.05; k.cone(0.045, l, '#c9f0ff', x, 3.34 - l / 2, 0.06, { rot: [Math.PI, 0, 0] }); }
+}
+
 // Dehors : ce qu'on voit derrière les murs quand on les longe. Rien de haut juste au sud, pour ne pas cacher les joueurs.
-const tree = (k, x, z, s = 1) => k.at(x, 0, z, t => { t.tube(0.22, 0.3, 1.6, '#7a5236', 0, 0.8, 0); for (const [u, h, v, q, c] of [[0, 2.3, 0, 3.4, '#3f9a55'], [0.6, 1.9, 0.4, 2.4, '#57b566'], [-0.6, 2, 0.2, 2.5, '#348a4b'], [0.1, 3, -0.1, 2.3, '#6cc777']]) t.ball(0.35, c, u, h, v, { scale: [q, q * 0.85, q] }); }, [0, x * 1.7, 0], s);
-const bush = (k, x, z) => { for (let i = 0; i < 3; i++) k.ball(0.31, ['#3f9a55', '#57b566', '#348a4b'][i], x + (i - 1) * 0.55, 0.3, z + i % 2 * 0.2, { scale: [1.6, 1.4, 1.5] }); };
+let snow = false; // arbres et buissons enneigés autour de la chambre froide
+const tree = (k, x, z, s = 1) => k.at(x, 0, z, t => { t.tube(0.22, 0.3, 1.6, '#7a5236', 0, 0.8, 0); for (const [u, h, v, q, c] of [[0, 2.3, 0, 3.4, '#3f9a55'], [0.6, 1.9, 0.4, 2.4, '#57b566'], [-0.6, 2, 0.2, 2.5, '#348a4b'], [0.1, 3, -0.1, 2.3, '#6cc777']]) t.ball(0.35, snow ? (c > '#5' ? '#ffffff' : '#d3e6f0') : c, u, h, v, { scale: [q, q * 0.85, q] }); }, [0, x * 1.7, 0], s);
+const bush = (k, x, z) => { for (let i = 0; i < 3; i++) k.ball(0.31, (snow ? ['#ffffff', '#dcebf4', '#ffffff'] : ['#3f9a55', '#57b566', '#348a4b'])[i], x + (i - 1) * 0.55, 0.3, z + i % 2 * 0.2, { scale: [1.6, 1.4, 1.5] }); };
 const car = (k, x, z, c, turn = 0) => k.at(x, 0, z, a => { a.soft(1.9, 0.6, 3.9, c, 0, 0.6, 0, 0.2).soft(1.6, 0.6, 2, '#26324a', 0, 1.1, -0.15, 0.2).soft(1.5, 0.1, 1.5, c, 0, 1.42, -0.15, 0.04); for (const u of [-1, 1]) { for (const v of [-1.2, 1.2]) a.tube(0.35, 0.35, 0.25, '#171a20', u * 0.85, 0.35, v, { rot: [0, 0, 1.57] }); a.box(0.35, 0.16, 0.06, '#fff3c4', u * 0.6, 0.68, 1.95, { glow: true }).box(0.35, 0.16, 0.06, '#e23a2c', u * 0.6, 0.68, -1.95, { glow: true }); } }, [0, turn, 0]);
 function truck(k, x, z, c) { // remorque à quai, cabine vers le sud
   k.box(3, 2.3, 7, '#eef2f5', x, 1.65, z + 3.5).box(3.02, 0.5, 7.02, c, x, 1.5, z + 3.5).box(2.7, 0.3, 7, '#2b3338', x, 0.4, z + 3.5).soft(2.8, 2.1, 1.9, c, x, 1.35, z + 8.3, 0.15).box(2.3, 0.8, 0.06, '#26324a', x, 1.75, z + 9.26);
@@ -146,7 +197,7 @@ const TINTS = ['#d6424e', '#e8ac3a', '#4d8fe0', '#e9edf4', '#3aa983', '#8a63c9']
 function outside(sides, office) {
   const { north, south, west, east } = sides;
   // Trottoir tout autour, puis rangées d'arbres sur les côtés et au nord.
-  const path = office ? '#c9c3b6' : '#9aa2a6';
+  const path = office ? '#c9c3b6' : snow ? '#cddbe4' : '#9aa2a6';
   for (const [k, w, d, x, z] of [[north, W + 7, 3, W / 2, -2], [south, W + 7, 3, W / 2, H + 2], [west, 3, H + 1, -2, H / 2], [east, 3, H + 1, W + 2, H / 2]]) k.box(w, 0.06, d, path, x, -0.02, z);
   for (let i = 0; i < 14; i++) { tree(north, -8 + i * 5.7, -7.5 - i % 3 * 2.2, 0.9 + i % 4 * 0.12); if (i % 2) bush(north, -6 + i * 5.7, -4.6); }
   for (let i = 0; i < 8; i++) for (const k of [west, east]) { const x = k === east ? W + 7.5 + i % 2 * 3.5 : -7.5 - i % 2 * 3.5; tree(k, x, 1 + i * 5.6, 0.95 + i % 3 * 0.12); bush(k, k === east ? W + 4.6 : -4.6, 3.5 + i * 5.6); }
@@ -158,6 +209,7 @@ function outside(sides, office) {
     for (let i = 0; i < 12; i++) bush(k, 2 + i * 5.2, H + 4.2);
   } else { // cour des camions au sud, avec des conteneurs
     k.box(W + 40, 0.05, 24, '#6b7076', W / 2, -0.03, H + 15.4);
+    if (snow) for (let i = 0; i < 40; i++) k.blob(1, 9, '#ffffff', rnd() * (W + 20) - 10, 0, H + 4.5 + rnd() * 18, { scale: [1 + rnd() * 2.5, 0.12, 0.7 + rnd()] });
     for (const [i, x] of DOCKS.entries()) { for (const s of [-1, 1]) k.box(0.14, 0.02, 12, '#f2c21f', x / U + s * 2.6, 0.02, H + 7); if (i === 0 || i === 3) truck(k, x / U, H + 1.5, TINTS[i * 2 % 6]); }
     for (let i = 0; i < 5; i++) k.box(5.5, 2.4, 2.3, TINTS[i], 45 + i % 2 * 6.4, 1.2, H + 6 + (i >> 1) * 3.2); car(k, 57, H + 7, '#e8ac3a', 0.4);
   }
@@ -166,8 +218,8 @@ function outside(sides, office) {
 // ground : le sol peint de la carte (marquages de l'entrepôt), réutilisé comme texture.
 export function buildMap({ key, obstacles }, ground) {
   seed = 5; desks = 0;
-  const office = key === 'bureau', k = new Kit(), group = new T.Group();
-  walls(k, office);
+  const office = key === 'bureau', cold = key === 'froid', k = new Kit(), group = new T.Group(); snow = cold;
+  if (cold) coldWalls(k); else walls(k, office);
   // Les racks sont à part : ils peuvent basculer. Chacun pivote sur le bord du sol, côté haut ou côté bas.
   group.userData.racks = new Map();
   for (const [i, { kind, x, y, w, h }] of obstacles.entries()) {
@@ -177,18 +229,19 @@ export function buildMap({ key, obstacles }, ground) {
   }
   // Papiers et taches au sol, jamais sous un meuble ni sur un tapis roulant.
   // Zones à laisser propres : chaises des bureaux et parquet, quais et inscriptions au sol.
-  const clear = [...obstacles, ...obstacles.filter(f => f.kind === 'desk').map(f => ({ x: f.x, y: f.y, w: f.w, h: f.h + 60 })), ...(office ? [{ x: 1000, y: 670, w: 400, h: 260 }] : [{ x: 1770, y: 1290, w: 185, h: 70 }, ...DOCKS.map(x => ({ x: x - 130, y: 1430, w: 260, h: 170 }))])];
-  const bare = (x, z, m) => clear.every(f => x * U < f.x - m || x * U > f.x + f.w + m || z * U < f.y - m || z * U > f.y + f.h + m) && (office || [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].every(([a, b]) => !under({ x: x * U + a, y: z * U + b })));
+  const clear = [...obstacles, ...obstacles.filter(f => f.kind === 'desk').map(f => ({ x: f.x, y: f.y, w: f.w, h: f.h + 60 })), ...(office ? [{ x: 1000, y: 670, w: 400, h: 260 }] : cold ? [{ x: 1000, y: 600, w: 400, h: 400 }] : [{ x: 1770, y: 1290, w: 185, h: 70 }, ...DOCKS.map(x => ({ x: x - 130, y: 1430, w: 260, h: 170 }))])];
+  const bare = (x, z, m) => clear.every(f => x * U < f.x - m || x * U > f.x + f.w + m || z * U < f.y - m || z * U > f.y + f.h + m) && (office || cold || [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].every(([a, b]) => !under({ x: x * U + a, y: z * U + b })));
   for (let i = 0; i < 70; i++) { const x = 1 + rnd() * (W - 2), z = 1 + rnd() * (H - 2), turn = rnd() * 6; if (bare(x, z, 26)) sheet(k, x, 0.02 + i * 0.0002, z, turn, 0.85); }
-  for (let i = 0; i < 16; i++) { const x = 2 + rnd() * (W - 4), z = 2 + rnd() * (H - 4), s = 0.6 + rnd() * 0.5; if (bare(x, z, 62)) for (let j = 0; j < 7; j++) { const d = j ? 0.75 * s : 0, q = j ? 0.3 + j % 3 * 0.25 : 1.5; k.ball(0.4, '#79d447', x + Math.cos(j * 2.2 + i) * d, 0.01, z + Math.sin(j * 2.2 + i) * d * 0.7, { scale: [q * s, 0.08, q * s * 0.8] }); } }
+  if (!cold) for (let i = 0; i < 16; i++) { const x = 2 + rnd() * (W - 4), z = 2 + rnd() * (H - 4), s = 0.6 + rnd() * 0.5; if (bare(x, z, 62)) for (let j = 0; j < 7; j++) { const d = j ? 0.75 * s : 0, q = j ? 0.3 + j % 3 * 0.25 : 1.5; k.ball(0.4, '#79d447', x + Math.cos(j * 2.2 + i) * d, 0.01, z + Math.sin(j * 2.2 + i) * d * 0.7, { scale: [q * s, 0.08, q * s * 0.8] }); } }
+  if (cold) for (let i = 0; i < 46; i++) { const x = 1 + rnd() * (W - 2), z = 1 + rnd() * (H - 2); if (bare(x, z, 40)) k.blob(0.5, 9, '#ffffff', x, 0, z, { scale: [0.7 + rnd() * 1.2, 0.09, 0.6 + rnd()] }); } // neige soufflée
   const paintwork = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), shine = new T.MeshBasicMaterial({ vertexColors: true });
   const sides = { north: new Kit(), south: new Kit(), west: new Kit(), east: new Kit() }; outside(sides, office);
   // L'extérieur est découpé par côté : la carte graphique ignore ce qui est hors de l'image.
   for (const kit of [k, ...Object.values(sides)]) for (const [part, material] of [['solid', paintwork], ['glow', shine]]) { const geo = kit.build(part); if (geo) { const m = new T.Mesh(geo, material); m.castShadow = m.receiveShadow = part === 'solid'; group.add(m); } }
-  const flat = (w, h, map, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map, roughness: 0.9 })); m.position.set(x, y, z); m.receiveShadow = true; group.add(m); };
-  flat(W + 110, H + 110, lawn(), W / 2, -0.06, H / 2);
+  const flat = (w, h, map, x, y, z, roughness = 0.9) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map, roughness })); m.position.set(x, y, z); m.receiveShadow = true; group.add(m); };
+  flat(W + 110, H + 110, cold ? drift() : lawn(), W / 2, -0.06, H / 2);
   if (office) { flat(W, H, carpet(), W / 2, 0, H / 2); flat(10, 6.5, parquet(), 1200 / U, 0.012, 800 / U); }
-  else flat(W, H, paint(WORLD.w, WORLD.h, g => { ground(g); speckle(g, WORLD.w, WORLD.h, 90000); }), W / 2, 0, H / 2);
+  else flat(W, H, paint(WORLD.w, WORLD.h, g => { ground(g); speckle(g, WORLD.w, WORLD.h, cold ? 30000 : 90000); }), W / 2, 0, H / 2, cold ? 0.3 : 0.9); snow = false;
   group.userData.shine = shine;
   return group;
 }

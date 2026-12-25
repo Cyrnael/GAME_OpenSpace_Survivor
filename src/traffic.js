@@ -30,15 +30,16 @@ function pick(g, alive, lanes) {
 }
 
 export function stepTraffic(g, alive, dt) {
-  const t = g.ride, kind = RIDES[g.map], { half, side } = kind;
+  const t = g.ride, kind = RIDES[g.map];
   if (!t) {
+    if (!MAPS[g.map].lanes.length) return; // rien ne traverse la chambre froide
     if (!(g.time >= g.rides[0]) || running(g, EVENT.drill)) return;
     g.rides.shift();
     const lane = pick(g, alive, MAPS[g.map].lanes), dir = g.random() < 0.5 ? 1 : -1;
     g.ride = { lane, dir, state: RIDE.wait, left: WARN, u: starting(g.map, lane, dir), load: new Map() };
     return;
   }
-  const { lane, dir } = t, size = long(lane), end = dir > 0 ? size - GAP - half : GAP + half;
+  const { half, side } = kind, { lane, dir } = t, size = long(lane), end = dir > 0 ? size - GAP - half : GAP + half;
   if (t.state === RIDE.wait) { if ((t.left -= dt) <= 0) t.state = RIDE.go; return; }
   if (t.state === RIDE.stop) { if ((t.left -= dt) <= 0) { if (kind.back) t.state = RIDE.back; else g.ride = null; } return; }
   if (t.state === RIDE.back) {

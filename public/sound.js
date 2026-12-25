@@ -88,6 +88,15 @@ export function createSound(ctx) {
     spin: [0.35, (o, t) => tone(o, t, { type: 'triangle', f: 210, end: 300, dur: 0.34, g: 0.09 })],
     coin: [0.5, (o, t) => { for (const [d, f] of [[0, 430], [0.02, 646]]) tone(o, t + d, { type: 'sawtooth', f, end: f * 0.55, dur: 0.5, g: 0.17, cut: 1700 }); noise(o, t, { f: 900, q: 2, dur: 0.3, g: 0.12 }); }],
     dice: [0.2, (o, t) => { for (let i = 0; i < 6; i++) noise(o, t + i * i * 0.028, { f: 2300 + i % 3 * 500, q: 6, dur: 0.05, g: 0.3 }); }],
+    // Chambre froide
+    powerdown: [1, (o, t) => tone(o, t, { type: 'square', f: 620, end: 90, dur: 0.6, g: 0.1, cut: 2000 })],
+    stick: [0.2, (o, t) => { noise(o, t, { f: 700, end: 2600, q: 2, dur: 0.16, g: 0.24 }); tone(o, t, { type: 'sine', f: 220, end: 420, dur: 0.14, g: 0.16 }); }],
+    portal: [0.5, (o, t) => { for (let i = 0; i < 3; i++) tone(o, t + i * 0.16, { type: 'square', f: 1760, dur: 0.1, g: 0.08, cut: 4200 }); }],
+    freeze: [0.3, (o, t) => { tune(o, t, [96, 91, 88, 84, 79], 0.05, { type: 'sine', g: 0.14 }); noise(o, t, { kind: 'highpass', f: 5200, dur: 0.5, g: 0.12, attack: 0.1 }); }],
+    ice: [0.12, (o, t) => { for (let i = 0; i < 5; i++) tone(o, t + i * 0.028, { type: 'triangle', f: 1700 + i * 7 % 4 * 520, dur: 0.12, g: 0.08 }); noise(o, t, { kind: 'highpass', f: 3200, dur: 0.24, g: 0.22 }); }],
+    burnt: [0.5, (o, t) => { noise(o, t, { f: 1500, end: 700, q: 1, dur: 0.45, g: 0.14 }); for (let i = 0; i < 3; i++) noise(o, t + i * 0.13, { f: 2300, q: 6, dur: 0.05, g: 0.13 }); }],
+    charge: [0.22, (o, t, n = 50) => tone(o, t, { type: 'sine', f: 440 + n * 6, end: 520 + n * 6, dur: 0.12, g: 0.07 })],
+    wind: [0.5, (o, t) => noise(o, t, { f: 420 + Math.random() * 260, end: 760 + Math.random() * 300, q: 1.4, dur: 1.1, g: 0.2, attack: 0.4 })],
     beep: [0.5, (o, t) => tone(o, t, { type: 'square', f: 1180, dur: 0.16, g: 0.05, cut: 3000 })],
     burn: [2, (o, t) => { noise(o, t, { f: 1800, q: 0.7, dur: 0.3, g: 0.16 }); noise(o, t + 0.08, { f: 4200, q: 2, dur: 0.1, g: 0.1 }); }],
     event5: [1, (o, t) => { for (let i = 0; i < 5; i++) tone(o, t + i * 0.11, { type: 'sine', f: 240 + i * 45, end: 380 + i * 50, dur: 0.09, g: 0.18 }); tune(o, t + 0.6, [72, 76, 79], 0.12, { g: 0.16 }); }],
@@ -104,7 +113,7 @@ export function createSound(ctx) {
     lose: [2, (o, t) => { tune(o, t, [64, 63, 62, 61], 0.3, { type: 'sawtooth', g: 0.12, cut: 1100 }); tone(o, t + 1.2, { type: 'sawtooth', f: NOTE(45), end: NOTE(40), dur: 1.3, g: 0.16, cut: 800 }); }],
   };
   // Bruits très courts, donc peu audibles sous la musique : on les renforce.
-  const LOUD = { label: 2.4, plane: 1.7, roll: 2, pop: 2.4, kill: 2, print: 2, shot: 2, xp: 2, hurt: 2, scan: 1.8, miss: 1.5, zap: 1.4, drop: 1.4, quack: 1.6, groan: 0.7 };
+  const LOUD = { label: 2.4, plane: 1.7, roll: 2, pop: 2.4, kill: 2, print: 2, shot: 2, xp: 2, hurt: 2, scan: 1.8, miss: 1.5, zap: 1.4, drop: 1.4, quack: 1.6, groan: 0.7, stick: 2.6, burnt: 2.2, charge: 2, powerdown: 1.6, wind: 1.5 };
   const last = {};
   function play(name, { vol = 1, pan = 0, n } = {}) {
     const [gap, make] = FX[name], t = ctx.currentTime;

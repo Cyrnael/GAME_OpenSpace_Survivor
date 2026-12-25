@@ -2,7 +2,8 @@
 // et des surprises rares, absentes de la plupart des parties. Celles-là ne sont annoncées nulle part, pour étonner même les habitués.
 import { PLAYER, WORLD, ZOMBIES, TEMP, GIANT, clamp, moveCircle } from './shared.js';
 import { BELT, crates, carry } from './belts.js';
-import { MAPS, GAPS, DOCKS } from './maps.js';
+import { MAPS, GAPS, DOCKS, COLD } from './maps.js';
+import { grip, warm, heldFast } from './cold.js';
 
 export const GAG = { copier: 0, coffee: 1, belt: 2, rack: 3, lorry: 4, wrapper: 5, duck: 6 };
 // warn : secondes d'avertissement ; last : durée ; on : meuble concerné ; often : une ou deux fois par partie.
@@ -38,7 +39,8 @@ export const wrapped = (g, p) => p.wrap > g.time;
 // Vitesse d'un joueur : sur les feuilles, on garde son élan au lieu de s'arrêter ou de tourner net. Dans le film, on ne bouge plus.
 export function glide(g, p, vx, vy, dt) {
   if (wrapped(g, p)) vx = vy = 0;
-  const k = slips(g, p) ? Math.min(1, GRIP * dt) : 1;
+  if (g.map === COLD && heldFast(g, p)) p.vx = p.vy = vx = vy = 0;
+  const k = g.map === COLD ? 1 - Math.exp(-grip(p, warm(g)) * dt) : slips(g, p) ? Math.min(1, GRIP * dt) : 1;
   p.vx = (p.vx ?? 0) + (vx - (p.vx ?? 0)) * k; p.vy = (p.vy ?? 0) + (vy - (p.vy ?? 0)) * k;
   return [p.vx * dt, p.vy * dt];
 }

@@ -12,7 +12,7 @@ test('chaque métier, zombie et boss a sa figurine, et elle reste légère', () 
   const all = [...JOBS.keys()].map(j => employee(j, '#3b82f6'));
   for (let t = 0; t < FIRST_BOSS; t++) if (t !== COPY && t !== GHOST) all.push(zombie(t, 0), zombie(t, 1), zombie(t, 0, true));
   for (const f of all) { expect(triangles(f)).toBeGreaterThan(100); expect(triangles(f)).toBeLessThan(2500); }
-  for (let n = 0; n < ZOMBIES.length - FIRST_BOSS; n++) { const f = boss(n); expect(Object.keys(JOINTS).every(k => f[k])).toBe(true); expect(triangles(f)).toBeLessThan(5200); }
+  for (let n = 0; n < ZOMBIES.length - FIRST_BOSS; n++) { const f = boss(n); expect(Object.keys(JOINTS).every(k => f[k])).toBe(true); expect(triangles(f)).toBeLessThan(6500); } // un seul à l'écran
 });
 test('chaque objet du jeu a un modèle', () => { for (const name of Object.keys(PROPS)) expect(triangles(prop(name))).toBeGreaterThan(0); });
 
@@ -31,3 +31,4 @@ test('entrepôt : le canard pend au bout de la main sans jamais entrer dans le m
   }
   expect(held).toBeGreaterThan(80);
 });
+test('chambre froide : zombies en doudoune, dans les limites (les plus rares sont plus détaillés)', () => { for (const t of [0, 1, 2, 4, 5, 6, 7, 8, 9]) { const n = triangles(zombie(t, 0, 2)); expect(n).toBeLessThan(t < 7 ? 2500 : 3200); } });

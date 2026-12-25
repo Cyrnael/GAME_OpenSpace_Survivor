@@ -35,6 +35,8 @@ export class Kit {
     return this.add(once('r' + [w, h, d, r, this.fine], () => new RoundedBoxGeometry(w, h, d, this.fine ? 2 : 1, Math.min(r, w / 2.02, h / 2.02, d / 2.02))), c, x, y, z, o);
   }
   ball(r, c, x = 0, y = 0, z = 0, o) { const k = this.sides(r > 0.3 ? 14 : r > 0.12 ? 9 : 6, 1.5); return this.add(once('s' + [r, k], () => new T.SphereGeometry(r, k, Math.round(k * 0.65))), c, x, y, z, o); }
+  // Boule grossière, aplatie : bourrelets des doudounes, présents en grand nombre à l'écran.
+  blob(r, n, c, x = 0, y = 0, z = 0, o) { const k = this.sides(n, 1.6); return this.add(once('l' + [r, k], () => new T.SphereGeometry(r, k, k >> 1)), c, x, y, z, o); }
   tube(a, b, h, c, x = 0, y = 0, z = 0, o) { const k = this.sides(Math.max(a, b) > 0.25 ? 14 : Math.max(a, b) > 0.06 ? 8 : 5, 1.5); return this.add(once('t' + [a, b, h, k], () => new T.CylinderGeometry(a, b, h, k)), c, x, y, z, o); }
   pill(r, h, c, x = 0, y = 0, z = 0, o) { const k = this.sides(r > 0.2 ? 14 : 7, 1.4); return this.add(once('p' + [r, h, k], () => new T.CapsuleGeometry(r, h, this.fine ? 4 : r > 0.2 ? 3 : 2, k)), c, x, y, z, o); }
   cone(r, h, c, x = 0, y = 0, z = 0, o) { const k = this.sides(7, 1.7); return this.add(once('c' + [r, h, k], () => new T.ConeGeometry(r, h, k)), c, x, y, z, o); }

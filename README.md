@@ -18,7 +18,7 @@ Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En mu
 - **Entraide :** restez à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
 - **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
 - **Métiers :** choisissez parmi logistique, technicien SAV, support chef de projet, commercial, chef de projet et manager. Chacun a son pouvoir et son arme de départ.
-- **Cartes :** l'open space ou l'entrepôt, avec ses racks, ses quais, sa salle SAV et ses convoyeurs, sur lesquels on peut marcher.
+- **Cartes :** l'open space ; l'entrepôt, avec ses racks, ses quais, sa salle SAV et ses convoyeurs, sur lesquels on peut marcher ; la chambre froide, où le sol glisse et où le froid vide les batteries.
 - **Gare aux passages :** course de chaises à roulettes au bureau, transpalette, convoyeur qui s'emballe et racks qui tombent à l'entrepôt.
 - **Zombies :** neuf sortes, dont la Palette vivante, la Zone blanche et les 5S, qui arrivent au fil des vagues.
 - **Événements surprises :** panne de Wi-Fi, coupure de courant, inventaire surprise, livraison express, exercice incendie et pause café.
@@ -51,7 +51,8 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `src/upgrades.js` | Noms, textes et niveaux des armes et des bonus |
 | `src/bosses.js` | Les cinq boss |
 | `src/jobs.js` | Les six métiers |
-| `src/maps.js` | Les deux cartes |
+| `src/maps.js` | Les trois cartes |
+| `src/cold.js` | Règles de la chambre froide |
 | `src/events.js` | Les six événements surprises |
 | `src/traffic.js`, `src/belts.js`, `src/gags.js` | Ce qui bouge dans le décor : passages, convoyeurs, incidents |
 | `scripts/icon.js`, `assets/icon.ico` | L'icône du `.exe` |
@@ -66,6 +67,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.14 :** troisième carte, la chambre froide : sol verglacé, batteries à recharger, étiquettes géantes qui collent, portiques RFID, rupture de la chaîne du froid et imprimante thermique géante.
 - **0.13.3 :** petits réglages de probabilités.
 - **0.13.2 :** post-it de l'inventaire surprise bien visibles, le Terminal en panne devient un zombie en combinaison avec un gros PDA durci.
 - **0.13.1 :** phrases des boss en grand, dans un bandeau de couleur.

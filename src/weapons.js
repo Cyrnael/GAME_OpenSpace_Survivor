@@ -6,6 +6,7 @@ import { UP, isUltimate } from './upgrades.js';
 import { JOBS } from './jobs.js';
 import { nearest } from './sim.js';
 import { EVENT, RFID, running } from './events.js';
+import { BATTERY, flat } from './cold.js';
 
 const RANGE = 430, TAU = Math.PI * 2;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -163,7 +164,7 @@ const WEAPONS = {
   } },
 };
 
-const hasteOf = p => (1 + 0.08 * p.up[UP.espresso]) * (JOBS[p.job].haste ?? 1) * (p.jam ? 0.6 : 1); // jam : dans une zone blanche
+const hasteOf = p => (1 + 0.08 * p.up[UP.espresso]) * (JOBS[p.job].haste ?? 1) * (p.jam ? 0.6 : 1) * (flat(p) ? BATTERY.slow : 1); // jam : dans une zone blanche ; flat : batterie vide
 
 // Double expresso au maximum : une fois sur cinq, l'arme repart aussitôt, une seule fois de suite.
 const twice = (g, p) => isUltimate(p, 'espresso') && g.random() < 0.2;
