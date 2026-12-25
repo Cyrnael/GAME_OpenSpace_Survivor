@@ -674,6 +674,12 @@ function portrait(c, job, color) {
 }
 
 // Les zombies de l'entreprise, reconnaissables à leur costume ou à leur objet.
+// Gros PDA durci : écran fêlé, coins orange, clavier.
+function tough2d(r, screen) {
+  for (const u of [-1, 1]) for (const v of [-0.82, 0.62]) box(g, u * r * 0.44 - r * 0.13, v * r, r * 0.26, r * 0.26, 3, '#f08a1e'); box(g, -r * 0.48, -r * 0.76, r * 0.96, r * 1.58, 4, '#20262b'); box(g, -r * 0.36, -r * 0.63, r * 0.72, r * 0.72, 1, screen);
+  g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); for (const e of [-0.17, 0.17]) { g.moveTo(r * (e - 0.09), -r * 0.48); g.lineTo(r * (e + 0.09), -r * 0.3); g.moveTo(r * (e + 0.09), -r * 0.48); g.lineTo(r * (e - 0.09), -r * 0.3); } g.moveTo(-r * 0.14, -r * 0.08); g.lineTo(r * 0.14, -r * 0.08); g.stroke();
+  for (let i = 0; i < 9; i++) box(g, r * (-0.32 + (i % 3) * 0.24), r * (0.19 + (i / 3 | 0) * 0.19), r * 0.17, r * 0.12, 1, i === 8 ? '#39c06a' : i === 6 ? '#e0433a' : '#cfd8dd');
+}
 function staff2d(x, y, r, [id, , , type, , state, s], now, right) {
   const walk = now / 130 + id, skin = '#8fbf6a', f = right ? 1 : -1;
   if (type === PALLET) {
@@ -689,10 +695,10 @@ function staff2d(x, y, r, [id, , , type, , state, s], now, right) {
   }
   if (type === TERMINAL && state === 4) { // éteint au sol : l'écran redémarre
     g.save(); g.translate(x, y + r * 0.4); g.fillStyle = '#0003'; g.beginPath(); g.ellipse(0, r * 0.35, r * 1.5, r * 0.4, 0, 0, 7); g.fill();
-    g.rotate(1.5); person2d(0, 0, r, '#3c6a78', skin, null, 0, true, map === 1 ? [] : undefined); box(g, -r * 0.62, -r * 1.75, r * 1.24, r * 1.6, 4, '#20262b'); box(g, -r * 0.46, -r * 1.58, r * 0.92, r * 0.9, 2, now % 400 < 200 ? '#39d98a' : '#12331f'); g.restore();
+    g.save(); g.rotate(1.5); person2d(0, 0, r, '#8f2f3f', skin, '#20262b', 0, true, []); g.restore(); g.translate(r * 0.2, r * 0.75); g.rotate(0.25); tough2d(r, now % 400 < 200 ? '#39d98a' : '#12331f'); g.restore();
     return;
   }
-  person2d(x, y, r, { [TEMP]: '#5e6b73', [BARCODE]: '#f2f0e6', [DEADZONE]: '#59646b', [TERMINAL]: '#3c6a78', [FIVES]: '#f4f7f8' }[type], type === BARCODE ? '#dfe3d2' : skin, type === FIVES ? '#2b2622' : type === DEADZONE ? '#4b5257' : null, walk, right, map === 1 && type !== TEMP ? [] : undefined);
+  person2d(x, y, r, { [TEMP]: '#5e6b73', [BARCODE]: '#f2f0e6', [DEADZONE]: '#59646b', [TERMINAL]: '#8f2f3f', [FIVES]: '#f4f7f8' }[type], type === BARCODE ? '#dfe3d2' : skin, type === FIVES ? '#2b2622' : type === DEADZONE ? '#4b5257' : null, walk, right, type === TERMINAL || map === 1 && type !== TEMP ? [] : undefined);
   g.save(); g.translate(x, y); g.scale(f, 1);
   if (type === TEMP) { // gilet trop grand, casque de travers, bras en avant
     box(g, -r * 0.95, -r * 0.35, r * 1.9, r * 1.25, 4, '#f07a1c'); box(g, -r * 0.95, r * 0.2, r * 1.9, r * 0.2, 0, '#ffe9a8'); g.fillStyle = '#5e6b73'; g.beginPath(); g.moveTo(-r * 0.2, -r * 0.35); g.lineTo(r * 0.3, -r * 0.35); g.lineTo(r * 0.05, r * 0.15); g.fill();
@@ -706,11 +712,10 @@ function staff2d(x, y, r, [id, , , type, , state, s], now, right) {
     g.strokeStyle = '#20262b'; g.lineWidth = r * 0.12; g.beginPath(); g.moveTo(-r * 0.1, -r * 1.3); g.lineTo(-r * 0.1, -r * 1.85); g.lineTo(r * 0.38, -r * 2.05); g.stroke(); disc(g, r * 0.4, -r * 2.05, r * 0.12, '#e8485a'); box(g, -r * 0.35, -r * 1.42, r * 0.5, r * 0.2, 2, '#20262b');
     g.strokeStyle = '#fff'; g.lineWidth = r * 0.09; for (const q of [0.2, 0.4]) { g.beginPath(); g.arc(-r * 0.1, r * 0.55, r * q, -2.3, -0.84); g.stroke(); } disc(g, -r * 0.1, r * 0.52, r * 0.08, '#fff');
     g.strokeStyle = '#ff5a4a'; g.lineWidth = r * 0.12; g.beginPath(); g.moveTo(-r * 0.5, r * 0.62); g.lineTo(r * 0.3, 0); g.stroke();
-  } else if (type === TERMINAL) { // un PDA fissuré en guise de tête
-    box(g, -r * 0.66, -r * 1.75, r * 1.32, r * 1.5, 4, '#20262b'); box(g, -r * 0.78, -r * 1.35, r * 0.16, r * 0.6, 2, '#e8872a'); box(g, r * 0.62, -r * 1.35, r * 0.16, r * 0.6, 2, '#e8872a');
-    box(g, -r * 0.5, -r * 1.6, r, r * 0.86, 2, '#2f6fd0'); for (const e of [-0.2, 0.22]) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(r * (e - 0.1), -r * 1.35); g.lineTo(r * (e + 0.1), -r * 1.15); g.moveTo(r * (e + 0.1), -r * 1.35); g.lineTo(r * (e - 0.1), -r * 1.15); g.stroke(); }
-    g.strokeStyle = '#d6ecff'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(r * 0.5, -r * 1.5); g.lineTo(r * 0.1, -r * 1.05); g.lineTo(r * 0.3, -r * 0.95); g.lineTo(-r * 0.1, -r * 0.76); g.stroke();
-    for (let i = 0; i < 6; i++) box(g, r * (-0.36 + (i % 3) * 0.28), -r * (0.62 - (i / 3 | 0) * 0.17), r * 0.18, r * 0.1, 1, '#9fb0b8');
+  } else if (type === TERMINAL) { // technicien en combinaison, casquette à l'envers, gros PDA durci en main
+    box(g, -r * 0.7, -r * 0.12, r * 1.4, r * 0.14, 0, '#dfe6ea'); box(g, -r * 0.04, -r * 0.3, r * 0.07, r * 0.9, 0, '#5e1c29'); box(g, -r * 0.7, r * 0.5, r * 1.4, r * 0.17, 0, '#3a2a1c'); box(g, -r * 0.08, r * 0.49, r * 0.2, r * 0.19, 1, '#e0b13a'); box(g, -r * 0.82, r * 0.42, r * 0.28, r * 0.42, 2, '#e8872a');
+    g.fillStyle = '#20262b'; g.beginPath(); g.arc(0, -r * 0.88, r * 0.63, Math.PI, 0); g.fill(); box(g, -r * 1.02, -r * 0.98, r * 0.62, r * 0.17, 2, '#e8872a'); for (const e of [0.12, 0.4]) disc(g, r * e, -r * 0.68, r * 0.11, '#ffe03a');
+    const w = Math.sin(walk) * r * 0.06; box(g, r * 0.3, -r * 0.1 + w, r * 0.75, r * 0.26, 3, '#8f2f3f'); g.translate(r * 1.15, -r * 0.18 + w); g.rotate(0.1); tough2d(r, '#2f7bff'); disc(g, -r * 0.46, r * 0.2, r * 0.17, skin);
   } else { // blouse impeccable, balai ou étiqueteuse
     box(g, -r * 0.72, -r * 0.3, r * 1.44, r * 1.15, 3, '#f8fbfc'); g.strokeStyle = '#b9c6cc'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -r * 0.3); g.lineTo(0, r * 0.85); g.stroke();
     if (s % 2) { box(g, r * 0.62, 0, r * 0.62, r * 0.3, 2, '#c8402f'); box(g, r * 0.7, r * 0.2, r * 0.2, r * 0.35, 2, '#8f2a1d'); box(g, r * 1.2, r * 0.05, r * 0.25, r * 0.2, 0, '#fff'); }
@@ -962,6 +967,17 @@ function pointer(x, y, color, eye, ox, oy, vw, vh) {
   g.save(); g.translate(clamp(x, 34 - ox, vw - ox - 34), clamp(y, 130 - oy, vh - oy - 34)); g.rotate(Math.atan2(y - eye.y, x - eye.x));
   g.fillStyle = color; g.strokeStyle = '#20262b'; g.lineWidth = 3; g.beginPath(); g.moveTo(22, 0); g.lineTo(-14, -17); g.lineTo(-6, 0); g.lineTo(-14, 17); g.closePath(); g.fill(); g.stroke(); g.restore();
 }
+// Pastilles de l'inventaire : des étoiles blanches scintillent autour, et une flèche montre la plus proche si elle est hors de l'écran.
+function twinkle(gems, to, q, now, arrow) {
+  const list = gems.filter(e => e[4]); if (!list.length) return;
+  g.save(); g.fillStyle = '#fff'; g.strokeStyle = '#0a3fd6'; g.lineJoin = 'round';
+  for (const [id, x, y] of list) { const [u, v] = to(x, y, 0.85); for (let j = 0; j < 4; j++) {
+    const t = now / 620 + j / 4 + id * 0.37, k = Math.sin((t % 1) * Math.PI), a = (Math.floor(t) * 2.4 + j * 1.7 + id) % 6.283, d = (j ? 20 : 4) * q, r = (j ? 11 : 16) * k * q, X = u + Math.cos(a) * d, Y = v + Math.sin(a) * d;
+    if (r < 1.5) continue; g.lineWidth = 2.5 * q; g.beginPath(); for (let i = 0; i < 8; i++) { const m = i % 2 ? r * 0.24 : r, n = i * Math.PI / 4; g.lineTo(X + Math.cos(n) * m, Y + Math.sin(n) * m); } g.closePath(); g.stroke(); g.fill();
+  } }
+  g.restore();
+  if (mine?.alive) { let near = null, best = Infinity; for (const e of list) { const d = Math.hypot(e[1] - mine.x, e[2] - mine.y); if (d < best) { best = d; near = e; } } arrow(near[1], near[2], '#2f8bff'); }
+}
 // Avancée du feu entre deux messages de l'hôte.
 const beltNow = (a, b, k) => a && b ? [a[0] + (b[0] - a[0]) * k, b[1]] : b;
 const rideNow = (a, b, k) => a && b && a[4] === b[4] ? b.with(2, a[2] + (b[2] - a[2]) * k) : b;
@@ -1132,9 +1148,9 @@ function frame(now) {
     g.strokeStyle = '#d42a2a'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 7, y - 6); g.lineTo(x + 7, y + 6); g.moveTo(x + 7, y - 6); g.lineTo(x - 7, y + 6); g.stroke();
   }
   for (const e of b.g) { // post-it d'expérience
-    const [x, y] = lerpMap(a.G, [0, e], k, e[0]), w = e[4] ? 15 : e[3] >= 6 ? 17 : 11;
-    if (e[4]) disc(g, x, y, 17 + Math.sin(now / 160 + e[0]) * 3, '#3db8ff40');
-    g.save(); g.translate(x, y); g.rotate((e[0] % 7 - 3) * 0.09); box(g, -w / 2 + 1, -w / 2 + 2, w, w, 1, '#0004'); box(g, -w / 2, -w / 2, w, w, 1, e[4] ? '#5cc8ff' : e[3] >= 6 ? '#ff7eb0' : '#ffe14d'); box(g, -w / 2 + 2, -1, w - 5, 1.5, 0, '#0005'); g.restore();
+    const [x, y] = lerpMap(a.G, [0, e], k, e[0]), w = e[4] ? 26 : e[3] >= 6 ? 17 : 11;
+    if (e[4]) { const beat = Math.sin(now / 190 + e[0]) * 3; disc(g, x, y, 30, '#0a3fd6'); g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 30 + beat, 0, 7); g.stroke(); }
+    g.save(); g.translate(x, y); g.rotate((e[0] % 7 - 3) * 0.09); box(g, -w / 2 + 1, -w / 2 + 2, w, w, 1, '#0004'); box(g, -w / 2, -w / 2, w, w, 1, e[4] ? '#1f7bff' : e[3] >= 6 ? '#ff7eb0' : '#ffe14d'); box(g, -w / 2 + 2, -1, w - 5, 1.5, 0, '#0005'); g.restore();
   }
   for (const d of devices) if (d[3] === DEVICE.printer || d[3] === DEVICE.jack) list0.push([d[2], () => standDevice(d)]);
   for (const [id, x, y0, left] of b.o) { // donuts de soin ; ils clignotent les 10 dernières secondes
@@ -1238,6 +1254,7 @@ function frame(now) {
   const far = b.boss && b.z.find(e => e[3] >= FIRST_BOSS);
   if (far && b.ft?.[0] !== TIP.holo) pointer(far[1], far[2], BOSSES[b.boss[0]].color, eye, ox, oy, vw, vh); // pas pendant l'illusion : elle le trahirait
   if (b.ft?.[2]) { const [x, y] = b.ft[2]; pointer(x, y, '#3b8bff', eye, ox, oy, vw, vh); g.font = '800 44px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = '#20262b'; g.fillStyle = '#fff'; const left = snaps.at(-1).ft?.[1] ?? 0; g.strokeText(left, x, y + 14); g.fillText(left, x, y + 14); }
+  twinkle(b.g, (x, y) => [x, y], 1, now, (x, y, c) => pointer(x, y, c, eye, ox, oy, vw, vh));
   tasks(b.ft, b.p.filter(p => p[4]).map(p => { const [x, y] = lerpMap(a.P, [0, p], k, p[0]); return p[0] === me && mine?.alive ? { id: me, x: mine.x, y: mine.y } : { id: p[0], x, y }; }), (x, y, h) => [x, y - h * 18], 1, (x, y, c) => pointer(x, y, c, eye, ox, oy, vw, vh));
   for (const e of b.h) { const [x, y] = lerpMap(a.H, [0, e], k, e[0]); shot2d(x, y, e[3], e[4], now); }
   rings = rings.filter(q => (q.life -= dt) > 0);
@@ -1323,6 +1340,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
   const far = b.boss && b.z.find(e => e[3] >= FIRST_BOSS);
   if (far && b.ft?.[0] !== TIP.holo) arrow(far[1], far[2], BOSSES[b.boss[0]].color);
   if (b.ft?.[2]) { const [x, y] = b.ft[2], [u0, v0] = to(x, y, 0.2); arrow(x, y, '#3b8bff'); text(snaps.at(-1).ft?.[1] ?? 0, u0, v0 + 16 * q, 52, '#fff', 800); }
+  twinkle(b.g, to, q, now, arrow);
   tasks(b.ft, team.filter(o => o.p[4]).map(({ p, x, y }) => ({ id: p[0], x, y })), to, q, arrow);
   if (still && now - still > 250) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-over'; g.drawImage($('gl'), 0, 0, cv.width, cv.height); g.globalCompositeOperation = 'source-over';

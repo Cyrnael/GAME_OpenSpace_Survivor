@@ -284,7 +284,11 @@ export function createWorld(canvas, ground) {
   }
   function items(s) {
     const { b, a, now, at, ev } = s;
-    for (const e of b.g) { const [x, y] = at(a.G, e), big = e[3] >= 6, w = e[4] ? 0.42 : big ? 0.5 : 0.35, bob = Math.sin(now / 300 + e[0]) * 0.05; item('note').at(x / U, 0.2 + bob, y / U, 0.35, e[0] % 7 * 0.2 - 0.6, 0.12, w, col.set(e[4] ? '#38b6ff' : big ? '#ff6aa8' : '#ffdc2e')); if (e[4]) mark('disc', x, y, 24, '#3db8ff', 0.4); }
+    for (const e of b.g) if (e[4]) { // pastille d'inventaire : grande, elle tourne dans un rayon de lumière, au-dessus d'un cercle bleu cerclé de blanc
+      const [x, y] = at(a.G, e), beat = 0.5 + 0.5 * Math.sin(now / 190 + e[0]);
+      mark('disc', x, y, 34, '#0a3fd6', 0.75, 0.04); mark('ring', x, y, 35 + beat * 5, '#ffffff', 0.95, 0.045); mark('ring', x, y, 40 + (now / 900 + e[0] * 0.37) % 1 * 34, '#2f8bff', 0.9 * (1 - (now / 900 + e[0] * 0.37) % 1), 0.05);
+      beam(x, 0.1, y, x, 3.4, y, 0.3 + beat * 0.12, '#1f6bff', '#a9d4ff'); item('note').at(x / U, 0.85 + Math.sin(now / 300 + e[0]) * 0.12, y / U, 1.1, now / 500 + e[0], 0, 0.85, col.set('#1f7bff'));
+    } else { const [x, y] = at(a.G, e), big = e[3] >= 6, w = big ? 0.5 : 0.35, bob = Math.sin(now / 300 + e[0]) * 0.05; item('note').at(x / U, 0.2 + bob, y / U, 0.35, e[0] % 7 * 0.2 - 0.6, 0.12, w, col.set(big ? '#ff6aa8' : '#ffdc2e')); }
     for (const [id, x, y, left] of b.o) if (left > 10 || now % 500 > 180) { item('donut').at(x / U, 0.62 + Math.sin(now / 250 + id) * 0.09, y / U, -0.35, now / 900 + id, 0, 1.15); mark('disc', x, y, 26, '#ff9ecb', 0.35); }
     for (const [id, x, y] of b.k) { item('trap').at(x / U, 0, y / U, 0, 0.2, 0, 1); mark('ring', x, y, 27 + Math.sin(now / 150 + id) * 4, '#ff3b30', 0.9); }
     for (const q of b.w) { const f = clamp(1 - q[4] / 1.6, 0, 1); mark('disc', q[1], q[2], q[3], '#ff2a20', 0.28); mark('disc', q[1], q[2], q[3] * f, '#ff2a20', 0.4); mark('ring', q[1], q[2], q[3], '#ff5a4a', 1); }
