@@ -1,7 +1,7 @@
 // Les deux cartes en relief : murs, meubles et objets, fondus en une seule géométrie par carte.
 import { LANES, DOCKS } from '../../src/maps.js';
 import { TRACKS, PORTS, BELT, under } from '../../src/belts.js';
-import { PORT } from '../../src/story-depot.js';
+import { PORT, CRATE } from '../../src/story-depot.js';
 import * as T from 'three';
 import { Kit } from './kit.js';
 import { mug } from './people.js';
@@ -208,7 +208,11 @@ export function buildDepot() {
   // Cour : marquage du quai, arbres et cartons.
   for (const u of [-w / 2, w / 2]) k.box(0.16, 0.02, 4.4, '#f2c21f', u, 0.02, 2.5); k.box(60, 0.02, 0.16, '#ffffff', 0, 0.02, 9.6); for (let i = 0; i < 9; i++) k.box(1.6, 0.02, 0.14, '#ffffff', -24 + i * 6, 0.02, 12);
   for (const u of [-17, -21, 17, 21]) tree(k, u, 2 + u % 3, 1.3); for (const u of [-7.5, 7.5, 10]) bush(k, u, 1.1); carton(k, 5, 0, 1.5, 1, 0.9, 0.9); carton(k, 5.9, 0, 1.9, 0.8, 0.7, 0.8, 1); carton(k, 5.2, 0.9, 1.5, 0.7, 0.6, 0.7, 2);
+  k.at(CRATE.x, 0, CRATE.z, c => { c.box(1.1, 0.1, 1, '#a57c48', 0, 0.05, 0); carton(c, 0, 0.1, 0, CRATE.w, CRATE.h - 0.1, CRATE.d, 1); });
   group.add(...asKit(k));
+  // Vu de dehors seulement : le toit, et le ciel derrière le bâtiment.
+  const top = new Kit(), roof = new T.Group(); top.box(18.8, 0.2, 15.2, '#8e99a5', 0, 6, -7.5); for (const u of [-5, 0, 5]) top.box(1.8, 0.5, 1.8, '#c3ccd6', u, 6.3, -7); roof.add(...asKit(top));
+  const sky = new T.Mesh(new T.PlaneGeometry(220, 70), new T.MeshBasicMaterial({ color: '#a9d8f2', toneMapped: false })); sky.position.set(0, 30, -32); roof.add(sky); group.add(roof); group.userData.roof = roof;
   const flat = (w, d, x, z, color) => { const m = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color, roughness: 0.95 })); m.position.set(x, 0, z); m.receiveShadow = true; group.add(m); };
   flat(70, 30, 0, 15, '#5b6470'); flat(18.4, 15, 0, -7.5, '#9aa3a9'); flat(26, 30, -22.2, -15, '#6fae5c'); flat(26, 30, 22.2, -15, '#6fae5c');
   const sign = new T.Mesh(new T.PlaneGeometry(7, 1.3), new T.MeshBasicMaterial({ map: paint(896, 166, g => { g.fillStyle = '#2f6fd0'; g.fillRect(0, 0, 896, 166); g.fillStyle = '#fff'; g.font = '800 124px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('ENTREPÔT', 448, 127); }) })); sign.position.set(0, 4.85, 0.24); group.add(sign);

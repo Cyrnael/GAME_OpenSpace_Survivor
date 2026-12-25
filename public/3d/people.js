@@ -7,7 +7,7 @@ const HAIR = ['#5b3a26', '#5b3a26', '#6b3f22', '#1f1a18', '#2c2622', '#a9adb4'];
 export const JOINTS = { body: [0, 0, 0], legL: [-0.15, 0.46, 0], legR: [0.15, 0.46, 0], armL: [-0.36, 1.05, 0], armR: [0.36, 1.05, 0] };
 
 // o : body, skin, hair, zombie. Renvoie les pièces, et la tête pour y poser des accessoires.
-function figure({ body, skin, hair, zombie, pants = zombie ? '#3f4450' : '#2b3a5c', torn = zombie, tie = true }) {
+function figure({ body, skin, hair, zombie, pants = zombie ? '#3f4450' : '#2b3a5c', torn = zombie, tie = true, smile = true }) {
   const f = { body: new Kit(), legL: new Kit(), legR: new Kit(), armL: new Kit(), armR: new Kit() }, b = f.body;
   for (const k of [f.legL, f.legR]) k.pill(0.115, 0.2, pants, 0, -0.2, 0).soft(0.23, 0.14, 0.34, '#1a1c24', 0, -0.4, 0.05, 0.05);
   for (const k of [f.armL, f.armR]) k.pill(0.095, 0.3, body, 0, -0.2, 0).ball(0.11, skin, 0, -0.45, 0);
@@ -23,7 +23,7 @@ function figure({ body, skin, hair, zombie, pants = zombie ? '#3f4450' : '#2b3a5
       else h.ball(0.062, '#20242c', s * 0.15, 0.02, 0.38, { scale: [1, 1.25, 1] }).ball(0.02, '#ffffff', s * 0.15 + 0.02, 0.05, 0.435, { glow: true }).box(0.14, 0.03, 0.04, hair ?? '#6b4a34', s * 0.15, 0.15, 0.385);
     }
     if (zombie) h.soft(0.2, 0.08, 0.05, '#3a1a18', 0.02, -0.17, 0.36, 0.02).box(0.04, 0.045, 0.03, '#efe9c9', -0.03, -0.145, 0.385);
-    else h.ring(0.08, 0.014, '#8c3f30', 0, -0.12, 0.375, { arc: Math.PI, rot: [0, 0, Math.PI] });
+    else if (smile) h.ring(0.08, 0.014, '#8c3f30', 0, -0.12, 0.375, { arc: Math.PI, rot: [0, 0, Math.PI] });
     if (hair) { h.dome(0.445, hair, 0, 0.02, -0.02, 1.42, { rot: [-0.62, 0, 0] }); if (!zombie) h.ball(0.13, hair, 0.12, 0.36, 0.2, { scale: [1, 0.7, 1] }); }
   });
   return f;
@@ -61,10 +61,13 @@ export function baker() {
 // Pistolet à étiquettes, ajouté dans la main droite de ceux qui le portent (bras tendu vers l'avant).
 export const gun = () => new Kit().soft(0.15, 0.2, 0.42, '#ff5340', 0, 0, 0.12, 0.04).soft(0.1, 0.22, 0.12, '#8f2a1d', 0, -0.14, 0, 0.03).tube(0.13, 0.13, 0.1, '#ffffff', 0, 0.14, 0.04, { rot: [0, 0, 1.57] }).box(0.08, 0.06, 0.08, '#ffffff', 0, 0, 0.36);
 
-export function duck(color, zombie) {
+// wings : ailes articulées (attachées comme des bras), pour l'introduction ; sinon elles font partie du corps.
+export function duck(color, zombie, wings) {
   const f = { body: new Kit() }, b = f.body;
+  if (wings) { f.joints = { body: [0, 0, 0], armL: [-0.27, 0.46, -0.02], armR: [0.27, 0.46, -0.02] }; for (const [k, s] of [['armL', -1], ['armR', 1]]) (f[k] = new Kit()).ball(0.2, color, s * 0.04, -0.15, -0.03, { scale: [0.35, 0.95, 1.2] }); }
   b.ball(0.36, color, 0, 0.3, 0, { scale: [0.95, 0.78, 1.2] }).ball(0.24, color, 0, 0.66, 0.24).cone(0.1, 0.22, '#ff8a1f', 0, 0.62, 0.53, { rot: [1.57, 0, 0], scale: [1.2, 1, 0.55] }).cone(0.13, 0.3, color, 0, 0.44, -0.45, { rot: [-0.9, 0, 0] });
-  for (const s of [-1, 1]) { b.ball(0.045, zombie ? '#ff4a30' : '#20242c', s * 0.11, 0.73, 0.43, { glow: zombie }).ball(0.2, color, s * 0.3, 0.33, -0.02, { scale: [0.4, 0.7, 1.2] }).soft(0.13, 0.05, 0.2, '#ff8a1f', s * 0.13, 0.03, 0.06, 0.02); }
+  for (const s of [-1, 1]) { b.ball(0.045, zombie ? '#ff4a30' : '#20242c', s * 0.11, 0.73, 0.43, { glow: zombie });
+    if (!wings) b.ball(0.2, color, s * 0.3, 0.33, -0.02, { scale: [0.4, 0.7, 1.2] }); b.soft(0.13, 0.05, 0.2, '#ff8a1f', s * 0.13, 0.03, 0.06, 0.02); }
   return f;
 }
 
@@ -85,6 +88,16 @@ function worker(type, skin) {
     vest(b, '#ff8a1c', '#fff6c8', false); f.head(h => helmet(h, '#f4f6f8', '#cfd6dc', -0.16));
     f.armL.soft(0.05, 0.44, 0.34, '#8a5a33', -0.04, -0.6, 0.12, 0.02).box(0.02, 0.34, 0.26, '#ffffff', -0.075, -0.6, 0.12);
   }
+  return f;
+}
+// Le magasinier de l'introduction : même tenue que le zombie qu'il va devenir. hurt : bouche ouverte et sourcils relevés.
+export function storeman(hurt) {
+  const f = figure({ tie: false, skin: '#f0bd95', body: '#2f62ad', pants: '#254d8a', hair: null, smile: !hurt }); vest(f.body, '#e9f03a', '#dfe6ea', false);
+  for (const k of [f.armL, f.armR]) k.tube(0.115, 0.115, 0.08, '#e8872a', 0, -0.36, 0);
+  f.head(h => {
+    h.dome(0.46, '#2f62ad', 0, 0.06, -0.01, 1.42).soft(0.52, 0.05, 0.42, '#1f447c', 0, 0.14, 0.42, 0.02).box(0.2, 0.12, 0.03, '#ffffff', 0, 0.3, 0.4, { rot: [-0.5, 0, 0] });
+    if (hurt) h.ball(0.085, '#6b1f1a', 0, -0.17, 0.365, { scale: [1, 1.2, 0.5] });
+  });
   return f;
 }
 // depot : tenue de magasinier, pour l'entrepôt.

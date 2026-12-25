@@ -13,11 +13,11 @@ import { GAG, GAGS, LORRY } from '../../src/gags.js';
 import { BELT, TRACKS, slats, crates } from '../../src/belts.js';
 import { EVENT, SIGHT, safeArea, inFire } from '../../src/events.js';
 import { Kit } from './kit.js';
-import { JOINTS, employee, zombie, boss, gun, bruno, baker } from './people.js';
+import { JOINTS, employee, zombie, boss, gun, bruno, baker, duck, storeman } from './people.js';
 import { prop } from './props.js';
 import { buildMap, buildMeeting, buildDepot, carKit, U } from './decor.js';
 import { TALES, SEATS } from '../../src/story.js';
-import { HORDE } from '../../src/story-depot.js';
+import { HORDE, DUCK_SIZE, MAN_SIZE } from '../../src/story-depot.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
 // Nombre maximal d'exemplaires affichés de chaque objet.
@@ -59,14 +59,15 @@ export function createWorld(canvas, ground) {
     end() { for (const m of this.meshes) { m.count = this.n; m.visible = this.n > 0; if (this.n) { send(m, this.n); m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } this.n = 0; }
   }
   class Crowd { // un personnage articulé, en plusieurs exemplaires
-    constructor(fig, cap, into) { this.bones = Object.keys(JOINTS).filter(k => fig[k]).map(k => ({ name: k, joint: JOINTS[k], batch: new Batch(fig[k], cap, into) })); }
+    constructor(fig, cap, into) { this.bones = Object.keys(JOINTS).filter(k => fig[k]).map(k => ({ name: k, joint: (fig.joints ?? JOINTS)[k], batch: new Batch(fig[k], cap, into) })); }
     put(x, y, z, yaw, s, { walk = 0, arms, tint, lie = 0, tilt = 0, hand, sit } = {}) {
       root.compose(v1.set(x, y, z), q1.setFromEuler(e1.set(lie, yaw, tilt, 'YXZ')), v2.setScalar(s));
       const step = Math.sin(walk) * 0.55, bob = walk ? Math.abs(Math.cos(walk)) * 0.05 : 0;
       for (const { name, joint, batch } of this.bones) {
         const [jx, jy, jz] = joint, left = name.endsWith('L') ? 1 : -1;
-        const rx = name === 'body' ? 0 : name.startsWith('leg') ? (sit ? -1.45 : step * left) : arms === 'hold' ? -1.15 : arms === 'up' ? -2.85 + Math.sin(performance.now() / 60) * 0.2 : arms === 'eat' && left < 0 ? -2.05 : arms === 'point' && left > 0 ? -1.9 + Math.sin(performance.now() / 300) * 0.25 : arms === 'zombie' ? -1.42 + step * left * 0.2 : arms === 'aim' && left < 0 ? -1.5 : step * left * -0.9;
-        m2.compose(v1.set(jx, jy + (name.startsWith('leg') ? 0 : bob), jz), q1.setFromEuler(e1.set(rx, 0, name.startsWith('arm') && arms !== 'zombie' ? -left * 0.14 : 0)), one).premultiply(root);
+        const own = typeof arms === 'object' && arms && name.startsWith('arm') ? arms : null; // angles donnés un par un : l, r, et écart du corps
+        const rx = own ? (left > 0 ? own.l : own.r) : name === 'body' ? 0 : name.startsWith('leg') ? (sit ? -1.45 : step * left) : arms === 'hold' ? -1.15 : arms === 'up' ? -2.85 + Math.sin(performance.now() / 60) * 0.2 : arms === 'eat' && left < 0 ? -2.05 : arms === 'point' && left > 0 ? -1.9 + Math.sin(performance.now() / 300) * 0.25 : arms === 'zombie' ? -1.42 + step * left * 0.2 : arms === 'aim' && left < 0 ? -1.5 : step * left * -0.9;
+        m2.compose(v1.set(jx, jy + (name.startsWith('leg') ? 0 : bob), jz), q1.setFromEuler(e1.set(rx, 0, name.startsWith('arm') && arms !== 'zombie' ? -left * (own?.wide ?? 0.14) : 0)), one).premultiply(root);
         batch.put(m2, tint);
         if (hand && name === 'armR') hand.put(m1.copy(m2).multiply(GRIP), WHITE);
       }
@@ -384,14 +385,17 @@ export function createWorld(canvas, ground) {
   }
   function depot(o, t, team, room, head) {
     room.userData.open(o.door); const at = (x, y, z) => [(FAR + x) * U, y, z * U];
-    if (o.duck.seen) crowd('z' + DUCK, () => zombie(DUCK, 0), 250).put(FAR + o.duck.x, o.duck.y, o.duck.z, o.duck.yaw, 0.85, { walk: o.duck.fly ? t * 26 : 0.01, arms: 'zombie', tilt: o.duck.fly ? Math.sin(t * 17) * 0.22 : 0 });
-    if (o.worker.seen && t > 3) { const w = o.worker; (w.zombie ? horde(0, 0, true) : crowd('magasinier', () => employee(0, '#e8ac3a'), 1)).put(FAR + w.x, 0, w.z, w.yaw, 1.15, { arms: w.arms, tint: o.shake ? col.set('#ffffff').lerp(new T.Color('#7be05a'), o.shake * (0.5 + 0.5 * Math.sin(t * 22))) : WHITE }); }
-    if (o.shake || o.burst !== null) { const p = o.burst ?? 0, [px, , py] = at(o.worker.x, 0, o.worker.z); for (let j = 0; j < 16; j++) { const q = j * 2.4 + t * 3, r = (o.burst === null ? 0.8 : 0.5 + p * 2.6) * U; puff(px + Math.cos(q) * r, 0.3 + j % 5 * 0.45, py + Math.sin(q) * r, 0.18 * (o.burst === null ? o.shake : 1 - p), ['#8be04a', '#c8f56a', '#4fae3a'][j % 3]); } if (o.burst !== null) mark('thick', px, py, 40 + p * 170, '#d8ff8a', 1 - p, 0.08); }
+    room.userData.roof.visible = !o.inside;
+    if (o.duck.seen) { const d = o.duck; crowd('canard', () => duck('#c9cf6a', true, true), 1).put(FAR + d.x, d.y, d.z, d.yaw, DUCK_SIZE, { lie: d.pitch, tilt: d.tilt ?? 0, arms: { l: 0, r: 0, wide: d.flap ? d.flap * (1.35 + Math.sin(t * 30) * 0.75) : 0.05 } }); }
+    if (o.worker.seen && t > 3) { const w = o.worker; (w.zombie ? horde(0, 0, true) : crowd(w.hurt ? 'mordu' : 'magasinier', () => storeman(w.hurt), 1)).put(FAR + w.x, 0, w.z, w.yaw, MAN_SIZE, { walk: w.walk, arms: w.arms, tint: o.shake ? col.set('#ffffff').lerp(new T.Color('#7be05a'), o.shake * (0.5 + 0.5 * Math.sin(t * 22))) : WHITE }); }
+    if (o.pinch !== null) { const [x, y, z] = at(o.worker.hand.x, o.worker.hand.y, o.worker.hand.z); for (let j = 0; j < 9; j++) { const q = j * 0.698, r = (0.18 + o.pinch * 0.5) * U; puff(x + Math.cos(q) * r, y + Math.sin(q) * r / U, z + 0.25 * U, 0.07 * (1 - o.pinch), j % 2 ? '#ffe14d' : '#ff5a3c'); } }
+    if (o.venom && !o.zombie) { const [x, y, z] = at(o.worker.hand.x, o.worker.hand.y, o.worker.hand.z); for (let j = 0; j < 7; j++) { const f = (t * 1.3 + j / 7) % 1, q = j * 2.4; puff(x + Math.cos(q) * 0.16 * U, y + f * 0.4, z + Math.sin(q) * 0.16 * U, 0.075 * o.venom * (1 - f), ['#8be04a', '#c8f56a', '#4fae3a'][j % 3]); } }
+    if (o.shake || o.burst !== null) { const p = o.burst ?? 0, [px, , py] = at(o.worker.x, 0, o.worker.z); for (let j = 0; j < 16; j++) { const q = j * 2.4 + t * 3, r = (o.burst === null ? 0.8 : 0.5 + p * 2.6) * U; puff(px + Math.cos(q) * r, 0.3 + j % 5 * 0.45, py + Math.sin(q) * r, 0.13 * (o.burst === null ? o.shake : 1 - p), ['#8be04a', '#c8f56a', '#4fae3a'][j % 3]); } if (o.burst !== null) mark('thick', px, py, 40 + p * 170, '#d8ff8a', 1 - p, 0.08); }
     if (!o.inside) for (let i = 0; i < (team.length > 4 ? 2 : 1); i++) (props['car' + i] ??= new Batch(carKit(['#4d8fe0', '#d6424e'][i]), 1)).at(FAR + o.car.x - i * 7.4, o.car.walk ? Math.abs(Math.sin(t * 15)) * 0.03 : 0, o.car.z, 0, o.car.yaw, 0, 1.6);
     team.forEach(({ job, color }, i) => { const c = o.crew(i); if (c.seen) crowd('p' + job + color, () => employee(job, color), 8).put(FAR + c.x, o.scare * Math.abs(Math.sin(t * 9 + i)) * 0.25, c.z + o.scare * 0.3, c.yaw, 1.12, { walk: c.walk, arms: o.scare ? 'up' : null }); });
     if (o.horde !== null) for (const [i, z] of HORDE.entries()) horde(z.type, z.n, true).put(FAR + z.x, 0, z.z + o.horde, Math.sin(t + i) * 0.12, z.type === 2 ? 1.6 : 1.1, { arms: 'zombie', walk: o.horde ? t * 7 + i : 0.01, tilt: Math.sin(t * 3 + i) * 0.05 });
     flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
-    const first = o.crew(0); return { worker: head(o.worker.x, 2.75, o.worker.z), team: first.seen ? head(first.x, 2.75, first.z) : head(o.car.x, 2.7, o.car.z) };
+    const first = o.crew(0); return { duck: head(o.duck.x, o.duck.y + 0.9, o.duck.z), worker: head(o.worker.x, 2.75, o.worker.z), team: first.seen ? head(first.x, 2.75, first.z) : head(o.car.x, 2.7, o.car.z) };
   }
   const leave = () => { for (const r of Object.values(rooms)) r.visible = false; };
 

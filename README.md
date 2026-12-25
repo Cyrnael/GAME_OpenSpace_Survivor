@@ -66,6 +66,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.12.2 :** introduction de l'entrepôt refaite, moins de canards en même temps pendant le combat contre Bruno.
 - **0.12.1 :** plan des deux cartes revu, chaises à roulettes en deux groupes de trois, rack qui bloque une allée en tombant, boss avec de nouveaux objets en main, zombies ralentis dans le feu de l'exercice incendie.
 - **0.12 :** entrepôt refait avec des convoyeurs en marche, zombies en tenue de magasinier, transpalette, rack qui tombe et convoyeur fou ; course de chaises à roulettes dans l'open space ; icône du programme.
 - **0.11 :** introduction propre à l'entrepôt, exercice incendie avec un feu qui se referme, pouvoir au maximum de chaque bonus passif, retour au menu avec la touche Échap (vote à plusieurs), réseau ouvert seulement en multijoueur, panne de Wi-Fi de 5 secondes, code-barres et logo « 5S » sur les t-shirts des zombies.

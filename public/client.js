@@ -13,7 +13,7 @@ import { BELT, TRACKS, slats, crates, carry } from '../src/belts.js';
 import { EVENT, EVENTS, SIGHT, safeArea, inFire } from '../src/events.js';
 import { createWorld } from './3d/world.js';
 import { TALES, SEATS, DOOR } from '../src/story.js';
-import { HORDE as INVADERS, PORT } from '../src/story-depot.js';
+import { HORDE as INVADERS, PORT, CRATE } from '../src/story-depot.js';
 
 const $ = id => document.getElementById(id);
 const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
@@ -1267,7 +1267,8 @@ function frameTale(t, W, H, dpr) {
 // La même scène vue à plat, pour l'affichage 2D.
 // Introduction de l'entrepôt en 2D : l'intérieur, puis la cour vue de face avec la porte du quai.
 function depot2d(t, W, H, team) {
-  const o = TALES[1].scene(t), z = Math.min(W / 17, H / 12), [cx, cz, low] = o.inside ? [0, -7.6, 0.6] : [0, 3, 0.7], X = x => W / 2 + (x - cx) * z, Y = (d, y = 0) => H * low + (d - cz) * z * 0.8 - y * z, r = z * 0.52;
+  const o = TALES[1].scene(t), z = o.inside ? Math.min(W / 11, H / 7) : Math.min(W / 17, H / 12), [cx, cz, low] = o.inside ? [-0.4, -7.2, 0.66] : [0, 3, 0.7], side = o.inside ? -0.6 : 0, // les corps plats sont plus larges : on écarte un peu la main et le canard
+    X = x => W / 2 + (x - cx) * z, Y = (d, y = 0) => H * low + (d - cz) * z * 0.8 - y * z, r = z * 0.52;
   g.fillStyle = '#20262b'; g.fillRect(0, 0, W, H);
   if (o.inside) {
     box(g, 0, Y(-11), W, H, 0, '#8d969c'); box(g, 0, 0, W, Y(-11), 0, '#c3ccd6');
@@ -1282,11 +1283,16 @@ function depot2d(t, W, H, team) {
     for (let i = 0; i < (team.length > 4 ? 2 : 1); i++) { const x = X(o.car.x - i * 7), y = Y(o.car.z), c = ['#4d8fe0', '#d6424e'][i]; box(g, x - z * 1.4, y - z * 1.9, z * 2.6, z, z * 0.3, '#26324a'); box(g, x - z * 3, y - z * 1.2, z * 6, z * 1.1, z * 0.3, c); for (const u of [-1.8, 1.8]) { disc(g, x + u * z, y, z * 0.5, '#171a20'); disc(g, x + u * z, y, z * 0.22, '#c9d1da'); } box(g, x + z * 2.75, y - z * 0.95, z * 0.25, z * 0.3, 2, '#fff3c4'); }
   }
   const w = o.worker, wx = X(w.x), wy = Y(w.z);
-  if (o.inside) { if (o.zombie) common2d(wx, wy, r * 1.3, 0, 0, false); else employee2d(wx, wy, r * 1.3, '#e8ac3a', 0, 0, t < 4.9); }
+  if (o.inside) { if (o.zombie) common2d(wx, wy, r * 1.3, 0, 0, false); else person2d(wx, wy, r * 1.3, '#2f62ad', '#f0bd95', null, w.walk, w.yaw > 0.4, ['#e9f03a', '#dfe6ea', '#2f62ad']);
+    const c = CRATE, cy = Y(c.z + c.d / 2); if (!o.zombie && w.hand.x < w.x - 0.5 && w.arms.l < -0.8) { const hx = X(w.hand.x + side), hy = Y(w.z, w.hand.y - 0.65); g.strokeStyle = '#2f62ad'; g.lineCap = 'round'; g.lineWidth = r * 0.36; g.beginPath(); g.moveTo(wx - r * 0.7, wy + r * 0.05); g.lineTo(hx, hy); g.stroke(); disc(g, hx, hy, r * 0.24, '#f0bd95'); }
+    box(g, X(c.x + side - c.w / 2), cy - z * c.h, z * c.w, z * c.h, 3, '#b98549'); box(g, X(c.x + side) - z * 0.06, cy - z * c.h, z * 0.12, z * c.h, 0, '#e2c48d'); }
   if (o.burst !== null) { g.globalAlpha = 1 - o.burst; disc(g, wx, wy, r * (1 + o.burst * 5), '#b7ee6a'); g.globalAlpha = 1; }
-  if (o.duck.seen) duck(X(o.duck.x), Y(o.duck.z, o.duck.y), r * 0.8, true, true, t * 20);
+  if (o.pinch !== null) for (let j = 0; j < 9; j++) { const q = j * 0.698, d = z * (0.2 + o.pinch * 0.5); disc(g, X(w.hand.x + side) + Math.cos(q) * d, Y(w.z, w.hand.y - 0.65) + Math.sin(q) * d, r * 0.14 * (1 - o.pinch), j % 2 ? '#ffe14d' : '#ff5a3c'); }
+  if (o.duck.seen) { const d = o.duck, right = Math.sin(d.yaw) >= 0, a = (right ? 1 : -1) * d.pitch, c = Math.cos(a), s = Math.sin(a), bx = r * 1.1, by = -r * 0.36;
+    const at = o.held ? [X(w.hand.x + side) - bx * c + by * s, Y(w.z, w.hand.y - 0.65) - bx * s - by * c] : [X(d.x + side), Y(o.inside ? w.z : d.z, d.y + 0.3)]; // pendu : le bec reste sur la main
+    g.save(); g.translate(...at); g.rotate(a); duck(0, 0, r * 0.8, right, true, t * 20); g.restore(); }
   if (!o.inside) for (const [i, p] of team.entries()) { const c = o.crew(i); if (c.seen) employee2d(X(c.x), Y(c.z) - o.scare * Math.abs(Math.sin(t * 9 + i)) * r * 0.5, r, p.color, p.job, c.walk, i % 2 === 0); }
-  const first = o.crew(0); return { state: o, heads: { worker: [wx, wy - r * 2.8], team: first.seen ? [X(first.x), Y(first.z) - r * 2.2] : [X(o.car.x), Y(o.car.z) - z * 2.2] } };
+  const first = o.crew(0); return { state: o, heads: { duck: [X(o.duck.x + side), Y(o.inside ? w.z : o.duck.z, o.duck.y + 1.3)], worker: [wx, wy - r * 2.8], team: first.seen ? [X(first.x), Y(first.z) - r * 2.2] : [X(o.car.x), Y(o.car.z) - z * 2.2] } };
 }
 function tale2d(t, W, H, team) {
   const o = TALES[0].scene(t), z = Math.min(W / 17, H / 13), X = x => W / 2 + (x - 0.4) * z, Y = y => H * 0.56 + y * z, r = z * 0.52;
