@@ -16,6 +16,7 @@ export const GAGS = [
   { map: 1, warn: 0, last: 0 },
 ];
 export const LORRY = { half: 66, y: 1330, in: 0.45, out: 1.2 };
+export const BIG = 0.3; // le Canard géant, boss rare de l'entrepôt : trois parties sur dix
 const CHANCE = 1 / 6, GRIP = 1.1; // GRIP : plus il est petit, plus on glisse
 const HEAT = { blast: 0.25, player: 0.1, zombie: 0.25 }; // part de la vie : explosion, puis chaque seconde dans la flaque
 const FALL = { player: 0.25, zombie: 0.8, stun: 2 };
@@ -25,7 +26,7 @@ export function planGags(random) {
   const list = [];
   for (const [kind, t] of GAGS.entries()) {
     if (t.often) { const at = 45 + random() * 120; list.push({ kind, at }); if (random() < 0.6) list.push({ kind, at: at + 130 + random() * 160 }); }
-    else if (random() < CHANCE) list.push({ kind, at: (kind === GAG.duck ? 130 : 80) + random() * 320 });
+    else if (random() < (kind === GAG.duck ? BIG : CHANCE)) list.push({ kind, at: kind === GAG.duck ? 100 + random() * 200 : 80 + random() * 320 });
   }
   return list.sort((a, b) => a.at - b.at);
 }

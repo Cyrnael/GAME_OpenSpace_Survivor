@@ -504,7 +504,7 @@ test('chaises à roulettes et transpalette : ils préviennent, emportent joueurs
 });
 
 test('surprises rares du bureau : on glisse près du photocopieur, la machine à café explose et brûle', () => {
-  const r = rng(5); let n = 0; const rare = GAGS.filter(t => !t.often).length; for (let i = 0; i < 6000; i++) n += planGags(r).filter(q => !GAGS[q.kind].often).length; n /= rare; expect(n / 6000).toBeGreaterThan(0.14); expect(n / 6000).toBeLessThan(0.19);
+  const r = rng(5); let n = 0; let big = 0; const rare = GAGS.filter(t => !t.often).length - 1; for (let i = 0; i < 6000; i++) for (const q of planGags(r)) { if (q.kind === GAG.duck) big++; else if (!GAGS[q.kind].often) n++; } n /= rare; expect(Math.abs(big / 6000 - 0.3)).toBeLessThan(0.02); expect(n / 6000).toBeGreaterThan(0.14); expect(n / 6000).toBeLessThan(0.19);
   { const [g, a, b] = calm(); Object.assign(a, { x: 760, y: 900 }); Object.assign(b, { x: 1500, y: 900 }); g.gags = [{ kind: GAG.copier, at: 0 }]; g.zombies = [];
     until(g, () => g.gag?.r > 400); g.setInput(1, 1, 0); g.setInput(2, 1, 0); for (let i = 0; i < 15; i++) g.step(1 / 30); g.setInput(1, 0, 0); g.setInput(2, 0, 0); g.step(1 / 30);
     const [ax, bx] = [a.x, b.x]; for (let i = 0; i < 10; i++) g.step(1 / 30); expect(a.x - ax).toBeGreaterThan(10); expect(b.x).toBe(bx); expect(g.snapshot().p.map(p => p[13])).toEqual([1, 0]);

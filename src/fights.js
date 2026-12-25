@@ -1,6 +1,6 @@
 // Un combat différent pour chaque boss, sauf Bruno qui garde le sien : la réunion obligatoire d'Effrédéric, les os de Fabrice,
 // les hologrammes et la sieste de Samuel, les trois phases de Cryptophe. bosses.js donne l'ordre des attaques.
-import { PLAYER, WORLD, ZOMBIES, BONE, COPY, GUARD, GHOST, FIRST_BOSS, VERSION, clamp } from './shared.js';
+import { PLAYER, WORLD, ZOMBIES, BONE, COPY, GUARD, GHOST, FIRST_BOSS, clamp } from './shared.js';
 import { RARE } from './bosses.js';
 import { safeArea, inFire } from './events.js';
 
@@ -14,9 +14,8 @@ export const NAP = { time: 5, harm: 2 };
 export const WEEK = { day: 5.5, off: 6.5, faster: 0.13, max: 1.5, every: n => alone(n, 1.5, 1.1), speed: 225, dmg: 7 };
 export const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven'];
 export const LAST = { ghosts: 0.7, giant: 0.35, size: 1.5, guards: n => Math.min(7, 1 + n), haunt: 14, r: n => 330 + 15 * n, wait: 3, close: n => alone(n, 40, 28), burn: 8 };
-// Gryzzly : une partie sur six environ, à l'une de ces vagues. Une version d'essai le montre à coup sûr, et tôt.
-const TRIAL = VERSION.includes('essai');
-export const GRYZZLY = { chance: TRIAL ? 1 : 1 / 6, waves: TRIAL ? [4] : [5, 7, 8, 10] };
+// Gryzzly : trois parties sur dix, à l'une de ces vagues.
+export const GRYZZLY = { chance: 0.3, waves: [4, 5, 7, 8] };
 export const rareWave = (random, map) => { const k = random(), w = random(); return map === 0 && k < GRYZZLY.chance ? GRYZZLY.waves[(w * GRYZZLY.waves.length) | 0] : 0; };
 // Déclarez vos heures ! Une tâche par joueur, une case par tâche. again : temps rendu après un refus ; reward : élan de l'équipe une fois Gryzzly battu.
 export const HOURS = { r: 78, dist: 235, time: n => alone(n, 8, 6.5), again: 4.5, refuse: 0.3, faster: 0.1, max: 1.5, angry: 6, reward: 30, speed: 1.2 };
