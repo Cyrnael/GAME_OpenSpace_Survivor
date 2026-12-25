@@ -1,9 +1,10 @@
 // Relie le jeu au son : réglages du joueur, et bruitages déduits des images reçues du serveur.
 import { createSound } from './sound.js';
-import { ZOMBIES, FIRST_BOSS, DUCK, GIANT } from '../src/shared.js';
+import { ZOMBIES, FIRST_BOSS, DUCK, GIANT, COPY } from '../src/shared.js';
 import { GAG } from '../src/gags.js';
 import { DEVICE } from '../src/devices.js';
-import { BOSSES } from '../src/bosses.js';
+import { FINAL } from '../src/bosses.js';
+import { TIP } from '../src/fights.js';
 import { EVENT } from '../src/events.js';
 
 const $ = id => document.getElementById(id);
@@ -37,7 +38,7 @@ apply();
 export const hear = (name, opt) => sound?.play(name, opt);
 export function silence() { heard = 0; sound?.setMusic('off'); sound?.setMuffled(false); }
 
-const BULLET = ['label', 'plane', 'roll'], RING = ['stamp', 'slam', 'boom', 'pop', 'coin'], FX = { z: 'zap', c: 'film', q: 'qr', h: 'donut', m: 'miss', '+': 'life', x: 'dead', r: 'up' };
+const BULLET = ['label', 'plane', 'roll'], RING = ['stamp', 'slam', 'boom', 'pop', 'coin', 'gate'], FX = { z: 'zap', c: 'film', q: 'qr', h: 'donut', m: 'miss', '+': 'life', x: 'dead', r: 'up', b: 'miss', a: 'slam', j: 'event3', k: 'event5', ho: 'donut', hn: 'miss', hu: 'miss', ha: 'slam' };
 const PLACED = { [DEVICE.printer]: 'print', [DEVICE.gate]: 'gate', [DEVICE.jack]: 'jack', [DEVICE.parcel]: 'drop', [DEVICE.ink]: 'ink' };
 
 // s : dernière image, prev : la précédente, me : numéro du joueur.
@@ -48,7 +49,7 @@ export function listen(s, prev, me) {
     sound.setMusic('off'); sound.setMuffled(false);
     return;
   }
-  sound.setMusic(s.boss ? (s.boss[0] === BOSSES.length - 1 ? 'final' : 'boss') : 'calm', s.wave >= 10 ? 2 : s.wave >= 5 ? 1 : 0);
+  sound.setMusic(s.boss ? (s.boss[0] === FINAL ? 'final' : 'boss') : 'calm', s.wave >= 10 ? 2 : s.wave >= 5 ? 1 : 0);
   sound.setMuffled(!!s.c || s.paused || s.ev?.[0] === EVENT.blackout);
   if (prev?.phase !== 'play') return;
   const p = s.P.get(me), was = prev.P.get(me);
@@ -64,10 +65,10 @@ export function listen(s, prev, me) {
     if (f[0] === 'z') at('zap', ...f[1][0]);
     else if (f[0] === 'v') sound.play(f[2] ? 'eventWin' : 'eventLose');
     else if ('+xr'.includes(f[0])) sound.play(FX[f[0]]);
-    else at(FX[f[0]], f[1], f[2]);
+    else if (FX[f[0]]) at(FX[f[0]], f[1], f[2]);
   }
   for (const l of s.l) at('scan', l[1], l[2]);
-  for (const z of prev.z) if (z[3] < FIRST_BOSS && !s.Z.has(z[0])) at(z[3] === GIANT ? 'coin' : z[3] === DUCK ? 'quack' : 'kill', z[1], z[2], 0.9);
+  for (const z of prev.z) if (z[3] < FIRST_BOSS && z[3] !== COPY && !s.Z.has(z[0])) at(z[3] === GIANT ? 'coin' : z[3] === DUCK ? 'quack' : 'kill', z[1], z[2], 0.9);
   for (const z of s.z) if (z[5] === 4 && prev.Z.get(z[0])?.[5] !== 4) at('reboot', z[1], z[2]);
   if (s.z.length && Math.random() < 0.02) { const z = s.z[Math.random() * s.z.length | 0]; at(z[3] === DUCK || z[3] === GIANT ? 'quack' : 'groan', z[1], z[2]); }
   if (s.ev && !prev.ev) sound.play('event' + s.ev[0]);
@@ -89,6 +90,13 @@ export function listen(s, prev, me) {
   }
   if (s.dice && !prev.dice) sound.play('eventWin');
   if (s.dice) { const n = d => d?.[3].filter(q => q[1]).length ?? 0; if (n(s.dice) > n(prev.dice)) sound.play('dice'); if (s.dice[2] !== null && prev.dice && prev.dice[2] === null) sound.play('ultimate'); }
+  const tip = s.ft?.[0], old = prev.ft?.[0]; // chaque combat a ses signaux
+  if (tip !== old) sound.play({ [TIP.chew]: 'creak', [TIP.holo]: 'spin', [TIP.nap]: 'whistle', [TIP.friday]: 'eventLose', [TIP.ghosts]: 'boss', [TIP.area]: 'boss', [TIP.angry]: 'boss' }[tip] ?? (old === TIP.shield ? 'crash' : 'pick'), { n: 4, vol: 0.7 });
+  if (tip === TIP.meeting && s.ft[1] !== prev.ft?.[1] && s.ft[1] < 4) sound.play('beep');
+  const task = f => f?.[5] && f[5][2].find(q => q[0] === me)?.[1], due = task(s.ft), had = task(prev.ft); // la saisie de Gryzzly : validée ou refusée
+  if (had >= 0 && due !== had) sound.play(due >= 0 ? 'eventLose' : due === -1 || tip !== TIP.angry ? 'pick' : 'eventLose', { n: 6 });
+  if (tip === TIP.hours && due >= 0 && s.ft[1] !== prev.ft?.[1] && s.ft[1] < 4) sound.play('beep');
+  if (tip === TIP.chew && Math.random() < 0.12) sound.play('creak', { vol: 0.6 });
   if (s.boss && !prev.boss) sound.play('boss', { n: s.boss[0] });
   if (!s.boss && prev.boss) sound.play('bossDown');
   if (s.lvl > prev.lvl) { sound.play('level'); xpNote = 0; } else if (s.xp > prev.xp) sound.play('xp', { n: xpNote++ });

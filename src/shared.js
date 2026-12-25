@@ -26,8 +26,13 @@ export const ZOMBIES = [
   { name: 'Les 5S', r: 15, speed: 92, hp: 45, dmg: 9, from: 11, weight: 0.5, xp: 2, group: 5, hint: 'ils nettoient les post-it. Élimine-les pour les récupérer.' },
   // Rare : il se bat comme un boss et garde un objet unique (gags.js, dice.js).
   { name: 'Le Canard géant', r: 44, speed: 74, hp: 420, dmg: 13, from: Infinity, weight: 0, xp: 20, boss: true, heavy: true, attacks: [['dash', 2.8], ['ducks', 2.6], ['zones', 2.8]], hint: 'COIN ! Élimine-le, il garde un objet unique.' },
+  // Compagnons des boss (fights.js) : os planté, hologramme de Samuel, garde du corps, fantôme d'un autre boss.
+  { name: 'Os planté', r: 20, speed: 0, hp: 42, dmg: 0, from: Infinity, weight: 0, xp: 2, boss: true, heavy: true },
+  { name: 'Hologramme', r: 38, speed: 76, hp: 1, dmg: 0, from: Infinity, weight: 0, xp: 0, boss: true, heavy: true },
+  { name: 'Garde du corps', r: 19, speed: 96, hp: 75, dmg: 11, from: Infinity, weight: 0, xp: 4, heavy: true },
+  { name: 'Fantôme', r: 36, speed: 74, hp: 110, dmg: 12, from: Infinity, weight: 0, xp: 6, boss: true, heavy: true },
 ];
-export const DUCK = 3, TEMP = 4, PALLET = 5, BARCODE = 6, DEADZONE = 7, TERMINAL = 8, FIVES = 9, GIANT = 10;
+export const DUCK = 3, TEMP = 4, PALLET = 5, BARCODE = 6, DEADZONE = 7, TERMINAL = 8, FIVES = 9, GIANT = 10, BONE = 11, COPY = 12, GUARD = 13, GHOST = 14;
 export const FIVE_S = ['Seiri', 'Seiton', 'Seiso', 'Seiketsu', 'Shitsuke']; // trier, ranger, nettoyer, standardiser, maintenir
 export const FIRST_BOSS = ZOMBIES.length;
 for (const b of BOSSES) ZOMBIES.push({ ...b, boss: true, heavy: true, from: Infinity, weight: 0, xp: 0 });

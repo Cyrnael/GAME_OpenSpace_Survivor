@@ -45,6 +45,8 @@ ul{list-style:none;margin:0;padding:0}
 @media(prefers-reduced-motion:reduce){#cards button{transition:none}}
 #boss{position:absolute;top:70px;left:50%;transform:translateX(-50%);width:min(520px,60vw);text-align:center;font-weight:700}
 #boss .bar{height:12px;border-radius:6px;margin-top:4px}
+#boss-tip{display:inline-block;margin-top:8px;padding:6px 16px;border-radius:10px;background:#161b2ce6;color:#ffe14d;font-size:17px}#boss-tip[hidden],#boss-week[hidden]{display:none}
+#boss-week{display:flex;justify-content:center;gap:4px;margin-top:8px;font-size:14px}#boss-week span{padding:3px 11px;border-radius:7px;background:#161b2ccc;color:#dfe8f2}#boss-week .past{opacity:.55;text-decoration:line-through}#boss-week .today{background:#fff;color:#161b2c}#boss-week .today:last-child{background:#ff8a3c;color:#161b2c}#boss-week .week{background:none;text-shadow:0 1px 3px #000c}
 #intro{position:absolute;bottom:56px;left:50%;transform:translateX(-50%);width:min(620px,calc(100vw - 32px));padding:18px 24px;display:grid;gap:4px;text-align:center;color:#23292e;text-shadow:none;background:#fbfaf5;border-top:10px solid;border-radius:8px}
 #intro strong{font-size:clamp(24px,4vw,36px);line-height:1.1;letter-spacing:-.02em}
 #intro em{margin-top:6px}

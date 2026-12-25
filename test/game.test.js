@@ -1,9 +1,10 @@
 import { test, expect } from 'bun:test';
 import { Game } from '../src/sim.js';
 import { serve } from '../src/server.js';
-import { VERSION, WORLD, PLAYER, MAX_PLAYERS, ZOMBIES, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, TEMP, DUCK, GIANT, FIRST_BOSS } from '../src/shared.js';
+import { VERSION, WORLD, PLAYER, MAX_PLAYERS, ZOMBIES, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, TEMP, DUCK, GIANT, BONE, COPY, GUARD, GHOST, FIRST_BOSS } from '../src/shared.js';
 import { hasIcon } from '../public/icons.js';
-import { BOSSES, BOSS_EVERY } from '../src/bosses.js';
+import { GRYZZLY, rareWave } from '../src/fights.js';
+import { BOSSES, BOSS_EVERY, RARE } from '../src/bosses.js';
 import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
 import { JOBS } from '../src/jobs.js';
 import { GAPS, DOCKS, LANES, solids, MAPS } from '../src/maps.js';
@@ -357,17 +358,17 @@ test('les cinq boss arrivent dans l’ordre, attaquent, et battre le dernier fai
   const g = new Game(rng(11)); const p = g.addPlayer(1, 'A', 0); g.start();
   const seen = [];
   for (let i = 0; i < 30 * 1500 && g.phase === 'play'; i++) {
-    p.hp = p.maxHp = 1e6;
+    p.hp = p.maxHp = 1e6; if (g.boss?.type === FIRST_BOSS + RARE) g.boss.hp = 0; // Gryzzly peut s'inviter, hors de cet ordre
     if (g.choice) g.pick(1, 0);
-    if (g.boss && !g.boss.seen) { g.boss.seen = g.time; g.boss.hp = g.boss.max = 1e9; seen.push([g.wave, g.zombies.find(z => z === g.boss) && BOSSES[g.boss.type - FIRST_BOSS].name, new Set()]); }
-    if (g.boss) {
+    if (g.boss?.hp > 0 && !g.boss.seen) { g.boss.seen = g.time; g.boss.hp = g.boss.max = 1e9; seen.push([g.wave, g.zombies.find(z => z === g.boss) && BOSSES[g.boss.type - FIRST_BOSS].name, new Set()]); }
+    if (g.boss?.hp > 0) {
       if (g.shots.length) seen.at(-1)[2].add('tir'); if (g.zones.length) seen.at(-1)[2].add('zone');
       if (g.boss.dash > 0) seen.at(-1)[2].add('charge'); if (g.zombies.some(z => z.type === 3)) seen.at(-1)[2].add('canards');
       if (g.time - g.boss.seen > 20) { expect(g.wave).toBe(seen.at(-1)[0]); g.boss.hp = 1; g.hit(g.boss, 10, p); }
     }
     g.step(1 / 30);
   }
-  expect(seen.map(s => s[1])).toEqual(BOSSES.map(b => b.name));
+  expect(seen.map(s => s[1])).toEqual(BOSSES.slice(0, RARE).map(b => b.name));
   expect(seen.map(s => s[0])).toEqual([1, 2, 3, 4, 5].map(n => n * BOSS_EVERY));
   for (const s of seen) expect(s[2].has('tir')).toBe(true);
   expect(seen[0][2].has('canards')).toBe(true); expect(seen[1][2].has('charge')).toBe(true); expect(seen[4][2].has('zone')).toBe(true);
@@ -593,4 +594,67 @@ test('les canards de Bruno ne s\'accumulent pas sans fin', () => {
   const [g, a] = calm(); g.zombies = []; const z = g.add(FIRST_BOSS, { x: 2000, y: 1500 }); Object.assign(z, { hp: 1e9, max: 1e9, step: 0, next: 1, warn: 0, dash: 0 }); let most = 0;
   for (let i = 0; i < 30 * 60; i++) { for (const p of g.players.values()) p.hp = p.maxHp; z.x = 2000; z.y = 1500; g.toSpawn = 0; g.waveLeft = 1e9; g.zombies = g.zombies.filter(o => o === z || o.type === DUCK); g.step(1 / 30); most = Math.max(most, g.zombies.filter(o => o.type === DUCK).length); }
   expect(most).toBeGreaterThan(3); expect(most).toBeLessThanOrEqual(7 + 4 * g.team);
+});
+
+// Un boss donné, face à une équipe qui ne meurt pas et n'attaque pas.
+function duel(n, players = 1, map = 0) {
+  const g = new Game(rng(40 + n), map), team = Array.from({ length: players }, (_, i) => g.addPlayer(i + 1, 'P' + i, i)); g.start();
+  for (const p of team) { p.up.fill(0); p.hp = p.maxHp = 1e6; }
+  Object.assign(g, { wave: 3 * (n + 1), toSpawn: 0, waveLeft: 1e9, eventIn: 1e9, rides: [], gags: [], zombies: [], bossDue: n }); g.spawnBoss(team); g.boss.hp = g.boss.max = 1e5;
+  return { g, team, p: team[0], run: (s, each) => { for (let i = 0; i < s * 30 && g.phase === 'play'; i++) { g.choice = null; g.pending = 0; each?.(i / 30); g.step(1 / 30); } } };
+}
+const kinds = (g, type) => g.zombies.filter(z => z.type === type && z.hp > 0);
+test('Effrédéric : rater la réunion coûte beaucoup de vie, y être ne coûte que ses charges', () => {
+  for (const inside of [false, true]) {
+    const { g, p, run } = duel(1); let met = 0, lost = 0;
+    run(40, () => { const m = g.fight.meeting; if (m && !met) met = 1; if (m) { p.x = inside ? m.x : m.x > 1200 ? 60 : 2340; p.y = inside ? m.y : 60; p.safe = m.left > 0.1 ? 1e9 : 0; p.hp = p.maxHp; } else if (met === 1) { met = 2; lost = 1 - p.hp / p.maxHp; } });
+    expect(met).toBe(2); expect(lost > 0.35).toBe(!inside);
+  }
+});
+test('Fabrice : ses os barrent le passage, il les ronge pour se soigner, sauf si on les casse', () => {
+  const { g, p, run } = duel(2); let healed = 0; g.boss.hp = 5e4;
+  run(6); const bone = kinds(g, BONE)[0]; expect(bone).toBeDefined();
+  p.x = bone.x - 60; p.y = bone.y; p.mx = 1; p.my = 0; run(0.6); expect(Math.hypot(p.x - bone.x, p.y - bone.y)).toBeGreaterThan(34); p.mx = 0;
+  run(40, () => { healed = Math.max(healed, g.fight.healed); }); expect(healed).toBeGreaterThan(0); expect(g.boss.hp).toBeGreaterThan(5e4);
+  const again = duel(2); again.g.boss.hp = 5e4; again.run(40, () => { for (const z of kinds(again.g, BONE)) again.g.hit(z, 1e9, again.p); }); expect(again.g.boss.hp).toBe(5e4);
+});
+test('Samuel : toucher une copie la fait exploser, il prend double dégâts endormi, et il est absent le vendredi', () => {
+  const { g, p, run } = duel(3); p.safe = 1e9; let copies = 0, slept = 0, gone = 0, back = 0;
+  run(75, () => {
+    const c = kinds(g, COPY); copies = Math.max(copies, c.length);
+    if (c.length === 3 && g.time > c[0].ready) { const n = g.zones.length; g.hit(c[0], 1, p); expect(kinds(g, COPY).length).toBe(2); expect(g.zones.length).toBe(n + 1); }
+    if (g.fight.nap > 0) { const hp = g.boss.hp; g.hit(g.boss, 10, p); expect(hp - g.boss.hp).toBeCloseTo(20 * p.boost, 5); slept = 1; }
+    if (g.fight.away) { gone = 1; expect(g.zombies.includes(g.boss)).toBe(false); expect(g.snapshot().ft[4][0]).toBe(4); } else if (gone) { back = 1; expect(g.zombies.includes(g.boss)).toBe(true); }
+  });
+  expect([copies, slept, gone, back]).toEqual([3, 1, 1, 1]); expect(g.fight.week).toBeGreaterThan(1); expect(g.boss.quick).toBeGreaterThan(1);
+});
+test('Cryptophe : bouclier tenu par ses gardes, puis quatre fantômes, puis géant dans une salle qui se referme', () => {
+  for (const players of [1, 4]) {
+    const { g, p, run } = duel(4, players), seen = new Set(); for (const q of g.players.values()) q.safe = 1e9;
+    g.hit(g.boss, 1e4, p); expect(g.boss.hp).toBe(1e5); expect(kinds(g, GUARD).length).toBe(players + 1);
+    for (const z of kinds(g, GUARD)) g.hit(z, 1e9, p); run(0.1); g.hit(g.boss, 9e4, p); expect(g.boss.hp).toBeCloseTo(7e4, 0);
+    run(70, () => { g.hit(g.boss, 9e4, p); for (const z of kinds(g, GHOST)) seen.add(z.s); }); expect([...seen]).toEqual([0, 1, 2, 3]);
+    expect(g.phase).toBe('over'); expect(g.won).toBe(true);
+  }
+  const { g, p, run } = duel(4); for (const z of kinds(g, GUARD)) g.hit(z, 1e9, p); run(0.1); Object.assign(g.fight, { phase: 2, ghost: 4 }); g.boss.hp = 3.5e4; run(50, () => { p.x = 30; p.y = 30; if (g.fight.phase < 3) p.hp = p.maxHp; });
+  expect(g.fight.area.k).toBeGreaterThan(0.3); expect(p.hp).toBe(0);
+});
+
+test('Gryzzly : rare, dans l’open space seulement, et sa vie suit la vague', () => {
+  const r = rng(3); let n = 0; for (let i = 0; i < 6000; i++) { const w = rareWave(r, 0); if (w) { n++; expect(GRYZZLY.waves).toContain(w); } expect(rareWave(r, 1)).toBe(0); }
+  expect(Math.abs(n / 6000 - GRYZZLY.chance)).toBeLessThan(0.02);
+  const life = wave => { const g = new Game(rng(1)); g.addPlayer(1, 'A', 0); g.start(); Object.assign(g, { wave, bossDue: RARE }); g.spawnBoss([...g.players.values()]); return g.boss.hp; };
+  expect(life(5)).toBeGreaterThan(100); expect(life(10)).toBeGreaterThan(life(5)); expect(life(10)).toBeLessThan(5000);
+});
+test('Gryzzly : on déclare ses heures sur la bonne case ; les saisies oubliées le rendent plus rapide, puis furieux', () => {
+  for (const good of [true, false]) {
+    const { g, team, run } = duel(RARE, 2); let asked = 0, angry = 0, refused = 0, before = null;
+    run(70, () => {
+      const h = g.fight.hours; if (h && h !== before) { asked++; before = h; expect(h.who.size).toBe(2); }
+      if (h?.refused.size) refused = 1; if (g.fight.angry > 0) angry = 1;
+      for (const p of team) { const t = h?.who.get(p.id), at = t >= 0 ? h.boxes[t] : null; if (good && at) { p.x = at.x; p.y = at.y; } else if (!good) { p.x = 60; p.y = 60; } p.hp = p.maxHp; }
+    });
+    expect(asked).toBeGreaterThan(2); expect(angry).toBe(good ? 0 : 1); expect(refused).toBe(good ? 1 : 0); expect((g.boss.quick ?? 1) > 1).toBe(!good);
+    if (good) { g.boss.hp = 1; g.hit(g.boss, 10, team[0]); g.step(1 / 30); expect(g.won).toBe(false); expect(g.phase).toBe('play'); g.step(1 / 30); expect(team[0].free).toBe(true); for (let i = 0; i < 31 * 30; i++) { g.choice = null; g.pending = 0; team[0].hp = team[1].hp = 1e6; g.step(1 / 30); } expect(team[0].free).toBe(false); }
+  }
 });

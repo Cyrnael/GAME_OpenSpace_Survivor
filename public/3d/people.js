@@ -1,6 +1,6 @@
 // Les figurines : employés, zombies et boss. Un personnage = un corps et quatre membres qui pivotent.
 import { Kit } from './kit.js';
-import { DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES } from '../../src/shared.js';
+import { DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, BONE, COPY, GUARD, GHOST } from '../../src/shared.js';
 
 const HAIR = ['#5b3a26', '#5b3a26', '#6b3f22', '#1f1a18', '#2c2622', '#a9adb4'];
 // Point d'attache de chaque membre, avant agrandissement.
@@ -103,6 +103,18 @@ export function storeman(hurt) {
 // depot : tenue de magasinier, pour l'entrepôt.
 export function zombie(type, s = 0, depot = false) {
   if (type === DUCK) return duck('#c9cf6a', true);
+  if (type === COPY) return boss(3);
+  if (type === GHOST) return boss(s);
+  if (type === BONE) { // gros os planté de travers, terre soulevée autour
+    const b = new Kit(), c = '#f3ecd6'; b.at(0, 0, 0, o => { o.tube(0.15, 0.13, 1.15, c, 0, 0.6, 0); for (const u of [-1, 1]) o.ball(0.22, c, u * 0.17, 1.24, 0); o.box(0.02, 0.3, 0.02, '#b9ad8a', 0.07, 0.75, 0.13, { rot: [0, 0, 0.4] }).box(0.02, 0.2, 0.02, '#b9ad8a', -0.03, 0.5, 0.14, { rot: [0, 0, -0.5] }); }, [0.08, 0, 0.16]);
+    for (let i = 0; i < 9; i++) b.box(0.2 + i % 3 * 0.05, 0.16, 0.17, i % 2 ? '#8a7f74' : '#6d645c', Math.cos(i * 0.7) * 0.32, 0.05, Math.sin(i * 0.7) * 0.32, { rot: [i, i * 1.3, 0.4] }); return { body: b };
+  }
+  if (type === GUARD) { // costume noir, lunettes noires et oreillette
+    const f = figure({ zombie: true, torn: false, skin: '#8fae78', body: '#1d2028', pants: '#15171d', hair: '#17181c' }), b = f.body;
+    for (const u of [-1, 1]) b.soft(0.17, 0.5, 0.07, '#2a2e39', u * 0.19, 0.86, 0.235, 0.03); b.ball(0.035, '#b06cf0', 0.2, 1.02, 0.28, { glow: true });
+    f.head(h => { for (const u of [-1, 1]) h.soft(0.25, 0.16, 0.06, '#0c0d11', u * 0.15, 0.04, 0.45, 0.04); h.box(0.1, 0.03, 0.05, '#0c0d11', 0, 0.08, 0.46).ball(0.05, '#e9edf2', 0.45, -0.02, 0.08); for (let i = 0; i < 4; i++) h.ball(0.02, '#e9edf2', 0.43 - i * 0.03, -0.1 - i * 0.07, 0.04); });
+    return f;
+  }
   if (type === GIANT) { // avec sa couronne en carton et une dent en moins
     const f = duck('#b9c94f', true), b = f.body; b.tube(0.17, 0.15, 0.09, '#d9a520', 0, 0.9, 0.22); for (let i = 0; i < 5; i++) b.cone(0.045, 0.12, '#ffd23f', Math.cos(i * 1.257) * 0.14, 0.99, 0.22 + Math.sin(i * 1.257) * 0.14);
     for (const s of [-1, 1]) b.box(0.13, 0.03, 0.04, '#39401c', s * 0.11, 0.81, 0.43, { rot: [0, 0, s * -0.45] }); return f;
@@ -140,13 +152,11 @@ export function zombie(type, s = 0, depot = false) {
 
 // Chaque boss se reconnaît à ses accessoires : ce sont des personnages inventés.
 export function boss(n) {
+  if (n === 5) return grizzly();
   const f = figure({ zombie: true, torn: false, body: ['#e0ac18', '#31508f', '#66733f', '#357b88', '#332a45'][n], skin: ['#9cc06f', '#a9c79a', '#c2c79c', '#93c3b4', '#a99bc4'][n], hair: ['#5a4a2a', '#22262e', '#4a3a2c', '#e6e6e6', null][n], pants: '#2b2e3a' }), b = f.body;
   const quack = (k, x, y, z, s) => k.at(x, y, z, d => { const c = '#ffd21f'; d.ball(0.36, c, 0, 0.3, 0, { scale: [0.95, 0.78, 1.2] }).ball(0.24, c, 0, 0.66, 0.24).cone(0.1, 0.22, '#ff8a1f', 0, 0.62, 0.53, { rot: [1.57, 0, 0] }); for (const u of [-1, 1]) d.ball(0.04, '#20242c', u * 0.11, 0.73, 0.43); }, undefined, s);
   // Les zombies tendent les bras devant eux : dans ce repère, posé sur la main, le haut est vraiment le haut et l'objet reste droit.
   const held = fn => f.armR.at(0, -0.47, 0, fn, [1.42, 0, 0]);
-  if (n === 0) held(k => k.at(0, 0, 0.02, w => { // clé plate de responsable technique
-    w.soft(0.11, 0.66, 0.07, '#c3ccd1', 0, 0.26, 0, 0.03).box(0.045, 0.42, 0.075, '#8f9ba2', 0, 0.28, 0).ring(0.15, 0.06, '#c3ccd1', 0, 0.7, 0, { arc: 4.5, rot: [0, 0, 2.46] });
-  }, [0, 0, -0.18]));
   if (n === 0) { b.ring(0.5, 0.17, '#ffd21f', 0, 0.72, 0, { rot: [1.57, 0, 0] }); quack(b, 0, 0.7, 0.55, 0.55); f.head(h => quack(h, 0, 0.42, 0, 0.62)); }
   if (n === 1) { // casque-micro et mallette qui déborde de courrier
     f.head(h => { h.ring(0.48, 0.05, '#1c2226', 0, 0.03, 0, { arc: Math.PI }); for (const s of [-1, 1]) h.tube(0.15, 0.15, 0.12, '#1c2226', s * 0.47, -0.02, 0, { rot: [0, 0, 1.57] }); });
@@ -188,4 +198,48 @@ export function boss(n) {
     });
   }
   return f;
+}
+
+// Le grizzly des feuilles de temps : un ours zombie, une pointeuse sur le ventre et des feuilles d'heures plein les griffes.
+function grizzly() {
+  const f = { body: new Kit(), legL: new Kit(), legR: new Kit(), armL: new Kit(), armR: new Kit(), joints: { body: [0, 0, 0], legL: [-0.27, 0.46, 0], legR: [0.27, 0.46, 0], armL: [-0.56, 1.28, 0.02], armR: [0.56, 1.28, 0.02] } }, b = f.body;
+  const fur = '#9c86ff', dark = '#542490', pale = '#f6f3ff', sick = '#86b854', claw = '#f0e8d0';
+  for (const k of [f.legL, f.legR]) { k.pill(0.23, 0.14, fur, 0, -0.14, 0).ball(0.24, dark, 0, -0.36, 0.09, { scale: [1, 0.5, 1.35] }); for (let i = -1; i < 2; i++) k.cone(0.045, 0.15, claw, i * 0.12, -0.4, 0.42, { rot: [1.45, 0, 0] }); }
+  // Bras épais ; une feuille d'heures empalée sur les griffes de chaque patte.
+  for (const [k, s] of [[f.armL, -1], [f.armR, 1]]) {
+    k.pill(0.2, 0.42, fur, 0, -0.27, 0).ball(0.235, dark, 0, -0.62, 0.02).ball(0.13, sick, s * 0.13, -0.24, 0.1, { scale: [0.7, 1.1, 0.7] });
+    for (let i = -1; i < 2; i++) k.cone(0.05, 0.27, claw, i * 0.12, -0.88, 0.09, { rot: [Math.PI - 0.15, 0, i * -0.12] });
+    k.at(s * 0.2, -0.93, 0.06, p => sheet(p), [1.42, s * 0.12, -s * 0.3], 0.62); k.at(s * 0.02, -0.9, -0.02, p => sheet(p), [1.5, 0, s * 0.25], 0.55);
+  }
+  b.pill(0.56, 0.42, fur, 0, 0.94, 0, { scale: [1.05, 1, 0.86] }).ball(0.5, pale, 0, 0.8, 0.17, { scale: [0.86, 1.05, 0.78] }).ball(0.14, dark, 0, 0.62, -0.5).ball(0.17, sick, 0.42, 1.12, 0.26, { scale: [0.9, 1.1, 0.5] }).ball(0.12, sick, -0.46, 0.7, 0.2, { scale: [0.8, 1, 0.6] });
+  for (let i = 0; i < 9; i++) b.cone(0.1, 0.26, dark, Math.sin(i * 2.4) * 0.28, 1.5 - i * 0.11, -0.42, { rot: [-1.1, 0, Math.sin(i * 2.4) * 0.4] }); // échine hérissée
+  // Pointeuse : cadran, fente et carte de pointage à moitié avalée, voyant rouge.
+  b.at(0, 0.71, 0.53, k => {
+    k.soft(0.62, 0.6, 0.2, '#59646e', 0, 0, 0, 0.05).soft(0.54, 0.52, 0.06, '#c9d2d8', 0, 0, 0.09, 0.03);
+    k.tube(0.17, 0.17, 0.04, '#20262b', 0, 0.075, 0.125, { rot: [1.57, 0, 0] }).tube(0.147, 0.147, 0.05, '#ffffff', 0, 0.075, 0.13, { rot: [1.57, 0, 0] });
+    for (let i = 0; i < 12; i++) k.at(0, 0.075, 0.158, h => h.box(i % 3 ? 0.01 : 0.018, i % 3 ? 0.02 : 0.034, 0.01, '#20262b', 0, 0.118, 0), [0, 0, i * Math.PI / 6]);
+    k.at(0, 0.075, 0.165, h => h.box(0.022, 0.085, 0.01, '#20262b', 0, 0.035, 0), [0, 0, 2.2]).at(0, 0.075, 0.17, h => h.box(0.014, 0.11, 0.01, '#d8302a', 0, 0.05, 0), [0, 0, 0.35]);
+    k.box(0.32, 0.035, 0.03, '#20262b', 0, -0.15, 0.12).at(0.01, -0.235, 0.17, c => { c.box(0.22, 0.2, 0.015, '#fff4d6'); for (let i = 0; i < 3; i++) c.box(0.16, 0.018, 0.02, i ? '#7d8894' : '#d8302a', 0, 0.045 - i * 0.05, 0); }, [-0.3, 0, 0.07]);
+    k.ball(0.03, '#ff3b2a', 0.2, 0.2, 0.125, { glow: true }).ball(0.03, '#3a4248', -0.2, 0.2, 0.125);
+  }, [-0.06, 0, 0]);
+  // Col blanc et cravate desserrée.
+  b.tube(0.43, 0.47, 0.11, '#f3f5f7', 0, 1.43, 0.05, { scale: [1, 1, 0.88] }); for (const s of [-1, 1]) b.box(0.2, 0.13, 0.05, '#ffffff', s * 0.12, 1.39, 0.44, { rot: [-0.25, s * 0.3, s * 0.5] });
+  b.at(0.02, 1.36, 0.49, k => k.soft(0.15, 0.12, 0.08, '#b8242c', 0, 0, 0, 0.03).soft(0.17, 0.3, 0.05, '#d23b2d', 0.02, -0.18, 0.045, 0.02).box(0.17, 0.035, 0.055, '#f3c14a', 0.02, -0.13, 0.05).box(0.17, 0.035, 0.055, '#f3c14a', 0.02, -0.22, 0.05), [-0.18, 0, 0.1]);
+  b.at(0, 1.78, 0.12, h => {
+    h.ball(0.45, fur, 0, 0, 0, { scale: [1.08, 0.94, 0.98] });
+    for (const s of [-1, 1]) {
+      h.ball(0.16, fur, s * 0.35, 0.35, -0.03).ball(0.1, pale, s * 0.35, 0.36, 0.09, { scale: [1, 1, 0.6] }).ball(0.17, fur, s * 0.36, -0.13, 0.12);
+      h.ball(0.12, '#2f3d26', s * 0.17, 0.09, 0.355).ball(0.087, '#ffe03a', s * 0.17, 0.09, 0.41, { glow: true }).ball(0.034, '#8a1c10', s * 0.16, 0.085, 0.49).box(0.26, 0.07, 0.1, dark, s * 0.18, 0.205, 0.41, { rot: [0, 0, s * 0.38] });
+    }
+    h.ball(0.25, pale, 0, -0.1, 0.38, { scale: [1.05, 0.72, 1] }).ball(0.095, '#1c1512', 0, 0.02, 0.61, { scale: [1.25, 0.8, 0.8] });
+    h.soft(0.36, 0.15, 0.24, '#4a1614', 0, -0.265, 0.4, 0.05).soft(0.34, 0.08, 0.26, pale, 0, -0.36, 0.38, 0.03).soft(0.15, 0.04, 0.14, '#d8646a', 0, -0.3, 0.45, 0.02); // gueule ouverte
+    for (const s of [-1, 1]) h.cone(0.036, 0.12, claw, s * 0.125, -0.24, 0.53, { rot: [Math.PI, 0, 0] }).cone(0.03, 0.09, claw, s * 0.09, -0.3, 0.52); h.box(0.045, 0.05, 0.03, claw, 0.03, -0.215, 0.545);
+    h.ball(0.12, sick, 0.27, 0.27, 0.22, { scale: [1, 0.7, 0.8] }).at(-0.2, 0.33, 0.24, c => c.box(0.2, 0.025, 0.02, '#c9a08c').box(0.02, 0.09, 0.022, '#c9a08c', -0.05).box(0.02, 0.09, 0.022, '#c9a08c', 0.05), [-0.7, 0, 0.5]);
+  }, [0, 0, 0.09]);
+  return f;
+}
+// Feuille d'heures : en-tête bleu, une ligne par jour, quelques cases remplies et une en rouge.
+function sheet(p) {
+  p.box(0.62, 0.76, 0.02, '#ffffff').box(0.62, 0.12, 0.026, '#2f6fd0', 0, 0.32, 0);
+  for (let i = 0; i < 5; i++) { p.box(0.55, 0.012, 0.026, '#aab4bd', 0, 0.2 - i * 0.12, 0); p.box(0.12, 0.05, 0.026, '#59646e', -0.2, 0.14 - i * 0.12, 0); p.box(0.1 + i % 3 * 0.06, 0.05, 0.026, i === 3 ? '#d8302a' : '#8fc7a4', 0.08, 0.14 - i * 0.12, 0); }
 }

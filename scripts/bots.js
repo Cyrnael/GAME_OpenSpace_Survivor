@@ -5,6 +5,7 @@ const {Game}=await import(dir+'/src/sim.js'),{UPGRADES}=await import(dir+'/src/u
 const {PLAYER,WORLD,ZOMBIES}=S;
 const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const DIRS=[[0,0]];for(let i=0;i<16;i++)DIRS.push([Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
+const sp0=PLAYER.speed;
 function think(g,p,i){
   const obs=g.obstacles??MP?.MAPS[g.map]?.obstacles??S.OBSTACLES??[],e=g.event,k=e?.kind,E=EV.EVENT??{};
   const near=g.zombies.filter(z=>z.hp>0&&Math.hypot(z.x-p.x,z.y-p.y)<330),shots=g.shots.filter(s=>Math.hypot(s.x-p.x,s.y-p.y)<330),zones=g.zones.filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<q.r+250),traps=(g.traps??[]).filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<200);
@@ -14,7 +15,10 @@ function think(g,p,i){
   else if(down){goal=down;w=Math.hypot(p.x-down.x,p.y-down.y)>40?1.6:0.2}
   else if(p.hp<p.maxHp*0.7&&close(g.donuts??[],700)){goal=close(g.donuts,700);w=1.5}
   else{goal=close(g.gems,600);w=0.8;if(!goal||p.i%2&&!goal){goal={x:1200,y:g.map?660:220};w=0.3}}
-  const melee=p.hp>p.maxHp*0.35&&UPGRADES.every((u,i)=>!u.weapon||!p.up[i]||u.key==='pda'||u.key==='stamp');if(melee&&g.boss&&!down){const B=g.zombies.find(z=>ZOMBIES[z.type].boss);if(B){goal=B;w=1.2}}
+  const F=g.fight;if(F?.meeting&&!down){const m=F.meeting,q=Math.hypot(p.x-m.x,p.y-m.y);if(q>110){goal=m;w=q/sp0+2>m.left?6:1.5}}
+  if(F?.hours){const t=F.hours.who.get(p.id);if(t>=0){goal=F.hours.boxes[t];w=4}}
+  if(F?.area&&!down){const q=Math.hypot(p.x-F.area.x,p.y-F.area.y);if(q>F.area.r*0.6){goal=F.area;w=2.5}}
+  const melee=p.hp>p.maxHp*0.35&&UPGRADES.every((u,i)=>!u.weapon||!p.up[i]||u.key==='pda'||u.key==='stamp');if(melee&&g.boss&&!down){const B=g.boss;if(B){goal=B;w=1.2}}
   let best=1e9,bd=DIRS[0];const sp=PLAYER.speed;
   for(const d of DIRS){let c=0;
     for(const t of [0.2,0.45,0.8]){
@@ -26,6 +30,7 @@ function think(g,p,i){
       for(const s of shots){const u=x-(s.x+Math.cos(s.a)*s.speed*t),v=y-(s.y+Math.sin(s.a)*s.speed*t);if(Math.hypot(u,v)<42)c+=6*f}
       for(const q of zones)if(Math.hypot(x-q.x,y-q.y)<q.r+22&&q.left>t-0.45)c+=6*f*(q.left<0.7?1.5:0.8);
       for(const q of traps)if(Math.hypot(x-q.x,y-q.y)<55)c+=3*f;
+      if(F?.area?.k>0&&EV.inFire(EV.safeArea(F.area.x,F.area.y,F.area.r,Math.min(1,F.area.k+0.04)),x,y))c+=6*f;
       if(k===E.drill&&e.k>0&&EV.safeArea&&EV.inFire(EV.safeArea(e.x,e.y,e.r,Math.min(1,e.k+0.05*t)),x,y))c+=6*f;
       const R=g.ride;if(R&&R.state<2){const a=R.lane.axis==='x'?y:x,al=R.lane.axis==='x'?x:y;if((al-R.u)*R.dir>-30&&Math.abs(a-R.lane.at)<(g.map?70:210)&&!(g.map===0&&Math.abs(a-R.lane.at)<45))c+=(1+Math.min(3,Math.abs(a-R.lane.at)<30?3:2))*f}
       const G=g.gag;if(G&&(G.kind===3||G.kind===4||G.kind===0||G.kind===5)&&Math.hypot(x-G.x,y-G.y)<Math.max(G.r||0,110))c+=3*f;
@@ -36,15 +41,16 @@ function think(g,p,i){
     if(c<best){best=c;bd=d}}
   p.lx=bd[0];p.ly=bd[1];g.setInput(p.id,bd[0],bd[1]);
 }
-let wins=0,N=0,W=0;const why={},ends=[];
+let wins=0,N=0,W=0,T=0;const fights={};const why={},ends=[];
 for(let s=+from;s<+to;s++){const g=new Game(rng(s),+map);for(let i=1;i<=+n;i++)g.addPlayer(i,'P'+i,(i-1)%6);g.map=+map;if(O.jobs===undefined)for(const p of g.players.values())p.job=O.job??(p.id-1)%6;g.start();if(O.noRides)g.rides=[];if(O.noGags)g.gags=[];if(O.noEvents)g.eventIn=1e9;
  const lose=g.lose?.bind(g),hurt=g.hurt?.bind(g);let tag='autre';
  let st=0;while(g.phase==='play'&&st++<60000){
-  if(g.choice)for(const [id,o] of [...g.choice.offers]){const p=g.players.get(id),low=p.hp<p.maxHp*0.45;const sc=i=>{const u=UPGRADES[i];return u.key==='snack'?(low?4:-1):u.weapon?(p.up[i]?3+p.up[i]*0.2:2.2):({overtime:2.6,espresso:2.5,health:low?3.5:2.3,shoes:1.8,badge:1}[u.key]??0)};let b=0;o.forEach((u,j)=>{if(sc(u)>sc(o[b]))b=j});g.pick(id,b)}
+  if(O.rare!==undefined&&g.wave>3)g.rareAt=O.rare;if(g.choice)for(const [id,o] of [...g.choice.offers]){const p=g.players.get(id),low=p.hp<p.maxHp*0.45;const sc=i=>{const u=UPGRADES[i];return u.key==='snack'?(low?4:-1):u.weapon?(p.up[i]?3+p.up[i]*0.2:2.2):({overtime:2.6,espresso:2.5,health:low?3.5:2.3,shoes:1.8,badge:1}[u.key]??0)};let b=0;o.forEach((u,j)=>{if(sc(u)>sc(o[b]))b=j});g.pick(id,b)}
   if(st%3===0){let i=0;for(const p of g.players.values()){if(p.alive)think(g,p,i);i++}}
+  if(g.boss){const n=g.boss.type-S.FIRST_BOSS;(fights[n]??=[0,0])[0]+=1/30;if(g.boss.seen!==1){g.boss.seen=1;fights[n][1]++}}
   const before=[...g.players.values()].map(p=>p.hp);const ev=g.event?.kind,fire=ev===4&&g.event.k>0;
   g.step(1/30);[...g.players.values()].forEach((p,i)=>{const l=before[i]-p.hp;if(l>0){const t=fire&&l<1.2?'feu':g.ride&&l>8?'passage':'monstres';why[t]=(why[t]??0)+l;if(p.hp<=0)why['chute '+(fire?'pendant incendie':t)]=(why['chute '+(fire?'pendant incendie':t)]??0)+1}});
  }
- wins+=g.won?1:0;N++;W+=g.wave;ends.push(g.won?'G':g.wave)}
+ wins+=g.won?1:0;N++;W+=g.wave;T+=g.time;ends.push(g.won?'G':g.wave)}
 for(const k in why)why[k]=Math.round(why[k]);
-console.log(`${wins}/${N} vague ${(W/N).toFixed(1)} ${ends.join(' ')} ${JSON.stringify(why)}`);
+console.log(`${wins}/${N} vague ${(W/N).toFixed(1)} ${ends.join(' ')} ${JSON.stringify(why)} ${(T/N/60).toFixed(1)} min, combats ${Object.values(fights).map(q=>Math.round(q[0]/q[1])+' s').join(' ')}`);
