@@ -1,6 +1,6 @@
 {
   "name": "survivor-open-space",
-  "version": "0.13.0-essai",
+  "version": "0.13.1-essai",
   "private": true,
   "type": "module",
   "scripts": {

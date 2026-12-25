@@ -156,7 +156,8 @@ function renderLobby() {
   $('result').hidden = !again; $('start-text').textContent = again ? 'Rejouer' : 'Lancer la partie';
   if (phase === 'over' && s) {
     const k = s.p.reduce((n, p) => n + p[6], 0);
-    $('result').textContent = s.won ? `« ${BOSSES[FINAL].last} » ${BOSSES[FINAL].name} est battu et ${MAPS[map].saved}. En ${clock(s.time)}, ${solo ? 'tu as' : "l'équipe a"} éliminé ${k} zombies.` : `${solo ? 'Tu as' : "L'équipe a"} tenu ${clock(s.time)}, jusqu'à la vague ${s.wave} et au niveau ${s.lvl}. ${solo ? 'Tu as' : 'Elle a'} éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
+    $('result').textContent = s.won ? `${BOSSES[FINAL].name} est battu et ${MAPS[map].saved}. En ${clock(s.time)}, ${solo ? 'tu as' : "l'équipe a"} éliminé ${k} zombies.` : `${solo ? 'Tu as' : "L'équipe a"} tenu ${clock(s.time)}, jusqu'à la vague ${s.wave} et au niveau ${s.lvl}. ${solo ? 'Tu as' : 'Elle a'} éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
+    if (s.won) $('result').prepend(Object.assign(document.createElement('strong'), { id: 'last-word', textContent: `«\u00a0${BOSSES[FINAL].last}\u00a0»` }));
     if (s.board) scores(s.board);
   }
 }
@@ -273,10 +274,10 @@ function bossHud(s) {
 }
 // Le mot du boss quand il arrive (line) ou quand il est battu (last).
 function quote(n, key) {
-  const { name, title, color, [key]: words } = BOSSES[n];
-  $('intro-name').textContent = name; $('intro-title').textContent = key === 'last' ? 'Ses derniers mots' : title; $('intro-line').textContent = `«\u00a0${words}\u00a0»`;
-  $('intro').style.borderColor = color; $('intro').hidden = false;
-  clearTimeout(introTimer); introTimer = setTimeout(() => { $('intro').hidden = true; }, 3500);
+  const { name, title, color, [key]: words } = BOSSES[n], last = key === 'last', box = $('intro');
+  $('intro-name').textContent = last ? `Les derniers mots de ${name}` : `${name}, ${title}`; $('intro-line').textContent = `«\u00a0${words}\u00a0»`;
+  box.className = key; box.style.borderColor = color; box.hidden = true; void box.offsetWidth; box.hidden = false; // relance l'animation
+  clearTimeout(introTimer); introTimer = setTimeout(() => { box.hidden = true; }, 5500);
 }
 // Bandeau en haut de la carte : arme, bonus passif ou soin, avec la touche du clavier à droite.
 function band(u, key) {

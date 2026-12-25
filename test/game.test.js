@@ -658,3 +658,10 @@ test('Gryzzly : on déclare ses heures sur la bonne case ; les saisies oubliées
     if (good) { g.boss.hp = 1; g.hit(g.boss, 10, team[0]); g.step(1 / 30); expect(g.won).toBe(false); expect(g.phase).toBe('play'); g.step(1 / 30); expect(team[0].free).toBe(true); for (let i = 0; i < 31 * 30; i++) { g.choice = null; g.pending = 0; team[0].hp = team[1].hp = 1e6; g.step(1 / 30); } expect(team[0].free).toBe(false); }
   }
 });
+
+test('la phrase d’un boss se lit avant le choix d’une amélioration', () => {
+  const { g, p } = duel(1); g.pending = 1; g.step(1 / 30); expect(g.choice).toBe(null);
+  for (let i = 0; i < 150; i++) { p.hp = p.maxHp; g.step(1 / 30); } expect(g.choice).not.toBe(null);
+  g.choice = null; g.pending = 0; g.boss.hp = 1; g.hit(g.boss, 10, p); g.step(1 / 30); g.pending = 1;
+  for (let i = 0; i < 90; i++) g.step(1 / 30); expect(g.choice).toBe(null); for (let i = 0; i < 60; i++) g.step(1 / 30); expect(g.choice).not.toBe(null);
+});

@@ -33,6 +33,7 @@ const FLOCK = n => 7 + 4 * n;
 const TRAP = { every: 4.5, max: 24, life: 14, near: 42, r: 80, dmg: 16, fuse: 0.6 };
 // Pouvoirs des bonus passifs au maximum : élan après un coup, part de vie rendue par seconde, coup triplé, aimant.
 const RUSH = { time: 3, speed: 1.3 }, REGEN = 0.01, CRIT = { chance: 0.1, times: 3 }, MAGNET = 30;
+const SPEECH = 4.5; // le choix d'une amélioration attend que la phrase du boss soit lue
 const LINE = 6; // écart entre deux 5S, en points de la trace laissée par le premier
 const PICK_TIME = 15, MAX_GEMS = 200;
 export const REVIVE = { range: 65, time: 2.5 };
@@ -66,7 +67,7 @@ export class Game {
     this.lives = 0; this.gone = new Map(); this.tally = new Map(); this.board = null;
     this.shots = []; this.zones = []; this.traps = []; this.boss = null; this.fight = null; this.won = false;
     this.level = 1; this.xp = 0; this.pending = 0; this.choice = null;
-    this.wave = 0; this.rareAt = 0; this.sprint = 0; this.waveLeft = 0; this.toSpawn = 0; this.spawnIn = 0; this.spawnGap = 1;
+    this.wave = 0; this.rareAt = 0; this.sprint = 0; this.hush = 0; this.waveLeft = 0; this.toSpawn = 0; this.spawnIn = 0; this.spawnGap = 1;
     this.time = 0; this.flowIn = 0;
     this.event = null; this.eventIn = firstDelay(); this.eventBag = [];
     this.ride = null; this.rides = planRides(this.random); this.gag = null; this.gags = planGags(this.random); this.belt = { off: 0, speed: BELT.speed }; this.dice = null; this.fallen = []; this.shut = null;
@@ -202,7 +203,7 @@ export class Game {
     this.zombies = this.zombies.filter(z => z.hp > 0);
     this.collect(alive, dt);
     this.rescue(dt);
-    if (this.pending > 0) this.openChoice();
+    if (this.pending > 0 && this.time >= this.hush) this.openChoice();
   }
 
   // Bonus passifs au maximum qui agissent tout seuls : la Mutuelle soigne, le Badge attire les post-it.
@@ -271,7 +272,7 @@ export class Game {
     const hp = base * (0.35 + 0.65 * this.team) * HEALTH[this.team - 1] * (1 + LATE.boss * (n === RARE ? k : n));
     this.boss = { id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0, next: 3, step: 0, warn: 0, dash: 0 };
     this.zombies.push(this.boss);
-    this.bossDue = -1;
+    this.bossDue = -1; this.hush = this.time + SPEECH;
     openFight(this);
   }
 
@@ -296,7 +297,7 @@ export class Game {
       const dead = [...this.players.values()].find(p => p.dead);
       if (dead) this.useLife(dead);
     }
-    this.toSpawn = 0; this.waveLeft = 6;
+    this.toSpawn = 0; this.waveLeft = 6; this.hush = this.time + SPEECH;
   }
 
   bossActs(z, p, dt) {

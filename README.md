@@ -66,6 +66,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.13.1 :** phrases des boss en grand, dans un bandeau de couleur.
 - **0.13 :** un combat différent pour chaque boss (réunion obligatoire, os à ronger, hologrammes et semaine de quatre jours, final en trois phases), une phrase à l'arrivée de chaque boss et ses derniers mots, Bruno sans sa clé plate.
 - **0.12.2 :** introduction de l'entrepôt refaite, moins de canards en même temps pendant le combat contre Bruno.
 - **0.12.1 :** plan des deux cartes revu, chaises à roulettes en deux groupes de trois, rack qui bloque une allée en tombant, boss avec de nouveaux objets en main, zombies ralentis dans le feu de l'exercice incendie.
