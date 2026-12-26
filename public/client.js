@@ -1,4 +1,4 @@
-import { VERSION, TICK, WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, BONE, COPY, GUARD, GHOST, FIRST_BOSS, terminals, moveCircle, clamp } from '../src/shared.js';
+import { VERSION, TICK, WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, BONE, COPY, GUARD, GHOST, FIRST_BOSS, terminals, moveCircle, through, clamp } from '../src/shared.js';
 import { BOSSES, RARE, YETI, lastBoss } from '../src/bosses.js';
 import { TIP, TIPS, DAYS, LAST, HOURS, TASKS, bump } from '../src/fights.js';
 import { icon } from './icons.js';
@@ -7,7 +7,10 @@ import { DEVICE } from '../src/devices.js';
 import { UPGRADES, UP, describe, powerOf, isUltimate } from '../src/upgrades.js';
 import { JOBS, AURA, validJob } from '../src/jobs.js';
 import { LEVELS, CDI, validLevel } from '../src/levels.js';
-import { MAPS, validMap, GAPS, DOCKS, solids } from '../src/maps.js';
+import { MAPS, ARENA, validMap, GAPS, DOCKS, solids } from '../src/maps.js';
+import { MASTER } from '../src/fights-arene.js';
+import { arenaGround2d, arena2d, hourglass2d, dart2d, dayTag, DAY, askCloseUp, arenaTale2d } from './arena2d.js';
+import { openStyles } from './styles.js';
 import { STATS, award } from '../src/awards.js';
 import { RIDE, RIDES } from '../src/traffic.js';
 import { GAG, GAGS, LORRY, lorryBox } from '../src/gags.js';
@@ -19,14 +22,14 @@ import { frostGround, frostFurniture, coldMarks, degrees, tagShot2d, burning2d, 
 import { chief2d, duels2d, shotDuel2d, duties } from './duels2d.js';
 import { HELD, DUTY } from '../src/fight-kit.js';
 import { createWorld } from './3d/world.js';
-import { TALES, SEATS, DOOR } from '../src/story.js';
+import { TALES, FINALES, SEATS, DOOR } from '../src/story.js';
 import { coldTale2d, pdaCloseUp } from './story-cold2d.js';
 import { HORDE as INVADERS, PORT, CRATE } from '../src/story-depot.js';
 
 const $ = id => document.getElementById(id);
 const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
 let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false, job = 0, map = 0, hard = CDI, ranked = null, setup = false;
-let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [], fx = [], picking = false;
+let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [], fx = [], picking = false, arenaOpen = false, film = false; // film : cinématique de victoire à l'écran
 
 // --- Connexion -------------------------------------------------------------
 function connect() {
@@ -48,7 +51,7 @@ function goHome(message = '') {
   hard = validLevel(+(localStorage.getItem('difficulte') ?? CDI)); ranked = null;
   joined = false; phase = 'lobby'; snaps = []; mine = null; roster = new Map(); picking = false; paused = false;
   rings = []; fx = []; parts = [];
-  for (const id of ['pause', 'choice', 'news', 'tale', 'vote', 'burn', 'dice']) $(id).hidden = true;
+  film = false; for (const id of ['pause', 'choice', 'styles', 'news', 'tale', 'vote', 'burn', 'dice']) $(id).hidden = true;
   silence(); renderLobby(); note(message); $('name').focus();
 }
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
@@ -60,10 +63,11 @@ function receive(m) {
   // L'hôte a changé de version pendant que cet onglet était ouvert : on recharge, une seule fois par version.
   if (m.t === 'you' && m.v !== VERSION && sessionStorage.getItem('version') !== m.v) { sessionStorage.setItem('version', m.v); return location.reload(); }
   if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lastMove = ''; }
-  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; hard = m.hard; renderLobby(); }
+  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; hard = m.hard; unlock(m.arena); renderLobby(); }
+  if (m.t === 'arena') { unlock(true); announce(`Nouvelle carte ouverte : ${MAPS[ARENA].name}. Quelqu'un vous y attend…`); }
   if (m.t === 'rank') { ranked = m; renderLobby(); }
   if (m.t !== 's') return;
-  const s = { ...m, at: clockAt(m.n, performance.now()), P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d) };
+  const s = { ...m, map, at: clockAt(m.n, performance.now()), P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d) };
   for (const f of m.f) if (!news(f)) fx.push({ f, life: LASTS[f[0]] ?? (f[0] === 'h' || f[0] === 'a' || f[0] === 'ho' || f[0] === 'hu' ? 0.9 : f[0] === 'hn' ? 1.4 : f[0] === 'j' || f[0] === 'k' || f[0] === 'ha' ? 2.6 : 0.3) });
   for (const [x, y, r, danger] of m.e) rings.push({ x, y, r, danger, life: 0.35 });
   const prev = snaps.at(-1);
@@ -80,13 +84,14 @@ function receive(m) {
     mine.sx = p[1]; mine.sy = p[2]; mine.seen = s.at; mine.alive = !!p[4]; mine.speed = p[7];
   }
   if (m.phase !== 'play') met.clear();
-  else for (const z of m.z) if (ZOMBIES[z[3]].hint && !met.has(z[3])) { met.add(z[3]); announce(`${ZOMBIES[z[3]].name} : ${ZOMBIES[z[3]].hint}`); }
+  else if (map !== ARENA) for (const z of m.z) if (ZOMBIES[z[3]].hint && !met.has(z[3])) { met.add(z[3]); announce(`${ZOMBIES[z[3]].name} : ${ZOMBIES[z[3]].hint}`); }
   if (m.phase === 'play' && m.v && !snaps.at(-2)?.v) announce(map ? 'Attention, un transpalette arrive ! Quitte son allée.' : 'Course de chaises à roulettes ! Mets-toi entre les deux groupes.');
   if (m.phase === 'play' && m.gag && !snaps.at(-2)?.gag) announce(GAGS[m.gag[0]].text);
-  picking = !!m.c || !!m.dice;
+  picking = !!m.c || !!m.dice || !!m.st;
+  if (film !== !!m.outro) { film = !!m.outro; if (!film && m.won) hear('win'); renderLobby(); }
   if (paused !== m.paused) { paused = m.paused; menu(paused); }
   if (mode !== 'solo' && (phase !== 'play' || s.vote) && !$('pause').hidden) menu(false);
-  tale(s); vote(s.vote); hud(s); choice(s); dice(s);
+  tale(s); vote(s.vote); hud(s); choice(s); dice(s); styles(s);
 }
 // Menu de la touche Échap. En solo il met la partie en pause ; à plusieurs elle continue, et quitter se vote.
 function menu(on) {
@@ -111,10 +116,10 @@ addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!$('vote')
 // Introduction en cours : bouton « Passer », avec le compte des joueurs qui l'ont déjà pressé.
 let cue = 0;
 function tale(s) {
-  const box = $('tale'), on = !!s.intro && s.phase === 'play';
+  const box = $('tale'), told = s.phase === 'play' ? s.intro : s.outro, on = !!told, what = s.outro ? 'la cinématique' : "l'introduction";
   if (on && box.hidden) cue = 0;
   box.hidden = !on; if (!on) return;
-  const [, done, all, who] = s.intro, mineDone = who.includes(me), text = mineDone ? `On attend les autres (${done} sur ${all})` : all > 1 && done ? `Passer l'introduction (${done} sur ${all})` : "Passer l'introduction";
+  const [, done, all, who] = told, mineDone = who.includes(me), text = mineDone ? `On attend les autres (${done} sur ${all})` : all > 1 && done ? `Passer ${what} (${done} sur ${all})` : `Passer ${what}`;
   if ($('skip').textContent !== text) $('skip').textContent = text; $('skip').disabled = mineDone;
 }
 $('skip').onclick = e => { e.target.blur(); send({ t: 'skip' }); };
@@ -139,7 +144,7 @@ function person(id) {
 }
 function renderLobby() {
   $('join').hidden = joined; $('lobby').hidden = !joined;
-  $('panel').hidden = phase === 'play' && joined; $('hud').hidden = !joined || phase !== 'play';
+  $('panel').hidden = (phase === 'play' || film) && joined; $('hud').hidden = !joined || phase !== 'play';
   const solo = mode === 'solo', all = [...roster.values()], waited = all.filter(r => !r.ready).map(r => r.name), again = phase === 'over';
   $('heading').textContent = !joined ? 'Open Space Survivor' : !again ? "Salle d'attente" : snaps.at(-1)?.won ? 'Victoire !' : 'Fin de partie';
   $('team-room').hidden = $('ready-box').hidden = solo;
@@ -166,7 +171,7 @@ function renderLobby() {
   $('result').hidden = !again; $('start-text').textContent = again ? 'Rejouer' : 'Lancer la partie';
   if (phase === 'over' && s) {
     const k = s.p.reduce((n, p) => n + p[6], 0);
-    $('result').textContent = s.won ? `${BOSSES[lastBoss(map)].name} est ${BOSSES[lastBoss(map)].name.startsWith('La ') ? 'battue' : 'battu'} et ${MAPS[map].saved}. En ${clock(s.time)}, ${solo ? 'tu as' : "l'équipe a"} éliminé ${k} zombies.` : `${solo ? 'Tu as' : "L'équipe a"} tenu ${clock(s.time)}, jusqu'à la vague ${s.wave} et au niveau ${s.lvl}. ${solo ? 'Tu as' : 'Elle a'} éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
+    $('result').textContent = s.won ? `${BOSSES[lastBoss(map)].name} est ${BOSSES[lastBoss(map)].name.startsWith('La ') ? 'battue' : 'battu'} et ${MAPS[map].saved}. En ${clock(s.time)}, ${solo ? 'tu as' : "l'équipe a"} éliminé ${k} zombies.` : `${solo ? 'Tu as' : "L'équipe a"} tenu ${clock(s.time)}, ${map === ARENA ? `et ${BOSSES[MASTER].name} a gardé ${s.boss?.[1] ?? 100}\u00a0% de sa vie` : `jusqu'à la vague ${s.wave} et au niveau ${s.lvl}`}. ${solo ? 'Tu as' : 'Elle a'} éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
     if (s.won) $('result').prepend(Object.assign(document.createElement('strong'), { id: 'last-word', textContent: `«\u00a0${BOSSES[lastBoss(map)].last}\u00a0»` }));
     $('result').append(` Difficulté : ${LEVELS[hard].name}.`);
     if (ranked) $('result').append(el('b', ranked.place ? 'rank new' : 'rank', rankText(ranked)));
@@ -175,7 +180,7 @@ function renderLobby() {
 }
 // Résultat de la partie face au classement gardé par l'hôte.
 function rankText({ place, best }) {
-  const mineOnly = mode === 'solo', was = best && (best.won ? `victoire en ${clock(best.time)}` : `vague ${best.wave}`) + ` en ${LEVELS.find(l => l.key === best.level)?.name ?? best.level}`;
+  const mineOnly = mode === 'solo', was = best && (best.won ? `victoire en ${clock(best.time)}` : map === ARENA ? `boss entamé à ${best.wave}\u00a0%` : `vague ${best.wave}`) + ` en ${LEVELS.find(l => l.key === best.level)?.name ?? best.level}`;
   if (!place) return best ? `${mineOnly ? 'Ton record' : "Le record de l'équipe"} tient toujours : ${was}.` : '';
   const at = place === 1 ? 'Première place' : `${place}e place`;
   return `${best ? 'Nouveau record !' : 'Entrée au classement !'} ${at} ${mineOnly ? 'en solo' : 'des équipes'} sur cette carte.`;
@@ -225,6 +230,7 @@ function news([kind, id, ok]) {
   return true;
 }
 
+const styles = s => openStyles(s, { me, name: id => roster.get(id)?.name ?? '…', pick: (i, up) => { hear('pick'); send({ t: 'style', i, up }); } });
 // Choix d'une amélioration : tout le monde est en pause pendant ce temps.
 let choiceKey = '';
 function choice(s) {
@@ -237,8 +243,8 @@ function choice(s) {
   choiceKey = key;
   $('choice-title').textContent = mineOffers ? `Niveau ${s.lvl} : choisis ta prime` : 'Choix enregistré';
   $('cards').replaceChildren(...(mineOffers ?? []).map((u, i) => {
-    const b = document.createElement('button'), n = document.createElement('strong'), l = document.createElement('span'), t = document.createElement('span'), lvl = up?.[u] ?? 0, max = UPGRADES[u].max, last = lvl + 1 === max;
-    n.textContent = UPGRADES[u].name; t.textContent = describe(UPGRADES[u], lvl + 1, mode === 'solo');
+    const b = document.createElement('button'), n = document.createElement('strong'), l = document.createElement('span'), t = document.createElement('span'), lvl = up?.[u] ?? 0, max = UPGRADES[u].max, next = map === ARENA && u !== UP.snack ? max : lvl + 1, last = next === max; // dans l'arène, chaque niveau mène droit au pouvoir ultime
+    n.textContent = UPGRADES[u].name; t.textContent = next > lvl + 1 ? 'Passe directement au niveau maximal.' : describe(UPGRADES[u], next, mode === 'solo');
     l.className = 'lvl'; l.textContent = u === UP.snack ? 'Effet immédiat' : last ? 'Niveau ultime' : lvl ? 'Amélioration' : 'Nouveau';
     b.append(band(u, i + 1), icon(UPGRADES[u].key), l, n, t);
     b.classList.toggle('ultimate', last);
@@ -246,7 +252,7 @@ function choice(s) {
       const power = document.createElement('span'), title = document.createElement('b');
       power.className = 'power'; title.textContent = 'Pouvoir ultime'; power.append(title, powerOf(UPGRADES[u], mode === 'solo')); b.append(power); t.hidden = !t.textContent;
     }
-    if (u !== UP.snack) b.append(steps(lvl + 1, max));
+    if (u !== UP.snack) b.append(steps(next, max));
     b.onclick = () => { hear(last ? 'ultimate' : 'pick'); send({ t: 'pick', i }); };
     return b;
   }));
@@ -294,7 +300,7 @@ function bossHud(s) {
   $('boss').hidden = !b;
   if (!b) { if (introFor >= 0 && s.phase === 'play') { quote(introFor, 'last'); if (introFor === YETI) announce(`Le froid est vaincu : ${mode === 'solo' ? 'ta batterie reste pleine' : 'vos batteries restent pleines'} pendant 60 secondes.`); if (introFor === RARE) announce(`Plus d'heures à déclarer ! ${mode === 'solo' ? 'Tu cours' : "Toute l'équipe court"} plus vite pendant ${HOURS.reward} secondes.`); } else if (s.phase !== 'play') hush(); introFor = -1; return; }
   $('boss-name').textContent = `${info.name}, ${info.title}`;
-  const [tip, left] = s.ft ?? [0, 0], task = taskOf(s.ft, me), line = tip === TIP.hours && task >= 0 ? `Déclare « ${TASKS[task].text} » : cours sur la case ${TASKS[task].on} ! ${left} s` : ownTip(s.ft) ? ownTip(s.ft) : tip === TIP.hours && task === -1 ? `Tes heures sont validées ! ${left} s` : tip ? TIPS[tip] + (left ? `\u00a0${left}\u00a0s` : '') : ''; if ($('boss-tip').textContent !== line) $('boss-tip').textContent = line; $('boss-tip').hidden = !line;
+  const [tip, left] = s.ft ?? [0, 0], task = taskOf(s.ft, me), todo = task >= 0 && TASKS[s.ft[5][3] + task], line = tip === TIP.hours && todo ? `Déclare « ${todo.text} » : cours sur la case ${todo.on} ! ${left} s` : ownTip(s.ft) ? ownTip(s.ft) : tip === TIP.hours && task === -1 ? `Tes heures sont validées ! ${left} s` : tip ? TIPS[tip] + (left ? `\u00a0${left}\u00a0s` : '') : ''; if ($('boss-tip').textContent !== line) $('boss-tip').textContent = line; $('boss-tip').hidden = !line;
   const week = s.ft?.[4], page = week ? week.slice(0, 2).join() : ''; // calendrier de Samuel
   $('boss-week').hidden = !week; if (week && $('boss-week').dataset.page !== page) { $('boss-week').dataset.page = page; $('boss-week').replaceChildren(...[`Semaine ${week[1]}`, ...DAYS].map((d, i) => { const e = document.createElement('span'); e.textContent = d; e.className = i ? i - 1 === week[0] ? 'today' : i - 1 < week[0] ? 'past' : '' : 'week'; return e; })); }
   $('boss-hp').style.width = b[1] + '%'; $('boss-hp').style.background = info.color;
@@ -360,7 +366,7 @@ function hud(s) {
   const key = JSON.stringify([s.phase, s.wave, s.left, s.lvl, s.xp, roster.size, !!s.boss, s.lives, s.p.map(p => [p[0], p[3], p[6], p[8], p[9], p[10], p[14]])]);
   if (key === hudKey) return;
   hudKey = key;
-  $('wave').textContent = s.boss ? `Vague ${s.wave} · battez le boss !` : `Vague ${s.wave} · prochaine dans ${s.left} s`;
+  $('wave').textContent = map === ARENA ? MAPS[ARENA].name : s.boss ? `Vague ${s.wave} · battez le boss !` : `Vague ${s.wave} · prochaine dans ${s.left} s`;
   $('team').replaceChildren(...s.p.map(p => {
     const li = person(p[0]), k = document.createElement('span');
     k.textContent = p[10] === -1 ? 'R.I.P.' : p[10] > 0 ? `à terre ${p[10]} s` : p[6];
@@ -376,7 +382,7 @@ function hud(s) {
     if (!p?.[9][i] || i === UP.snack) return [];
     const li = document.createElement('li'); const full = p[9][i] === u.max; li.append(icon(u.key), `${u.name} ${full ? 'MAX' : `${p[9][i]}/${u.max}`}`); li.classList.toggle('full', full); return [li];
   }));
-  note(s.phase !== 'play' || !p || p[4] ? '' : p[10] === -1 ? "Tu n'as pas survécu. Si l'équipe bat un boss, il a une chance sur deux de donner une vie." : p[8] ? `On te relève… ${p[8]} %` : `Tu es à terre. Un collègue a ${p[10]} s pour te relever, en restant à côté de toi.`);
+  note(s.phase !== 'play' || !p || p[4] ? '' : p[10] === -1 ? map === ARENA ? "Tu n'as pas survécu. Tes collègues peuvent encore gagner pour toi." : "Tu n'as pas survécu. Si l'équipe bat un boss, il a une chance sur deux de donner une vie." : p[8] ? `On te relève… ${p[8]} %` : `Tu es à terre. Un collègue a ${p[10]} s pour te relever, en restant à côté de toi.`);
 }
 // Choix coché mis en avant par une classe : les navigateurs un peu anciens ne connaissent pas :has().
 function mark(id) { for (const r of $(id).querySelectorAll('input')) r.parentElement.classList.toggle('on', r.checked); }
@@ -497,7 +503,7 @@ function paintFloor(obstacles, paintGround) {
   return floor;
 }
 const GROUND = {
-  froid: frostGround,
+  froid: frostGround, arene: arenaGround2d,
   bureau(c) {
     for (let y = 0; y < WORLD.h; y += 80) for (let x = 0; x < WORLD.w; x += 80) { c.fillStyle = (x + y) / 80 % 2 ? '#76858c' : '#707f86'; c.fillRect(x, y, 80, 80); }
     box(c, 1000, 670, 400, 260, 14, '#8a7f6c');
@@ -562,6 +568,11 @@ function watchPace(ms) {
   announce('Image allégée pour que le jeu reste fluide.');
 }
 map = validMap(+(localStorage.getItem('carte') ?? 0));
+// L'arène reste fermée tant que personne n'a battu celui qu'elle venge ; l'hôte le dit.
+function unlock(open) {
+  arenaOpen = open; const label = $('maps').children[ARENA]; label.classList.toggle('locked', !open); label.querySelector('input').disabled = !open; label.querySelector('span').textContent = open ? MAPS[ARENA].name : 'Arène fermée';
+  label.title = open ? '' : "Son maître attend… qu'on touche à son ours."; if (!open && map === ARENA && !joined) { map = 0; $('maps').querySelector('input').checked = true; mark('maps'); }
+}
 $('maps').append(...MAPS.map((m, i) => {
   const label = document.createElement('label'), radio = document.createElement('input'), view = document.createElement('canvas'), nm = document.createElement('span');
   Object.assign(radio, { type: 'radio', name: 'map', value: i, checked: i === map });
@@ -570,7 +581,8 @@ $('maps').append(...MAPS.map((m, i) => {
   label.append(radio, view, nm);
   return label;
 }));
-mark('maps');
+mark('maps'); unlock(false); map = validMap(+(localStorage.getItem('carte') ?? 0));
+fetch('./arene').then(r => r.json()).then(({ open }) => { if (joined) return; unlock(open); for (const r of $('maps').querySelectorAll('input')) r.checked = +r.value === map; mark('maps'); }).catch(() => {});
 hard = validLevel(+(localStorage.getItem('difficulte') ?? CDI));
 $('levels').append(...LEVELS.map((l, i) => {
   const label = el('label'), radio = document.createElement('input');
@@ -593,7 +605,7 @@ function showTop() {
   $('top-list').firstChild.append(...list.map((r, i) => {
     const li = el('li', r.won ? 'won' : ''), who = el('div', 'names'), more = el('div', 'more');
     who.append(el('strong', '', r.names.join(', ')), el('span', '', `${LEVELS.find(l => l.key === r.level)?.name ?? r.level}, ${r.kills.toLocaleString('fr-FR')} zombies`));
-    more.append(el('strong', '', r.won ? `Victoire en ${clock(r.time)}` : `Vague ${r.wave}, ${clock(r.time)}`), el('span', '', `Version ${r.version ?? '?'}${r.date ? `, le ${r.date.split('-').reverse().join('/')}` : ''}`));
+    more.append(el('strong', '', r.won ? `Victoire en ${clock(r.time)}` : `${topMap === ARENA ? `Boss entamé à ${r.wave}\u00a0%` : `Vague ${r.wave}`}, ${clock(r.time)}`), el('span', '', `Version ${r.version ?? '?'}${r.date ? `, le ${r.date.split('-').reverse().join('/')}` : ''}`));
     li.append(el('b', 'place', i + 1), who, more); return li;
   }));
 }
@@ -897,36 +909,37 @@ function bear2d(x, y, r, f, bob, mad) {
   g.restore();
 }
 // Cases des tâches et fiche au-dessus de chaque joueur. to : point du jeu vers l'écran ; q : taille du texte ; arrow : flèche si la case est hors champ.
-function desks2d([left, boxes, who], now) {
+function desks2d([left, boxes, who, from], now) {
   boxes.forEach(([x, y], i) => {
-    const c = TASKS[i].color, t = who.find(q => q[0] === me)?.[1] === i, used = who.some(q => q[1] === i); if (used) disc(g, x, y, HOURS.r, c + (t ? '66' : '38')); if (t) disc(g, x, y, HOURS.r * left, c + '77');
+    const c = TASKS[from + i].color, t = who.find(q => q[0] === me)?.[1] === i, used = who.some(q => q[1] === i); if (used) disc(g, x, y, HOURS.r, c + (t ? '66' : '38')); if (t) disc(g, x, y, HOURS.r * left, c + '77');
     g.save(); g.strokeStyle = t ? '#fff' : '#ffffff99'; g.lineWidth = t ? 6 : 3; g.beginPath(); g.arc(x, y, HOURS.r, 0, 7); g.stroke(); g.strokeStyle = c; g.lineWidth = 5; g.setLineDash([20, 12]); g.lineDashOffset = -now / 40; g.beginPath(); g.arc(x, y, HOURS.r + 11, 0, 7); g.stroke(); g.restore();
   });
 }
 function tasks(ft, players, to, q, arrow) {
-  if (!ft?.[5]) return; const [, boxes, who] = ft[5], own = taskOf(ft, me); g.save(); g.textAlign = 'center'; g.lineJoin = 'round';
-  boxes.forEach(([x, y], i) => { if (i !== own && !who.some(o => o[1] === i)) return; const [u, v] = to(x, y, 0.2), size = Math.round((i === own ? 25 : 17) * q); g.font = `800 ${size}px "Segoe UI",system-ui,sans-serif`; g.lineWidth = 5 * q; g.strokeStyle = '#161b2c'; g.fillStyle = '#fff'; g.strokeText(TASKS[i].box, u, v + size / 3); g.fillText(TASKS[i].box, u, v + size / 3); });
+  if (!ft?.[5]) return; const [, boxes, who, from] = ft[5], own = taskOf(ft, me), list = TASKS.slice(from); g.save(); g.textAlign = 'center'; g.lineJoin = 'round';
+  boxes.forEach(([x, y], i) => { if (i !== own && !who.some(o => o[1] === i)) return; const [u, v] = to(x, y, 0.2), size = Math.round((i === own ? 25 : 17) * q); g.font = `800 ${size}px "Segoe UI",system-ui,sans-serif`; g.lineWidth = 5 * q; g.strokeStyle = '#161b2c'; g.fillStyle = '#fff'; g.strokeText(list[i].box, u, v + size / 3); g.fillText(list[i].box, u, v + size / 3); });
   for (const { id, x, y } of players) {
-    const t = who.find(o => o[0] === id)?.[1]; if (t === undefined) continue; const [u, v] = to(x, y, 3.35), text = t < 0 ? 'Validé' : TASKS[t].text; g.font = `700 ${Math.round(13 * q)}px "Segoe UI",system-ui,sans-serif`; const w = g.measureText(text).width + 16 * q, h = 21 * q;
-    box(g, u - w / 2 - 2, v - h - 2, w + 4, h + 4, 5 * q, '#161b2c'); box(g, u - w / 2, v - h, w, h, 4 * q, '#fff'); box(g, u - w / 2, v - h, w, 5 * q, 3 * q, t < 0 ? '#8fc7a4' : TASKS[t].color); g.fillStyle = t < 0 ? '#1f7a45' : '#20262b'; g.fillText(text, u, v - 4 * q);
+    const t = who.find(o => o[0] === id)?.[1]; if (t === undefined) continue; const [u, v] = to(x, y, 3.35), text = t < 0 ? 'Validé' : list[t].text; g.font = `700 ${Math.round(13 * q)}px "Segoe UI",system-ui,sans-serif`; const w = g.measureText(text).width + 16 * q, h = 21 * q;
+    box(g, u - w / 2 - 2, v - h - 2, w + 4, h + 4, 5 * q, '#161b2c'); box(g, u - w / 2, v - h, w, h, 4 * q, '#fff'); box(g, u - w / 2, v - h, w, 5 * q, 3 * q, t < 0 ? '#8fc7a4' : list[t].color); g.fillStyle = t < 0 ? '#1f7a45' : '#20262b'; g.fillText(text, u, v - 4 * q);
   }
-  g.restore(); if (own >= 0) arrow(...boxes[own], TASKS[own].color);
+  g.restore(); if (own >= 0) arrow(...boxes[own], list[own].color);
 }
 let melted = 0; // le Yétiquette fond : 0 à 100
 const spirit = n => `Fantôme de ${BOSSES[n].name.split(' ')[0]}`;
 // Combats de boss en 2D : os plantés, gardes du corps, fantômes, et ce que fait le boss (il dort, il ronge, il est protégé).
 function fighter2d([id, , , type, hp, state, n], x, y, now, right, all) {
   const r = ZOMBIES[type].r, f = right ? 1 : -1;
+  if (type === BONE && n) return hourglass2d(g, x, y, hp, now);
   if (type === BONE) { g.fillStyle = '#6d645c'; g.beginPath(); g.ellipse(x, y + 12, 22, 10, 0, 0, 7); g.fill(); g.strokeStyle = '#fff3cf99'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y + 12, 28, 14, 0, 0, 7); g.stroke(); bone(x, y - 12, -1.4, 52); if (hp < 100) { box(g, x - 20, y - 54, 40, 5, 1, '#0008'); box(g, x - 20, y - 54, 40 * hp / 100, 5, 1, '#ff6b57'); } return; }
   if (type === GUARD) {
     person2d(x, y, r, '#1d2028', '#8fae78', '#17181c', now / 130 + id, right); g.save(); g.translate(x, y); g.scale(f, 1); box(g, -r * 0.05, -r * 0.84, r * 0.3, r * 0.24, 2, '#0c0d11'); box(g, r * 0.3, -r * 0.84, r * 0.27, r * 0.24, 2, '#0c0d11'); box(g, -r * 0.5, -r * 0.82, r * 0.85, r * 0.08, 0, '#0c0d11');
     box(g, 0, -r * 0.2, r * 0.3, r * 0.6, 1, '#fff'); box(g, r * 0.1, -r * 0.2, r * 0.11, r * 0.5, 1, '#d23b2d'); g.restore(); if (hp < 100) { box(g, x - r, y - r * 1.8, r * 2, 4, 1, '#0008'); box(g, x - r, y - r * 1.8, r * 2 * hp / 100, 4, 1, '#ff6b57'); } return;
   }
-  const b = type === COPY ? n ? 16 : 3 : type === GHOST ? n : type - FIRST_BOSS, R = type === FIRST_BOSS + 4 && n ? BOSSES[4].r * LAST.size : b === YETI ? BOSSES[b].r * (1 - YETI_FIGHT.small * melted / 100) : b > YETI ? BOSSES[b].r * (1 + melted / 100) : BOSSES[b].r;
+  const b = type === COPY ? n > 1 ? MASTER : n ? 16 : 3 : type === GHOST ? n : type - FIRST_BOSS, R = type === FIRST_BOSS + 4 && n ? BOSSES[4].r * LAST.size : b === YETI ? BOSSES[b].r * (1 - YETI_FIGHT.small * melted / 100) : b > YETI ? BOSSES[b].r * (1 + melted / 100) : BOSSES[b].r;
   g.save(); if (type === GHOST) { disc(g, x, y, R * 1.3, '#6fa0ff55'); g.globalAlpha = 0.6; } if (state === 8) g.globalAlpha = now % 160 < 80 ? 0.35 : 0.8;
   if (state === 6) for (const e of all) if (e[3] === GUARD) { g.strokeStyle = '#a35bff'; g.lineWidth = 5; g.beginPath(); g.moveTo(e[1], e[2]); g.lineTo(x, y - R * 0.3); g.stroke(); }
   if (state === 7) y += Math.sin(now / 60) * 3;
-  if (type === COPY && n) { chief2d(g, 99, x, y, R, f, Math.sin(now / 180) * 2); nameTag(BOSSES[b].name, x, y - R * 2.9); } else boss2d(x, y, b, state === 5 ? 0 : now, right, state === 1 || state === 9, R, type === GHOST ? spirit(n) : BOSSES[b].name); g.restore();
+  if (b === MASTER && n) { chief2d(g, MASTER, x, y, R, f, Math.sin(now / 180) * 2, state === 1); dayTag(g, x, y - R * 3.1, 1, DAY[n - 2], type !== COPY, now); } else if (type === COPY && n) { chief2d(g, 99, x, y, R, f, Math.sin(now / 180) * 2); nameTag(BOSSES[b].name, x, y - R * 2.9); } else boss2d(x, y, b, state === 5 ? 0 : now, right, state === 1 || state === 9, R, type === GHOST ? spirit(n) : b === MASTER ? '' : BOSSES[b].name); g.restore();
   if (b > YETI && state === 12) { g.textAlign = 'center'; g.font = '800 24px "Segoe UI",system-ui,sans-serif'; g.fillStyle = '#ffe14d'; g.strokeStyle = '#20262b'; g.lineWidth = 4; for (let j = 0; j < 4; j++) { const q = now / 300 + j * 1.57; g.strokeText('★', x + Math.cos(q) * R, y - R * 2.6 + Math.sin(q) * 9); g.fillText('★', x + Math.cos(q) * R, y - R * 2.6 + Math.sin(q) * 9); } }
   if (b > YETI && state === 15) for (let j = 0; j < 3; j++) { const q = (now / 900 + j / 3) % 1; g.globalAlpha = 1 - q; g.strokeStyle = '#ffe98a'; g.lineWidth = 4; g.beginPath(); g.arc(x, y - R, R + q * 120, 0, 7); g.stroke(); }
   g.globalAlpha = 1;
@@ -945,6 +958,7 @@ const areaNow = (a, b, k) => b?.[3] ? b[3].with(3, a?.[3] ? a[3][3] + (b[3][3] -
 const thingsNow = (a, b, k) => b.ft[7].map(e => { const o = e[0] ? a.ft?.[7]?.find(q => q[0] === e[0]) : a.ft?.[7]?.find(q => !q[0] && q[1] === e[1]); return o ? [e[0], e[1], o[2] + (e[2] - o[2]) * k, o[3] + (e[3] - o[3]) * k, e[4], Math.abs(e[5] - o[5]) < 1 ? o[5] + (e[5] - o[5]) * k : e[5], e[6], e[7]] : e; });
 function shot2d(x, y, a, kind, now) {
   disc(g, x, y, 14, '#ff3b3055');
+  if (kind === 14) return dart2d(g, x, y, a);
   if (kind > 7) return shotDuel2d(g, x, y, a, kind, now);
   if (kind === 0) return duck(x, y, 10, Math.cos(a) > 0, false, now / 60);
   if (kind === 2) return bone(x, y, now / 90, 20);
@@ -1028,11 +1042,11 @@ function wrap(x, y, r, held) { // film étirable autour d'un zombie
   g.globalAlpha = 1;
 }
 // Mots affichés pendant un combat : coup paré, joueur absent à la réunion, cri d'Effrédéric.
-const SHOUT = { ep: ['Protégé !', 21, '#ffc21f', 2.7], b: ['Bouclier !', 16, '#d9b3ff', 2.9], a: ['Absent !', 24, '#ff7a6a', 2], j: ['Un petit point rapide !', 24, '#ffffff', 2.9], k: ['Je suis à 80 %, voyez ça lundi !', 24, '#ffffff', 1.4],
+const SHOUT = { ts: ['Arrêt du temps !', 26, '#cfe0ff', 3.6], tg: ['Figé !', 23, '#a9c8ff', 2.7], th: ['Fauché !', 22, '#ff9a8a', 2.7], tr: ['On rembobine !', 26, '#ffcf6a', 3.6], tp: ['Hop !', 21, '#ffc98a', 2.7], ep: ['Protégé !', 21, '#ffc21f', 2.7], b: ['Bouclier !', 16, '#d9b3ff', 2.9], a: ['Absent !', 24, '#ff7a6a', 2], j: ['Un petit point rapide !', 24, '#ffffff', 2.9], k: ['Je suis à 80 %, voyez ça lundi !', 24, '#ffffff', 1.4],
   cn: ['Batterie à plat !', 20, '#ff9a8a', 2.7], cs: ['Collé !', 20, '#ffe14d', 2.7], cb: ['BIP ! Butin repéré', 21, '#8fe6ff', 3.6], cg: ['', 20, '#ffe14d', 2.7], ck: ['Sonde scannée !', 21, '#6ff0a0', 3], cl: ['Libéré !', 21, '#bff3ff', 2.7], cw: ['SONNÉ ! Frappez !', 27, '#ffe14d', 3.6],
   po: ['Votre commande !', 25, '#c6f135', 3.6], pg: ['Colis pris !', 20, '#6ff0a0', 2.7], pw: ['Mauvais colis !', 21, '#ff7a6a', 2.7], pl: ['Commande en retard !', 22, '#ff7a6a', 2.7], px: ['Scanné !', 23, '#6ff0a0', 3], pb: ['Votre badge !', 25, '#ffe14d', 2.9], ps: ['REPÉRÉ !', 27, '#ffe14d', 2.9], pc: ['Pas de badge !', 24, '#ff7a6a', 2.9], pe: ['Avalé !', 26, '#ff7a6a', 3.4], pr: ['Recraché !', 23, '#6ff0a0', 2.9],
   fu: ['Débranché !', 23, '#7fd0ff', 2.6], fo: ['Rebranché !', 23, '#ffb070', 2.6], qe: ['PÉRIMÉ !', 25, '#ff7a6a', 3.6], qs: ['Recollée !', 23, '#6ff0a0', 3], ho: ['Validé !', 21, '#6ff0a0', 2.7], hn: ['Saisie refusée !', 25, '#ff7a6a', 2.7], hu: ['Heures manquantes !', 21, '#ff7a6a', 2.7], ha: ['SEMAINE INCOMPLÈTE !', 27, '#ff7a6a', 2.9] };
-const LASTS = { cn: 1.6, cs: 0.9, cb: 1.8, cg: 1.4, ck: 1.2, cl: 1.1, cw: 1.8, ep: 1.2, po: 1.6, pg: 1, pw: 1.1, pl: 1.6, px: 1.2, pb: 1.4, ps: 1.2, pc: 1.6, pe: 1.3, pr: 1.2, fu: 1.3, fo: 1.3, qe: 1.4, qs: 1.2 }, LOOT = ['Un donut !', 'Des post-it !', 'Batteries pleines !']; // durée d'affichage, et contenu des bonus du portique
+const LASTS = { ts: 2, tg: 1.4, th: 1.1, tr: 2, tp: 0.8, cn: 1.6, cs: 0.9, cb: 1.8, cg: 1.4, ck: 1.2, cl: 1.1, cw: 1.8, ep: 1.2, po: 1.6, pg: 1, pw: 1.1, pl: 1.6, px: 1.2, pb: 1.4, ps: 1.2, pc: 1.6, pe: 1.3, pr: 1.2, fu: 1.3, fo: 1.3, qe: 1.4, qs: 1.2 }, LOOT = ['Un donut !', 'Des post-it !', 'Batteries pleines !']; // durée d'affichage, et contenu des bonus du portique
 const shout = f => f[0] === 'cg' ? SHOUT.cg.with(0, LOOT[f[3]]) : SHOUT[f[0]];
 function effects(dt) {
   fx = fx.filter(q => (q.life -= dt) > 0);
@@ -1176,7 +1190,7 @@ function frame(now) {
   // Son propre personnage bouge tout de suite, puis se recale sur l'hôte.
   if (mine?.alive && phase !== 'over' && !picking && !paused && $('tale').hidden) {
     const last = snaps.at(-1), free = isUltimate({ up: snaps.at(-1)?.P.get(me)?.[9] ?? [] }, 'shoes'), lorry = last?.gag?.[0] === GAG.lorry && last.gag[4] ? [lorryBox(last.gag[1], last.gag[2])] : []; // baskets au maximum : on traverse le mobilier
-    const solid = [...free ? [] : solids(map, last?.fr), ...lorry], [off, belt] = last?.bt ?? [0, 0], since = clamp((now - lag - mine.seen) / 1000, 0, 0.15), boxes = belt ? crates(off + belt * since) : [];
+    const solid = [...free ? through(solids(map, last?.fr)) : solids(map, last?.fr), ...lorry], [off, belt] = last?.bt ?? [0, 0], since = clamp((now - lag - mine.seen) / 1000, 0, 0.15), boxes = belt ? crates(off + belt * since) : []; solid.disc = MAPS[map].obstacles.disc;
     const loose = snaps.at(-1)?.P.get(me)?.[13], go = loose ? { x: 0, y: 0 } : dir; // emporté ou en glissade : on suit l'hôte de près
     for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); if (last?.cd) { // sol verglacé : même inertie que chez l'hôte
       const hold = 1 - Math.exp(-grip(mine, last.cd[4][0] !== 2) * t); if (loose > 3) mine.vx = mine.vy = 0;
@@ -1194,7 +1208,7 @@ function frame(now) {
   while (i > 0 && snaps[i - 1].at > at) i--;
   const b = snaps[i], a = snaps[i - 1] ?? b, k = b && b !== a ? clamp((at - a.at) / (b.at - a.at), 0, 1) : 1;
 
-  const told = joined && phase === 'play' && snaps.at(-1)?.intro && TALES[map]; if (told) return frameTale(clamp((now - lag) / 1000 - snaps.at(-1).intro[0] * TICK, 0, TALES[map].time), W, H, dpr);
+  const last = snaps.at(-1), told = joined && (phase === 'play' ? last?.intro : last?.outro), story = phase === 'play' ? TALES[map] : FINALES[map]; if (told && story) return frameTale(story, clamp((now - lag) / 1000 - told[0] * TICK, 0, story.time), W, H, dpr);
 
   // Un joueur à terre suit un collègue encore debout.
   let eye = mine ?? { x: WORLD.w / 2, y: WORLD.h / 2 };
@@ -1222,7 +1236,7 @@ function frame(now) {
   if (b.ft?.[4]?.[2]) { const [, , , x, y] = b.ft[4]; box(g, x + 12, y - 14, 16, 20, 7, '#fff'); box(g, x + 15, y - 10, 9, 12, 4, '#7d8894'); box(g, x - 17, y - 20, 34, 36, 5, '#fff'); box(g, x - 17, y - 4, 34, 8, 0, '#e8872a'); box(g, x - 14, y - 20, 28, 6, 2, '#5a3420'); }
   if (b.ft?.[2]) meeting2d(b.ft[2], now);
   if (b.ft?.[5]) desks2d(b.ft[5], now);
-  if (b.ft?.[7]) duels2d(g, thingsNow(a, b, k), now);
+  if (b.ft?.[7]) { const list = thingsNow(a, b, k); if (map === ARENA) arena2d(g, list, now); else duels2d(g, list, now); }
   if (ev) eventGround(ev, now);
   const wind = b.ft?.[6]?.[1], area = { x: -ox, y: -oy, w: vw, h: vh }; melted = b.ft?.[6]?.[0] ?? 0;
   if (b.cd) { coldGround2d(g, b.cd, now, wind); list0.push(...coldThings2d(g, b.cd, now, (x, y, type) => common2d(x, y, 20, type, 0, type !== 1))); }
@@ -1274,6 +1288,7 @@ function frame(now) {
       if (e[3] > DUCK) staff2d(x, y, r, e, now, target > x); else
       common2d(x, y, r, e[3], now / 130 + e[0], target > x);
       if (e[5] === 11) iceBlock2d(g, x, y, r, 0);
+      if (e[5] === 18) disc(g, x, y - r * 0.4, r * 1.25, '#6f9bff66'); // figé dans le temps
       if (e[5] === 2 || e[5] === 3) wrap(x, y, r, e[5] === 2);
       if (e[4] < 100) { box(g, x - r, y - r * 1.8, r * 2, 4, 1, '#0008'); box(g, x - r, y - r * 1.8, r * 2 * e[4] / 100, 4, 1, '#ff6b57'); }
     }]);
@@ -1303,6 +1318,7 @@ function frame(now) {
         if (p[17] >= 0) iceBlock2d(g, x, y, PLAYER.r, p[17]);
         if (p[13] === 3) wrap(x, y, PLAYER.r, true);
         if (p[13] === HELD.cuffed) { g.setLineDash([9, 7]); g.strokeStyle = '#ffd21f'; g.lineWidth = 7; for (const v of [-8, 8]) { g.lineDashOffset = v * now / 300; g.beginPath(); g.ellipse(x, y + v, 21, 8, 0, 0, 7); g.stroke(); } g.setLineDash([]); }
+        if (p[13] === HELD.frozen) { disc(g, x, y - 4, 32, '#8fb4ff77'); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 4, 32, 0, 7); g.stroke(); }
         if (p[14]) pet2d(p[0], x, y, now);
         if (p[9][UP.gun]) { g.save(); g.translate(x, y + 2); g.rotate(p[5]); box(g, 10, -4, 17, 7, 2, '#c8402f'); box(g, 12, 1, 5, 9, 2, '#8f2a1d'); disc(g, 17, -5, 4, '#f6f3e8'); g.restore(); }
         for (let j = 0, n = terminals(p[9][UP.pda]); j < n; j++) {
@@ -1354,7 +1370,7 @@ function frame(now) {
   if (ev && (ev[0] === EVENT.delivery || ev[0] === EVENT.drill)) pointer(ev[2], ev[3], ev[0] === EVENT.drill ? '#2fbf71' : '#ffb347', eye, ox, oy, vw, vh);
   // Flèche au bord de l'écran quand le boss est hors champ.
   const far = b.boss && b.z.find(e => e[3] >= FIRST_BOSS);
-  if (far && b.ft?.[0] !== TIP.holo && b.ft?.[0] !== TIP.mirror) pointer(far[1], far[2], BOSSES[b.boss[0]].color, eye, ox, oy, vw, vh); // pas pendant l'illusion : elle le trahirait
+  if (far && ![TIP.holo, TIP.mirror, TIP.loop].includes(b.ft?.[0])) pointer(far[1], far[2], BOSSES[b.boss[0]].color, eye, ox, oy, vw, vh); // pas pendant l'illusion : elle le trahirait
   if (b.ft?.[2]) { const [x, y] = b.ft[2]; pointer(x, y, '#3b8bff', eye, ox, oy, vw, vh); g.font = '800 44px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = '#20262b'; g.fillStyle = '#fff'; const left = snaps.at(-1).ft?.[1] ?? 0; g.strokeText(left, x, y + 14); g.fillText(left, x, y + 14); }
   twinkle(b.g, (x, y) => [x, y], 1, now, (x, y, c) => pointer(x, y, c, eye, ox, oy, vw, vh));
   if (b.cd) coldMarks(g, { cd: b.cd, me, now, q: 1, players: b.p.map(p => { const [x, y] = p[0] === me && mine?.alive ? [mine.x, mine.y] : lerpMap(a.P, [0, p], k, p[0]); return { id: p[0], x, y, p }; }), to: (x, y, h) => [x, y - h * 24], at: o => [o.x, o.y - 26], arrow: (x, y, c) => pointer(x, y, c, eye, ox, oy, vw, vh) });
@@ -1365,6 +1381,7 @@ function frame(now) {
   for (const q of rings) {
     const f = 1 - q.life / 0.35;
     if (q.danger === 4) { const f = 1 - q.life / 0.35; g.strokeStyle = '#ffe14d'; g.globalAlpha = 1 - f; for (const w of [1, 0.78, 0.56]) { g.lineWidth = 9 * w; g.beginPath(); g.arc(q.x, q.y, q.r * f * w, 0, 7); g.stroke(); } g.globalAlpha = 1; continue; }
+    if (q.danger > 6) { g.globalAlpha = 1 - f; const c = q.danger === 7 ? '#ff9a2e' : '#8fb0ff'; disc(g, q.x, q.y, q.r * (0.3 + 0.7 * f), c + '66'); for (const w of [1, 0.8]) { g.strokeStyle = w === 1 ? '#fff' : c; g.lineWidth = 6; g.beginPath(); g.arc(q.x, q.y, q.r * (0.3 + 0.7 * f) * w, 0, 7); g.stroke(); } g.globalAlpha = 1; continue; }
     if (q.danger === 6) { g.globalAlpha = 1 - f; disc(g, q.x, q.y, q.r * (0.4 + 0.6 * f), '#bfeeff88'); g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(q.x, q.y, q.r * (0.4 + 0.6 * f), 0, 7); g.stroke(); for (let j = 0; j < 9; j++) { const t = j * 0.7 + q.x, d = q.r * (0.3 + f); g.save(); g.translate(q.x + Math.cos(t) * d, q.y + Math.sin(t) * d); g.rotate(t + f * 6); box(g, -7, -6, 14, 12, 2, '#d6f6ff'); g.restore(); } g.globalAlpha = 1; continue; }
     if (q.danger === 5) { g.globalAlpha = 1 - f; g.strokeStyle = '#fff'; g.lineWidth = 9; g.beginPath(); g.arc(q.x, q.y, q.r * (1 + f * 0.5), 0, 7); g.stroke(); g.globalAlpha = 1; continue; }
     if (q.danger === 3) { // éclat : étiquette explosive ou film qui éclate
@@ -1414,7 +1431,9 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
     for (const h of heads) if (h.type !== DUCK && h.state !== 4 && Math.cos(h.yaw) > -0.3) { const [x, y] = to(h.x, h.y, 1.5 * h.size), s = h.size * u; for (const e of [-0.15, 0.15]) disc(g, x + (e * Math.cos(h.yaw) + 0.38 * Math.sin(h.yaw)) * s, y, Math.max(1.8, s * 0.075), '#ffe95c'); }
   }
   for (const h of heads) {
-    const chief = h.type >= FIRST_BOSS ? h.type - FIRST_BOSS : h.type === COPY ? h.n ? 16 : 3 : h.type === GHOST ? h.n : -1, boss = chief >= 0, [x, y] = to(h.x, h.y, (boss ? chief > YETI ? 2.8 : 2.55 : h.type === BONE ? 1.7 : h.type === DUCK || h.type === GIANT ? 1.12 : 2.2) * h.size);
+    const chief = h.type >= FIRST_BOSS ? h.type - FIRST_BOSS : h.type === COPY ? h.n > 1 ? MASTER : h.n ? 16 : 3 : h.type === GHOST ? h.n : -1, boss = chief >= 0, [x, y] = to(h.x, h.y, (boss ? chief > YETI ? 2.8 : 2.55 : h.type === BONE ? 1.7 : h.type === DUCK || h.type === GIANT ? 1.12 : 2.2) * h.size);
+    if (chief === MASTER && h.n) { dayTag(g, x, y - 26 * q, q, DAY[h.n - 2], h.type !== COPY, now); continue; }
+    if (chief === MASTER) continue; // seul dans son arène : son nom est déjà au-dessus de sa vie
     if (boss) { text(h.type === GHOST ? spirit(chief) : BOSSES[chief].name, x, y - 6, h.type === GHOST ? 16 : 19, h.type === GHOST ? '#bcd2ff' : '#ffe14d', 800); if (h.type === GHOST) bar(x, y, u * 1.5, 4 * q, h.hp / 100, '#8fb0ff'); if (h.state === 5) zzz((t, m, n, size) => text(t, m, n, size * 1.3, '#cfe0ff', 800), x, y - 26 * q, now); continue; }
     if (h.type === FIVES) text(FIVE_S[h.n], x, y - 8 * q, 13, '#fff');
     if (h.hp < 100) bar(x, y, u * 0.8 * h.size, 3.5 * q, h.hp / 100, '#ff6b57');
@@ -1443,7 +1462,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
   const arrow = (x, y, color) => pointer(...to(x, y), color, { x: W / 2, y: H / 2 }, 0, 0, W, H);
   if (ev?.[0] === EVENT.delivery || ev?.[0] === EVENT.drill) arrow(ev[2], ev[3], ev[0] === EVENT.drill ? '#2fbf71' : '#ffb347');
   const far = b.boss && b.z.find(e => e[3] >= FIRST_BOSS);
-  if (far && b.ft?.[0] !== TIP.holo && b.ft?.[0] !== TIP.mirror) arrow(far[1], far[2], BOSSES[b.boss[0]].color);
+  if (far && ![TIP.holo, TIP.mirror, TIP.loop].includes(b.ft?.[0])) arrow(far[1], far[2], BOSSES[b.boss[0]].color);
   if (b.ft?.[2]) { const [x, y] = b.ft[2], [u0, v0] = to(x, y, 0.2); arrow(x, y, '#3b8bff'); text(snaps.at(-1).ft?.[1] ?? 0, u0, v0 + 16 * q, 52, '#fff', 800); }
   twinkle(b.g, to, q, now, arrow);
   if (b.cd) coldMarks(g, { cd: b.cd, me, now, q, players: team.map(({ p, x, y }) => ({ id: p[0], x, y, p })), to, at: o => { const [x, y] = to(o.x, o.y, 2.75); return [x, y + 15 * q]; }, arrow });
@@ -1457,14 +1476,15 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
 // --- Introduction ------------------------------------------------------------
 function wrapText(text, width) { const lines = ['']; for (const w of text.split(' ')) { const next = (lines.at(-1) + ' ' + w).trim(); if (g.measureText(next).width > width && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = next; } return lines; }
 const EXTRAS = [[5, '#7fa8c9'], [2, '#c98a7f'], [3, '#8fb58a'], [4, '#b59ac9']]; // collègues qui complètent la table quand on est peu nombreux
-function frameTale(t, W, H, dpr) {
+function frameTale(story, t, W, H, dpr) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineJoin = 'round';
-  const { cues, speaker, key } = TALES[map];
+  const { cues, speaker, key } = story;
   while (cue < cues.length && t >= cues[cue][0]) { if (t - cues[cue][0] < 0.6) hear(cues[cue][1], { n: 0 }); cue++; }
   const crew = [...roster.values()].map(r => ({ job: r.job, color: r.color, name: r.name })), team = [...crew, ...EXTRAS.slice(0, Math.max(0, 4 - crew.length)).map(([job, color]) => ({ job, color }))];
   $('gl').hidden = flat;
-  const { state, heads } = flat ? { depot: depot2d, cold: cold2d, meeting: tale2d }[key](t, W, H, team) : world.intro({ W, H, dpr, t, team, map }), q = clamp(W / 1100, 0.72, 1.25), font = (n, w = 600) => { g.font = `${w} ${Math.round(n * q)}px "Segoe UI",system-ui,sans-serif`; };
+  const { state, heads } = flat ? { depot: depot2d, cold: cold2d, meeting: tale2d, arena: arenaFlat, freedom: arenaFlat }[key](t, W, H, team, story) : world.intro({ W, H, dpr, t, team, tale: story }), q = clamp(W / 1100, 0.72, 1.25), font = (n, w = 600) => { g.font = `${w} ${Math.round(n * q)}px "Segoe UI",system-ui,sans-serif`; };
   if (state.screen) pdaCloseUp(g, state.screen, W, H);
+  if (state.ask) askCloseUp(g, state.ask, W, H);
   g.textAlign = 'center';
   if (state.line) { // bulle de dialogue, gardée dans l'écran
     const { who, text } = state.line, name = speaker(who, t, team[0].name), [hx, hy] = heads[who] ?? [W / 2, H], loud = text.startsWith('COIN');
@@ -1476,10 +1496,11 @@ function frameTale(t, W, H, dpr) {
     font(15, 800); g.fillStyle = who === 'bruno' ? (state.zombie && t > 15 ? '#3d8a2a' : '#a56a00') : '#b03a6c'; g.fillText(name, x, y + 26 * q);
   }
   if (state.dark > 0) { g.globalAlpha = Math.min(1, state.dark); g.fillStyle = '#0b0e18'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
-  const words = state.end ? TALES[map].words : '';
+  const words = state.end ? story.words : '';
   if (words) { font(38, 800); g.fillStyle = '#ffd54f'; for (const [i, l] of wrapText(words, Math.min(760 * q, W - 40)).entries()) g.fillText(l, W / 2, H / 2 - 20 * q + i * 48 * q); }
   const said = words || (state.line ? [speaker(state.line.who, t, team[0].name), state.line.text].filter(Boolean).join(' : ') : ''); if (said && $('tale-text').textContent !== said) $('tale-text').textContent = said;
 }
+const arenaFlat = (t, W, H, team, story) => arenaTale2d(g, story, t, W, H, team, { employee2d, boss2d, chief2d, duck, bear: RARE, master: MASTER });
 const cold2d = (t, W, H, team) => coldTale2d(g, t, W, H, team, { person2d, employee2d, common2d, duck });
 // Introduction de l'entrepôt en 2D : l'intérieur, puis la cour vue de face avec la porte du quai.
 function depot2d(t, W, H, team) {

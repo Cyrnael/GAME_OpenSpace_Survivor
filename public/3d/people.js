@@ -1,6 +1,7 @@
 // Les figurines : employés, zombies et boss. Un personnage = un corps et quatre membres qui pivotent.
 import { Kit } from './kit.js';
 import { chief } from './chiefs.js';
+import { timeMaster } from './master.js';
 import { DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, BONE, COPY, GUARD, GHOST } from '../../src/shared.js';
 
 const HAIR = ['#5b3a26', '#5b3a26', '#6b3f22', '#1f1a18', '#2c2622', '#a9adb4'];
@@ -210,6 +211,7 @@ function fiveS(k, out = 0.21) {
 export function boss(n) {
   if (n === 5) return grizzly();
   if (n === 6) return yeti();
+  if (n === 17) return timeMaster();
   if (n > 6) return chief(n);
   const f = figure({ zombie: true, torn: false, body: ['#e0ac18', '#31508f', '#66733f', '#357b88', '#332a45'][n], skin: ['#9cc06f', '#a9c79a', '#c2c79c', '#93c3b4', '#a99bc4'][n], hair: ['#5a4a2a', '#22262e', '#4a3a2c', '#e6e6e6', null][n], pants: '#2b2e3a' }), b = f.body;
   const quack = (k, x, y, z, s) => k.at(x, y, z, d => { const c = '#ffd21f'; d.ball(0.36, c, 0, 0.3, 0, { scale: [0.95, 0.78, 1.2] }).ball(0.24, c, 0, 0.66, 0.24).cone(0.1, 0.22, '#ff8a1f', 0, 0.62, 0.53, { rot: [1.57, 0, 0] }); for (const u of [-1, 1]) d.ball(0.04, '#20242c', u * 0.11, 0.73, 0.43); }, undefined, s);

@@ -2,6 +2,7 @@
 import { Kit } from './kit.js';
 import { mug, COLD_TAG } from './people.js';
 import { word, bars, fish, expired } from './chiefs.js';
+import { portal as gate, dart } from './master.js';
 
 const quack = (k, s = 1) => k.at(0, 0, 0, d => { const c = '#ffd21f'; d.ball(0.36, c, 0, 0.3, 0, { scale: [0.95, 0.78, 1.2] }).ball(0.24, c, 0, 0.66, 0.24).cone(0.1, 0.22, '#ff8a1f', 0, 0.62, 0.53, { rot: [1.57, 0, 0] }); for (const u of [-1, 1]) d.ball(0.04, '#20242c', u * 0.11, 0.73, 0.43); }, undefined, s);
 const carton = (k, w, h, d) => k.box(w, h, d, '#b98549', 0, h / 2, 0).box(0.12, h + 0.01, d + 0.01, '#e8cf9c', 0, h / 2, 0).box(w * 0.28, h * 0.32, 0.02, '#ffffff', w * 0.27, h * 0.4, d / 2 + 0.005);
@@ -34,6 +35,11 @@ export const PROPS = {
   shot11: k => k.at(0, 0, 0, q => fish(q, 0.95), [0, -Math.PI / 2, 0]),
   shot12: k => k.cone(0.2, 0.8, '#c9f1ff', 0, 0, 0.15, { rot: [1.57, 0, 0], glow: true }).cone(0.2, 0.3, '#8fdcf5', 0, 0, -0.38, { rot: [-1.57, 0, 0], glow: true }),
   shot13: k => { for (const a of [0, Math.PI]) k.at(0, 0, 0, q => expired(q, 0.72), [0, a, 0]); },
+  // --- L'arène du Maître du Temps : portails que l'on traverse (deux couleurs de plus à trois paires), ceux des zombies, les siens
+  gate0: k => gate(k), gate1: k => gate(k, '#3fd0ff'), gate2: k => gate(k, '#ff6aa8'), gateZombie: k => gate(k, '#7ed957'), gateBoss: k => gate(k, '#b06cf0'),
+  shot14: k => dart(k),
+  tie: k => k.box(0.13, 0.1, 0.05, '#8f2a1d').cone(0.11, 0.62, '#c8402f', 0, -0.3, 0, { scale: [1, 1, 0.3] }).box(0.2, 0.3, 0.04, '#c8402f', 0, -0.62, 0, { rot: [0, 0, 0.78] }).box(0.2, 0.05, 0.05, '#ffd54f', 0, -0.45, 0, { rot: [0, 0, 0.4] }),
+  plug: k => { k.soft(0.2, 0.2, 0.22, '#20262b', 0, 0, 0, 0.05); for (const s of [-1, 1]) k.tube(0.022, 0.022, 0.16, '#d9dee2', s * 0.05, 0, 0.18, { rot: [1.57, 0, 0] }); },
   // --- Projectiles et petits objets, tournés vers +z
   label: k => { k.soft(0.36, 0.05, 0.56, '#ffffff', 0, 0, 0, 0.02); for (let i = 0; i < 5; i++) k.box(0.24, 0.055, 0.025 + i % 2 * 0.03, '#14181b', 0, 0, -0.18 + i * 0.085); },
   plane: k => { for (const s of [-1, 1]) k.box(0.42, 0.025, 0.85, s > 0 ? '#ffffff' : '#dbe7f0', s * 0.2, 0.03, 0, { rot: [0, s * 0.42, -s * 0.12] }); k.box(0.04, 0.2, 0.85, '#b9ccd8', 0, -0.06, 0); },

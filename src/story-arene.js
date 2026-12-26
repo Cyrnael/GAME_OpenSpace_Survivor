@@ -24,8 +24,8 @@ export const LINES = [
 export const BEAR = { x: -3, z: -0.6 }, HOLE = { x: 2.3, z: 0.5, r: 3.7 }, THRONE = { x: 0, z: -4.4 };
 const GROUP = [[0.9, 0.2], [2.4, -0.5], [2.2, 1.4], [3.9, 0.1], [0.7, 1.9], [3.7, 1.7], [4.6, -1], [1.3, -1.4]];
 const RINGSIDE = [[-1.3, 3.2], [1.3, 3.3], [-3, 2.5], [3, 2.6], [-2.2, 4.5], [2.2, 4.6], [-4.6, 3.6], [4.6, 3.7]];
-const SHOTS = [[0, -2, 1.7, -0.4, 10, 0.26], [FALL, -2, 1.3, -0.4, 9, 0.26], [3, 0.4, 1.3, 0, 13, 0.3], [5.7, 0.4, 1.3, 0, 12.4, 0.3], [RING, -2.6, 0.9, -0.3, 7, 0.36], [7.8, -2.6, 0.9, -0.3, 6.4, 0.36], [OPEN, 2, 0.9, 0.4, 13, 0.46], [LAND - 0.7, 2, 0.7, 0.4, 12, 0.5],
-  [LAND - 0.7, 0, 1.6, 0, 27, 0.4], [COME + 0.4, 0, 2, -1, 24, 0.34], [DOWN, 0, 2.1, -2.6, 15, 0.2], [PICK, 0, 1.6, -3.6, 9, 0.16], [17.9, 0, 2.1, -4, 7.2, 0.1], [20.2, 0, 2.3, -4, 5.6, 0.06], [20.4, 0, 2.4, -3, 18, 0.24], [TIME, 0, 3, -3, 25, 0.36]];
+const SHOTS = [[0, -1.6, 2.3, -0.4, 13, 0.24], [FALL, -1.8, 1.9, -0.4, 12, 0.24], [3, 0.4, 1.3, 0, 13, 0.3], [5.7, 0.4, 1.3, 0, 12.4, 0.3], [RING, -2.6, 0.9, -0.3, 7, 0.36], [7.8, -2.6, 0.9, -0.3, 6.4, 0.36], [OPEN, 2, 0.9, 0.4, 13, 0.46], [LAND - 0.7, 2, 0.7, 0.4, 12, 0.5],
+  [LAND - 0.7, 0, 1.6, 0, 27, 0.4], [COME + 0.4, 0, 2, -1, 24, 0.34], [DOWN, 0, 2.1, -2.6, 15, 0.2], [PICK, 0, 2, -3.6, 11, 0.16], [17.9, 0, 2.8, -4, 9.4, 0.1], [20.2, 0, 3.1, -4, 7.8, 0.06], [20.4, 0, 2.4, -3, 18, 0.24], [TIME, 0, 3, -3, 25, 0.36]];
 const CUT = LAND - 0.7;
 export function scene(t) {
   const dial = t >= CUT, bow = part(t, DOWN, PICK) * (1 - part(t, PICK + 0.2, PICK + 1)), high = 5.5 * (1 - part(t, COME, DOWN)), fell = part(t, FALL, FALL + 0.6);
@@ -40,7 +40,7 @@ export function scene(t) {
     },
     gate: dial ? { x: 0, y: 7.4, z: 3.4, k: 1 - part(t, LAND + 0.3, LAND + 1), flat: true } : null, // le portail du plafond se referme
     door: dial ? { x: THRONE.x, y: 0, z: THRONE.z - 1.6, k: part(t, COME - 0.8, COME) } : null,
-    master: { ...THRONE, y: high + 0.1 + (t < DOWN ? Math.sin(t * 2) * 0.1 : 0), yaw: 0, lie: bow * 0.75, seen: dial && t > COME - 0.2, arms: t > 20.4 ? 'up' : t > PICK - 0.4 && t < 20.4 ? { l: 0, r: mix(-0.3, -1.75, part(t, PICK + 0.2, PICK + 1)) } : { l: -0.35, r: -0.35, wide: 0.7 }, size: 1.75 },
+    master: { ...THRONE, y: high + 0.1 + (t < DOWN ? Math.sin(t * 2) * 0.1 : 0), yaw: 0, lie: bow * 0.75, seen: dial && t > COME - 0.2, arms: t > 20.4 ? 'up' : t > PICK - 0.4 && t < 20.4 ? { l: mix(-0.3, -1.75, part(t, PICK + 0.2, PICK + 1)), r: -0.2 } : { l: -0.35, r: -0.35, wide: 0.7 }, size: 1.75 },
     tie: { held: t > PICK + 0.15, seen: dial && t < 20.4 }, spin: t > 20.4 ? (t - 20.4) * 3 : 0,
     line: said(LINES, t), end: t > END + 0.2, dark: clamp((0.5 - t) / 0.5) + cut(t, CUT) + part(t, END - 0.3, END + 0.2) * 0.88,
   };
@@ -59,7 +59,7 @@ export const END_LINES = [
 ];
 export const SCREEN = { x: 0, z: -2.6 }, SOCKET = { x: 3.4, z: -2.9 };
 const HOME = [[-1.1, 1.2], [1.2, 1.3], [-2.8, 0.6], [2.9, 0.7], [-2.1, 2.5], [2.1, 2.6], [-4.3, 1.6], [4.4, 1.7]];
-const END_SHOTS = [[0, 0, 2.1, -2.6, 9, 0.14], [CRACK, 0, 2.1, -2.8, 6.4, 0.1], [CRACK + 0.8, 0, 2.2, -2.8, 7, 0.14], [SUCK, 0, 2.2, -2, 15, 0.26], [GONE, 0, 1.8, -2, 17, 0.32], [BACK, 0, 1.9, -0.6, 13.5, 0.2], [ASK - 0.6, 0, 1.8, -1, 12, 0.2], [READ, 0, 1.5, 0.4, 9.5, 0.16], [PLUG - 0.8, 0, 1.5, 0.4, 9, 0.16], [PLUG - 0.8, 2.6, 1.1, -1.6, 9, 0.24], [DUCK - 0.2, 2.4, 1.1, -1.6, 8.4, 0.24], [DUCK, 0, 0.9, 1.6, 12, 0.24], [COIN - 0.5, 0.2, 0.75, 3.2, 5, 0.18], [END_TIME, 0.2, 0.75, 3.2, 4.6, 0.18]];
+const END_SHOTS = [[0, 0, 2.1, -2.6, 9, 0.14], [CRACK, 0, 1.9, -2.6, 8, 0.1], [CRACK + 0.8, 0, 2, -2.6, 8.4, 0.14], [SUCK, 0, 2.2, -2, 15, 0.26], [GONE, 0, 1.8, -2, 17, 0.32], [BACK, 0, 1.9, -0.6, 13.5, 0.2], [ASK - 0.6, 0, 1.8, -1, 12, 0.2], [READ, 0, 1.5, 0.4, 9.5, 0.16], [PLUG - 0.8, 0, 1.5, 0.4, 9, 0.16], [PLUG - 0.8, 2.6, 1.1, -1.6, 9, 0.24], [DUCK - 0.2, 2.4, 1.1, -1.6, 8.4, 0.24], [DUCK, 0, 0.9, 1.6, 12, 0.24], [COIN - 0.5, 0.2, 0.75, 3.2, 5, 0.18], [END_TIME, 0.2, 0.75, 3.2, 4.6, 0.18]];
 export function finale(t) {
   const office = t >= BACK, pull = part(t, SUCK, GONE - 0.3), crack = clamp((t - CRACK) / 0.35), glance = t > READ && t < PLUG - 0.8;
   const bird = follow([[DUCK, -9, 3.4], [COIN - 0.5, 0.2, 3.4], [OVER, 0.2, 3.4], [OVER + 3, 7, 3.4]], t, 0), out = t > PULL;
@@ -73,7 +73,8 @@ export function finale(t) {
     crew: i => {
       if (!office) { const [x, z] = RINGSIDE[i], joy = t > GONE - 0.1; return { x, z, y: joy ? Math.abs(Math.sin(t * 9 + i)) * 0.25 : 0, yaw: Math.PI + Math.atan2(-x, 9) * 0.6, walk: 0, arms: joy ? 'up' : null, seen: true }; }
       const [x, z] = HOME[i], joy = t > BACK + 0.8 && t < ASK - 0.6 || t > PULL + 0.5 && t < DUCK - 0.2, look = glance ? Math.sin(t * 2.4 + i * Math.PI) * 1.2 : t > DUCK ? Math.atan2(bird.x - x, 3.4 - z) : t > ASK - 0.6 && t < READ ? Math.PI : t > PLUG - 0.8 ? Math.atan2(SOCKET.x - x, SOCKET.z - z) : 0;
-      if (i === 1 && t > PLUG - 1.4) { const p = follow([[PLUG - 1.4, x, z], [PLUG, SOCKET.x - 0.5, SOCKET.z + 0.8], [60, SOCKET.x - 0.5, SOCKET.z + 0.81]], t, out && t > PULL + 0.4 ? 0.1 : 2.8); return { ...p, y: 0, arms: t > PLUG ? { l: 0, r: out ? -1.7 : -1.1 } : null, plug: out, seen: true }; }
+      if (t > PLUG - 0.8 && t < DUCK - 0.2 && i !== 1) { const j = i && i - 1; return { x: 0.2 - j * 0.95, z: -0.9 + j % 2 * 0.8, y: joy ? Math.abs(Math.sin(t * 8 + i)) * 0.2 : 0, yaw: 1.3, walk: 0, arms: joy ? 'up' : null, seen: true }; } // de côté, pour laisser voir la prise
+      if (i === 1 && t > PLUG - 1.4) { const p = follow([[PLUG - 1.4, x, z], [PLUG, SOCKET.x - 1.05, SOCKET.z + 0.55], [60, SOCKET.x - 1.05, SOCKET.z + 0.56]], t, out && t > PULL + 0.4 ? 0.2 : 1.6); return { ...p, y: 0, arms: t > PLUG ? { l: 0, r: out ? -1.7 : -1.1 } : null, plug: out, seen: true }; }
       return { x, z, y: joy ? Math.abs(Math.sin(t * 8 + i)) * 0.2 : 0, yaw: look, walk: 0, arms: joy ? 'up' : null, seen: true };
     },
     duck: { ...bird, y: bird.walk ? Math.abs(Math.sin(t * 13)) * 0.12 : 0, tilt: bird.walk ? Math.sin(t * 13) * 0.16 : 0, seen: t > DUCK },

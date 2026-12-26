@@ -3,11 +3,17 @@ import * as T from 'three';
 import { THING, DUTY, HELD } from '../../src/fight-kit.js';
 import { PARCELS } from '../../src/fights-depot.js';
 import { BOSSES } from '../../src/bosses.js';
-import { FIRST_BOSS } from '../../src/shared.js';
+import { MASTER, POWERS } from '../../src/fights-arene.js';
 
 const COLD_ONES = 12; // à partir de ce numéro, les boss de la chambre froide
 export function duelStage({ item, mark, beam, puff, light, flake, chevron, U }) {
   const col = new T.Color(), cone = new Map(), wedge = half => { const key = Math.round(half * 100); if (!cone.has(key)) cone.set(key, new T.CircleGeometry(1, 24, -half, half * 2).rotateX(-Math.PI / 2)); return cone.get(key); };
+  // Aiguilles du cadran : renvoie leur angle et leur hauteur, pour le décor.
+  const hand = { a: -0.6, dir: 1, up: 0 };
+  function hands(s) {
+    const h = s.ft?.[7]?.find(q => q[1] === THING.hands); if (!h) return hand;
+    if (h[5] !== hand.a) hand.dir = Math.sign(h[5] - hand.a); hand.a = h[5]; hand.up += ((h[6] > 0 ? 0.42 : 0) - hand.up) * Math.min(1, s.dt * 5); return hand;
+  }
   // boss : sa position affichée, pour que ce qui part de lui le suive sans trembler.
   function things(list, boss, now) {
     for (const [id, kind, x0, y0, r, a, k, c] of list) {
@@ -26,6 +32,19 @@ export function duelStage({ item, mark, beam, puff, light, flake, chevron, U }) 
         for (let j = 0; j < 40; j++) { const f = 1 - (now / (on ? 900 : 2200) + j * 0.618) % 1, q = j * 2.4 + f * 1.6; puff(x + Math.cos(q) * r * f, 0.4 + (1 - f) * 1.2, y + Math.sin(q) * r * f, 0.05 + 0.09 * f, j % 3 ? '#ffffff' : '#c9b28a'); } for (let j = 1; j < 4; j++) { const f = 1 - (now / 1100 + j / 3) % 1; mark('ring', x, y, r * f, '#ffffff', 0.4 * (1 - f), 0.05); }
       } else if (kind === THING.gust) for (let j = 0; j < 70; j++) { const f = (now / 700 + j * 0.618) % 1, q = j * 2.4, d = 60 + f * r * 1.3; flake(x + Math.cos(q) * d, 0.5 + j % 5 * 0.35, y + Math.sin(q) * d, 0.3 * (1 - f * 0.7), j % 2 ? '#ffffff' : '#bfeaff'); if (j < 4) mark('ring', x, y, 60 + ((now / 700 + j / 4) % 1) * r * 1.3, '#dff6ff', 0.5, 0.06); }
       else if (kind === THING.chest) { item('chest').at(X, 0, Z, 0, 0.2, 0, 1); for (let j = 0; j < 6; j++) { const f = (now / 700 + j / 6) % 1; if (j % 2) item('shot11').at(X + Math.sin(j * 4) * f * 1.3, 1 + f * (1 - f) * 6, Z + Math.cos(j * 4) * f, now / 200, j, 0, 0.7); else puff(x + Math.sin(j * 3) * 20, 1 + f, y, 0.25 * (1 - f), '#eaf8ff'); } }
+      else if (kind === THING.portal) {
+        const f = k / 100, name = c === 1 ? 'gateZombie' : c === 2 ? 'gateBoss' : 'gate' + a % 3, tint = ['#ff9a2e', '#3fd0ff', '#ff6aa8'][a % 3], glow = c === 1 ? '#7ed957' : c === 2 ? '#b06cf0' : tint;
+        item(name).at(X, 0.05 + (1 - f) * 0.9, Z, -0.12, 0, 0, 0.12 + 0.86 * f); mark('disc', x, y, r * 1.15 * f, glow, 0.35, 0.035, 0, null, true); mark('thick', x, y, r * (0.5 + 0.5 * f), glow, 0.8, 0.04); light(id % 2, x, y + 20, glow, 30 * f);
+        for (let j = 0; j < 9; j++) { const q = now / 320 + j * 0.698, d = 1.5 * f + 0.12 * Math.sin(now / 90 + j * 3); puff(x + Math.cos(q) * d * U, 1.6 + Math.sin(q) * d, y + 6, 0.05 + 0.03 * Math.sin(now / 60 + j * 2), j % 2 ? '#fff0c0' : glow); }
+      } else if (kind === THING.tile) { // case éclairée : le compte à rebours se vide, puis elle reste allumée pendant l'arrêt
+        const wait = k > 0, beat = 0.5 + 0.5 * Math.sin(now / (wait ? 160 : 60)); mark('disc', x, y, r, '#fff0a0', 0.5, 0.04); mark('disc', x, y, r * (wait ? k / 100 : 1), '#ffd23f', 0.55, 0.045); mark('thick', x, y, r * 1.03, '#ffffff', 1, 0.05); mark('dash', x, y, r * 1.18 + beat * 5, '#ffcf3a', 1, 0.05, now / 1500);
+        for (let j = 0; j < 8; j++) { const q = j * 0.785 + now / 2600; beam(x + Math.cos(q) * r, 0.05, y + Math.sin(q) * r, x + Math.cos(q) * r, 1.1 + 0.5 * beat, y + Math.sin(q) * r, 0.05, '#ffcf3a', '#fff8d8'); }
+      } else if (kind === THING.hands && k > 0) { // aiguilles lancées : la piste rougit d'abord, puis elles blessent
+        const on = k >= 100, from = hand.a; for (const [turn, len] of [[0, r], [Math.PI, POWERS.hands.hour]]) {
+          const q = from + turn, u = Math.cos(q), v = Math.sin(q); for (const s of [-1, 1]) beam(x - v * s * 17, 0.62, y + u * s * 17, x + u * len - v * s * 5, 0.62, y + v * len + u * s * 5, on ? 0.13 : 0.06, on ? '#ff3a20' : '#ff9a2e', on ? '#ffd9a0' : '#fff0c0');
+          for (let d = 90; d < len; d += 90) mark(chevron, x + u * d - v * hand.dir * 46, y + v * d + u * hand.dir * 46, 26, '#ff3a20', (on ? 0.5 : 0.35 + 0.35 * Math.sin(now / 90)) * 0.9, 0.06, hand.dir > 0 ? -q : Math.PI - q);
+        }
+      }
       else if (kind === THING.ice) { mark('disc', x, y, r * k / 100, '#bfeaff', 0.5, 0.025); mark('disc', x - r * 0.2, y - r * 0.2, r * 0.55 * k / 100, '#f2fcff', 0.4, 0.03); mark('ring', x, y, r * k / 100, '#ffffff', 0.85, 0.035); for (let j = 0; j < 4; j++) beamless(x, y, r * k / 100, j + id, now); }
     }
   }
@@ -34,6 +53,7 @@ export function duelStage({ item, mark, beam, puff, light, flake, chevron, U }) 
   function person(p, x, y, now) {
     if (p[13] === HELD.eaten) return true;
     if (p[13] === HELD.cuffed) { for (const h of [0.45, 0.95]) item('tape').at(x / U, h, y / U, 0, now / 900 * (h > 0.6 ? 1 : -1), 0, 1); mark('thick', x, y, 34, '#ffd21f', 0.9, 0.05); }
+    if (p[13] === HELD.frozen) { mark('disc', x, y, 40, '#7fb4ff', 0.55, 0.05); mark('ring', x, y, 40, '#ffffff', 0.9, 0.055); }
     return false;
   }
   function duties(duty, team, now) {
@@ -41,12 +61,14 @@ export function duelStage({ item, mark, beam, puff, light, flake, chevron, U }) 
     for (const [id, left] of duty[1]) { const o = team.find(q => q.p[0] === id); if (!o) continue; const hot = now % Math.max(120, left * 9) < 60 + left; item('expired').at(o.x / U, 2.15 + Math.sin(now / 200) * 0.06, o.y / U, 0, 0, Math.sin(now / 90) * (left < 25 ? 0.15 : 0.04), 1.1); mark('ring', o.x, o.y, 135, '#ff3a20', hot ? 0.9 : 0.35, 0.04); }
   }
   function mood(s, x, y, state, size, yaw, r, n) {
-    const { now } = s, ax = Math.sin(yaw), ay = Math.cos(yaw), cold = n >= COLD_ONES, melt = (s.ft?.[6]?.[2] ?? 0) / 100;
+    const { now } = s, ax = Math.sin(yaw), ay = Math.cos(yaw), cold = n >= COLD_ONES && n < MASTER, melt = (s.ft?.[6]?.[2] ?? 0) / 100;
     if (state === 12) { for (let j = 0; j < 5; j++) { const a = now / 300 + j * 1.257; item('star').at((x + Math.cos(a) * r * 0.9) / U, size * 2.5 + Math.sin(a * 2) * 0.1, (y + Math.sin(a) * r * 0.9) / U, 0, now / 200, 0, 1.2); } if (n === 15 || n === 7 || n === 11) for (let j = 0; j < 10; j++) { const f = (now / 1000 + j / 10) % 1; puff(x + Math.sin(j * 5) * r * 0.7, size * 1.6 + f * 2.6, y, 0.4 * (1 - f) + 0.06, n === 15 ? '#ffb48a' : '#8a929a'); } }
     if (state === 14 || state === 1 && n !== 15) for (let j = 0; j < 12; j++) { const f = (now / 330 + j / 12) % 1; if (cold) flake(x - ax * (r * 0.4 + f * 130) + Math.cos(j * 5) * 26, 0.15 + f * 0.6, y - ay * (r * 0.4 + f * 130) + Math.sin(j * 5) * 26, 0.32 * (1 - f), '#ffffff'); else puff(x - ax * (r * 0.4 + f * 130) + Math.cos(j * 5) * 26, 0.15 + f * 0.7, y - ay * (r * 0.4 + f * 130) + Math.sin(j * 5) * 26, 0.3 * (1 - f), '#b9b4ab'); }
+    if (state === 18) { light(0, x, y, '#8fb4ff', 45); for (let j = 0; j < 12; j++) { const q = j * Math.PI / 6 - Math.PI / 2, d = r * 1.9, h = j % 3 ? 0.35 : 0.7; beam(x + Math.cos(q) * d, 0.12, y + Math.sin(q) * d, x + Math.cos(q) * (d + h * U * 0.6), 0.12, y + Math.sin(q) * (d + h * U * 0.6), 0.09, '#6f9bff', '#ffffff'); } mark('ring', x, y, r * 1.8, '#bcd2ff', 1, 0.05); }
+    if (state === 19) for (let j = 0; j < 5; j++) { const f = 1 - (now / 1100 + j / 5) % 1; mark('dash', x, y, r + f * 200, '#ffcf6a', 0.8 * (1 - f), 0.05, -now / 500 * (1 + j * 0.1)); light(0, x, y, '#ffb347', 40); }
     if (state === 15) { light(0, x, y, '#ffd21f', 30); for (let j = 0; j < 3; j++) { const f = (now / 900 + j / 3) % 1; mark('ring', x, y, r + f * 170, '#ffe98a', 0.9 * (1 - f), 0.05); } }
     if (melt > 0.05) { mark('disc', x, y, r * (0.8 + melt), '#6fc8ff', 0.45 * melt, 0.035); for (let j = 0; j < 14 * melt; j++) { const f = (now / 600 + j * 0.37) % 1; flake(x + Math.cos(j * 2.4) * r * 0.7, size * 1.6 * (1 - f), y + Math.sin(j * 2.4) * r * 0.6, 0.09, '#8fdcff'); } }
     if (n === 16 && state !== 8) for (let j = 0; j < 4; j++) { const f = (now / 800 + j / 4) % 1; item('star').at((x + Math.cos(j * 1.57 + now / 900) * r * 0.55) / U, size * (1.95 + 0.25 * f), (y + Math.sin(j * 1.57 + now / 900) * r * 0.4) / U, 0, now / 200, 0, 0.55 * Math.sin(f * Math.PI)); } // l'or de la vraie couronne scintille
   }
-  return { things, person, duties, mood };
+  return { things, person, duties, mood, hands };
 }

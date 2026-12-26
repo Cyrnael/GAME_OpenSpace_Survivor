@@ -18,7 +18,7 @@ export const POWERS = {
   call: { size: n => 4 + 3 * n, max: n => 12 + 7 * n },
 };
 const P = POWERS, busy = f => f.stop || f.rewind || f.sweep || f.hours || f.holo > 0 || f.jump;
-// Un portail. pair : l'autre bout ; c : 0 on peut le traverser, 1 des zombies en sortent, 2 il ne sert qu'à lui.
+// Un portail. pair : l'autre bout ; a : numéro de la paire ; c : 0 on peut le traverser, 1 des zombies en sortent, 2 il ne sert qu'à lui.
 const gate = (g, at, c, life = P.portal.life) => Object.assign(thing(g, THING.portal, at, { r: P.portal.r, c }), { age: 0, life, fire: 0.5, pair: null });
 
 export const master = {
@@ -27,7 +27,7 @@ export const master = {
     // Des cercles orange par deux : ses feuilles d'heures en sortent, et l'on passe de l'un à l'autre.
     portals(g) {
       const f = g.fight, n = P.portal.pairs(g.team) * 2, spots = around(g, middle(standing(g)), n, [190, 380], 190, 60), list = spots.map(at => gate(g, at, 0));
-      list.forEach((q, i) => { q.pair = list[(i + n / 2) % n]; q.fire += i * 0.25; }); f.gates.push(...list);
+      list.forEach((q, i) => { q.pair = list[(i + n / 2) % n]; q.a = i % (n / 2); q.fire += i * 0.25; }); f.gates.push(...list);
     },
     // Ses renforts : des petits zombies, qui laissent de quoi monter en puissance.
     call(g) {
