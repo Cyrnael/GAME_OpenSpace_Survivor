@@ -308,7 +308,7 @@ const MOVES = {
       z.y = clamp(d.y + Math.sin(d.a) * front + Math.cos(d.a) * side, 15, WORLD.h - 15);
       z.stun = g.time + 0.15;
     });
-    const wall = d.x < 25 || d.y < 25 || d.x > WORLD.w - 25 || d.y > WORLD.h - 25
+    const wall = d.x < 25 || d.y < 25 || d.x > WORLD.w - 25 || d.y > WORLD.h - 25 || Math.hypot(d.x - g.obstacles.disc?.x, d.y - g.obstacles.disc?.y) > g.obstacles.disc?.r - 25
       || g.obstacles.some(f => d.x > f.x - 14 && d.x < f.x + f.w + 14 && d.y > f.y - 14 && d.y < f.y + f.h + 14);
     if (!wall && d.life > dt) return;
     // Contre un mur ou un meuble : écrasement. En fin de course : simple déchargement.

@@ -14,7 +14,7 @@ export function near(g, o, d, a) {
   g.move(at, 0, 0, 40);
   return at;
 }
-export const free = (g, x, y, r) => x > r && y > r && x < WORLD.w - r && y < WORLD.h - r && g.obstacles.every(f => Math.hypot(x - clamp(x, f.x, f.x + f.w), y - clamp(y, f.y, f.y + f.h)) >= r);
+export const free = (g, x, y, r) => !(Math.hypot(x - g.obstacles.disc?.x, y - g.obstacles.disc?.y) > g.obstacles.disc?.r - r) && x > r && y > r && x < WORLD.w - r && y < WORLD.h - r && g.obstacles.every(f => Math.hypot(x - clamp(x, f.x, f.x + f.w), y - clamp(y, f.y, f.y + f.h)) >= r);
 // Point libre le plus proche d'un endroit voulu, en s'éloignant peu à peu.
 export function clear(g, x, y, r) {
   for (let i = 0; i < 90; i++) { const a = i * 2.4 + g.random(), d = i * 6, u = clamp(x + Math.cos(a) * d, r + 1, WORLD.w - r - 1), v = clamp(y + Math.sin(a) * d, r + 1, WORLD.h - r - 1); if (free(g, u, v, r)) return { x: u, y: v }; }
@@ -35,14 +35,14 @@ export function around(g, c, n, [from, to], apart, r) {
 }
 
 // Objets propres à un combat, envoyés aux joueurs et dessinés par kind : [id, kind, x, y, r, angle, k, c].
-export const THING = { lane: 1, parcel: 2, panel: 3, beam: 4, post: 5, heater: 6, pull: 7, gust: 8, chest: 9, ice: 10 };
+export const THING = { lane: 1, parcel: 2, panel: 3, beam: 4, post: 5, heater: 6, pull: 7, gust: 8, chest: 9, ice: 10, portal: 11, tile: 12, hands: 13 };
 export const thing = (g, kind, at, o = {}) => ({ id: g.nextId++, kind, x: at.x, y: at.y, r: 0, a: 0, k: 0, c: 0, ...o });
 const r = Math.round;
-export const thingView = q => [q.id, q.kind, r(q.x), r(q.y), r(q.r), r(q.a * 100) / 100, r(q.k * 100), q.c];
+export const thingView = q => [q.id, q.kind, r(q.x), r(q.y), r(q.r), r(q.a * 1000) / 1000, r(q.k * 100), q.c];
 // Ce que chaque joueur a à faire, affiché au-dessus de lui : [nature, [joueur, valeurs…]…].
 export const DUTY = { order: 1, badge: 2, label: 3, frost: 4 };
-// Un joueur retenu ne bouge plus : menotté par la Sécurité, ou avalé par le camion.
-export const HELD = { cuffed: 6, eaten: 7 };
+// Un joueur retenu ne bouge plus : menotté par la Sécurité, avalé par le camion, ou figé par le Maître du Temps.
+export const HELD = { cuffed: 6, eaten: 7, frozen: 8 };
 export function hold(g, p, time, as) { p.held = g.time + time; p.heldAs = as; p.beams = []; }
 
 // Endroit où un joueur doit aller, d'après ce que l'hôte envoie. Sert aux flèches et aux joueurs simulés.

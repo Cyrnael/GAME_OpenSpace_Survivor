@@ -97,6 +97,13 @@ export function createSound(ctx) {
     burnt: [0.5, (o, t) => { noise(o, t, { f: 1500, end: 700, q: 1, dur: 0.45, g: 0.14 }); for (let i = 0; i < 3; i++) noise(o, t + i * 0.13, { f: 2300, q: 6, dur: 0.05, g: 0.13 }); }],
     charge: [0.22, (o, t, n = 50) => tone(o, t, { type: 'sine', f: 440 + n * 6, end: 520 + n * 6, dur: 0.12, g: 0.07 })],
     wind: [0.5, (o, t) => noise(o, t, { f: 420 + Math.random() * 260, end: 760 + Math.random() * 300, q: 1.4, dur: 1.1, g: 0.2, attack: 0.4 })],
+    // Arène : réveil, gong, portail, tic-tac
+    ringing: [0.6, (o, t) => { for (let i = 0; i < 12; i++) tone(o, t + i * 0.055, { type: 'square', f: i % 2 ? 2350 : 1960, dur: 0.05, g: 0.07, cut: 6000 }); }],
+    gong: [0.8, (o, t) => { for (const [k, g] of [[1, 0.34], [2.01, 0.14], [2.76, 0.1], [4.1, 0.05]]) tone(o, t, { type: 'sine', f: 131 * k, end: 129 * k, dur: 2.4 / k ** 0.4, g }); noise(o, t, { f: 900, dur: 0.08, g: 0.2 }); }],
+    warp: [0.25, (o, t) => { tone(o, t, { type: 'sine', f: 180, end: 940, dur: 0.4, g: 0.17, attack: 0.05 }); noise(o, t, { f: 700, end: 3600, q: 2, dur: 0.45, g: 0.16, attack: 0.12 }); }],
+    tick: [0.2, (o, t, n = 0) => { tone(o, t, { type: 'square', f: n ? 1500 : 1150, dur: 0.035, g: 0.14, cut: 5000 }); noise(o, t, { kind: 'highpass', f: 5000, dur: 0.02, g: 0.12 }); }],
+    timestop: [1, (o, t) => { tone(o, t, { type: 'sawtooth', f: 520, end: 36, dur: 0.9, g: 0.16, cut: 1400 }); tone(o, t + 0.1, { type: 'sine', f: 98, dur: 1.8, g: 0.24 }); noise(o, t, { f: 2600, end: 140, dur: 0.8, g: 0.16 }); }],
+    rewind: [1, (o, t) => { for (let i = 0; i < 9; i++) tone(o, t + i * 0.07, { type: 'triangle', f: 1500 - i * 130, end: 1900 - i * 130, dur: 0.07, g: 0.11 }); noise(o, t, { f: 3200, end: 500, q: 2, dur: 0.7, g: 0.14, attack: 0.2 }); }],
     beep: [0.5, (o, t) => tone(o, t, { type: 'square', f: 1180, dur: 0.16, g: 0.05, cut: 3000 })],
     burn: [2, (o, t) => { noise(o, t, { f: 1800, q: 0.7, dur: 0.3, g: 0.16 }); noise(o, t + 0.08, { f: 4200, q: 2, dur: 0.1, g: 0.1 }); }],
     event5: [1, (o, t) => { for (let i = 0; i < 5; i++) tone(o, t + i * 0.11, { type: 'sine', f: 240 + i * 45, end: 380 + i * 50, dur: 0.09, g: 0.18 }); tune(o, t + 0.6, [72, 76, 79], 0.12, { g: 0.16 }); }],

@@ -7,11 +7,12 @@ import { safeArea, inFire } from './events.js';
 import { alone, count, spread, near, clear, thingView } from './fight-kit.js';
 import { DEPOT } from './fights-depot.js';
 import { FROID } from './fights-froid.js';
+import { ARENE } from './fights-arene.js';
 import { TIP } from './tips.js';
 export { TIP, TIPS } from './tips.js';
 
 // Les boss de l'entrepôt et de la chambre froide : chacun a son combat, dans fights-depot.js et fights-froid.js.
-export const FIGHTS = { ...DEPOT, ...FROID };
+export const FIGHTS = { ...DEPOT, ...FROID, ...ARENE };
 const HURT = 2; // dégâts multipliés quand un boss est assommé
 
 export const MEETING = { r: 215, loss: 0.4, time: n => alone(n, 7, 5.5) };
@@ -30,6 +31,9 @@ export const HOURS = { r: 78, dist: 235, time: n => alone(n, 8, 6.5), again: 4.5
 export const TASKS = [
   { text: 'Réunion : 0,25 h', box: 'Réunion', on: 'bleue', color: '#3b8bff' }, { text: 'Support : 1,5 h', box: 'Support', on: 'orange', color: '#ff9430' },
   { text: 'Trajet : 2 h', box: 'Trajet', on: 'verte', color: '#2fbf71' }, { text: 'Mails : 0,75 h', box: 'Mails', on: 'rose', color: '#ff5aa5' },
+  // Celles du Maître du Temps, quatre par quatre aussi.
+  { text: 'Temps passé à déclarer ton temps : 2 h', box: 'Déclaration', on: 'bleue', color: '#3b8bff' }, { text: 'Réunion pour préparer la réunion : 1,5 h', box: 'Réunion', on: 'orange', color: '#ff9430' },
+  { text: 'Attendre que le logiciel charge : 3 h', box: 'Chargement', on: 'verte', color: '#2fbf71' }, { text: 'Chercher le bon code projet : 45 min', box: 'Code projet', on: 'rose', color: '#ff5aa5' },
 ];
 // Attaques propres à chaque fantôme, dans l'ordre des boss.
 const HAUNT = [[['ducks', 3], ['fan', 1.8]], [['dash', 1.6]], [['fan', 1.4], ['ring', 2]], [['blink', 1], ['ring', 1.8]]];
@@ -247,13 +251,14 @@ function lastFight(g, f, b, alive, dt) {
 export function fightView(g) {
   const f = g.fight, b = g.boss; if (!f || !b) return undefined;
   const m = f.meeting, a = f.area, r = Math.round;
-  const own = FIGHTS[f.n]; if (own) return [f.daze > 0 ? f.n === 15 ? TIP.hot : TIP.dazed : own.tip?.(f, b) ?? 0, Math.max(0, Math.ceil(own.left?.(f) ?? 0)), 0, 0, 0, 0, [r(((own.scale?.(f) ?? 1) - 1) * 100), 0, r((own.melt?.(f) ?? 0) * 100)], (own.things?.(g, f, b) ?? []).map(thingView), own.duty?.(f, g) || 0];
+  const hours = f.hours ? [r(f.hours.left / f.hours.total * 1000) / 1000, f.hours.boxes.map(q => [r(q.x), r(q.y)]), [...f.hours.who], (f.hours.set ?? 0) * 4] : 0; // le dernier : première tâche de la série
+  const own = FIGHTS[f.n]; if (own) return [f.daze > 0 ? f.n === 15 ? TIP.hot : TIP.dazed : own.tip?.(f, b) ?? 0, Math.max(0, Math.ceil(own.left?.(f) ?? 0)), 0, 0, 0, hours, [r(((own.scale?.(f) ?? 1) - 1) * 100), 0, r((own.melt?.(f) ?? 0) * 100)], (own.things?.(g, f, b) ?? []).map(thingView), own.duty?.(f, g) || 0];
   const bones = f.n === 2 && count(g, BONE);
   const tip = f.n === YETI ? (f.wind ? TIP.wind : f.daze > 0 ? TIP.dazed : b.warn > 0 || b.dash > 0 ? TIP.slide : f.melt > 0.25 ? TIP.melt : TIP.tags) : f.hours ? TIP.hours : f.angry > 0 ? TIP.angry : f.away ? TIP.friday : m ? TIP.meeting : f.n === 2 && b.chew > 0 ? TIP.chew : bones ? TIP.bones : f.holo > 0 ? TIP.holo : f.nap > 0 ? TIP.nap : f.n === 4 ? (f.phase === 1 ? (b.shield ? TIP.shield : 0) : f.phase === 2 ? TIP.ghosts : TIP.area) : 0;
   return [tip, Math.max(0, Math.ceil(m?.left ?? f.hours?.left ?? (tip === TIP.nap ? f.nap : f.away ? WEEK.off - f.clock : 0))), m ? [r(m.x), r(m.y), MEETING.r, r(m.left / m.total * 1000) / 1000] : 0, a ? [r(a.x), r(a.y), a.r, r(a.k * 10000) / 10000] : 0, f.n === 3 ? [f.away ? 4 : Math.min(3, (f.clock / WEEK.day) | 0), f.week, f.away ? 1 : 0, r(f.away?.x ?? 0), r(f.away?.y ?? 0)] : 0,
-    f.hours ? [r(f.hours.left / f.hours.total * 1000) / 1000, f.hours.boxes.map(q => [r(q.x), r(q.y)]), [...f.hours.who]] : 0, f.n === YETI ? yetiView(f) : 0];
+    hours, f.n === YETI ? yetiView(f) : 0];
 }
-// État d'un boss pour son dessin : 5 il dort, 6 bouclier, 7 il ronge, 8 il apparaît, 9 il est furieux, 12 il est assommé, 13 il souffle, 14 il glisse ou charge, 15 il parle à la radio, 16 il aspire, 17 il s'affaire.
+// État d'un boss pour son dessin : 5 il dort, 6 bouclier, 7 il ronge, 8 il apparaît, 9 il est furieux, 12 il est assommé, 13 il souffle, 14 il glisse ou charge, 15 il parle à la radio, 16 il aspire, 17 il s'affaire, 18 il arrête le temps, 19 il le remonte.
 export function mood(g, z) {
   const f = g.fight;
   if (z.type === COPY) return g.time > z.ready ? 0 : 8;

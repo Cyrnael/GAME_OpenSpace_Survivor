@@ -37,10 +37,15 @@ export const FIVE_S = ['Seiri', 'Seiton', 'Seiso', 'Seiketsu', 'Shitsuke']; // t
 export const FIRST_BOSS = ZOMBIES.length;
 for (const b of BOSSES) ZOMBIES.push({ ...b, boss: true, heavy: true, from: Infinity, weight: 0, xp: 0 });
 
+// Au travers des meubles, mais jamais hors d'un sol rond.
+export const through = obstacles => obstacles.disc ? obstacles : [];
 // Déplace un cercle en le faisant glisser le long des meubles et des murs.
+// obstacles.disc : sol rond, dont on ne sort pas.
 export function moveCircle(o, dx, dy, r, obstacles) {
   o.x = clamp(o.x + dx, r, WORLD.w - r);
   o.y = clamp(o.y + dy, r, WORLD.h - r);
+  const q = obstacles.disc, far = q && Math.hypot(o.x - q.x, o.y - q.y);
+  if (far > q?.r - r) { const k = (q.r - r) / far; o.x = q.x + (o.x - q.x) * k; o.y = q.y + (o.y - q.y) * k; }
   for (const f of obstacles) {
     const nx = clamp(o.x, f.x, f.x + f.w), ny = clamp(o.y, f.y, f.y + f.h);
     const ex = o.x - nx, ey = o.y - ny, d2 = ex * ex + ey * ey;

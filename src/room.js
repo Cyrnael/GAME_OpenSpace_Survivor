@@ -4,11 +4,11 @@
 import { Game } from './sim.js';
 import { MAX_PLAYERS, COLORS, TICK, VERSION } from './shared.js';
 import { validJob } from './jobs.js';
-import { MAPS, validMap } from './maps.js';
+import { MAPS, ARENA, validMap } from './maps.js';
 import { LEVELS, validLevel } from './levels.js';
 import { STATS } from './awards.js';
 import { roll } from './dice.js';
-import { TALES } from './story.js';
+import { TALES, FINALES } from './story.js';
 
 // Accueil : dirige chaque connexion vers la partie commune, ou vers une partie solo rien que pour elle.
 export class Hall {
@@ -38,6 +38,9 @@ export class Hall {
 
 // Vote pour arrêter une partie à plusieurs : durée, et attente après un refus avant de pouvoir redemander.
 const VOTE = { time: 20, wait: 20 };
+// Une version d'essai ouvre l'arène tout de suite ; sinon il faut avoir battu Gryzzly une fois sur ce PC.
+const TRIAL = VERSION.includes('essai');
+export const arenaOpen = (records, trial = TRIAL) => trial || !!records?.arena;
 
 export class Room {
   constructor(solo = false, story = false, records = null) {
@@ -54,6 +57,7 @@ export class Room {
     this.acc = 0;
     this.told = new Set(); // cartes dont l'introduction a déjà été montrée
     this.intro = null; // scène d'introduction : { from: instant de départ, skip: joueurs qui l'ont passée }
+    this.outro = null; // cinématique de victoire, sur les cartes qui en ont une
     this.vote = null; // retour au menu à plusieurs : { by, end, yes, no }
     this.voteAt = 0;
     this.ticks = 0; // horloge du jeu, envoyée aux joueurs pour un affichage régulier
@@ -65,7 +69,7 @@ export class Room {
   connect(send) { const m = { id: this.nextId++, send, joined: false, ready: false }; this.members.set(m.id, m); return m; }
 
   disconnect(m) {
-    this.members.delete(m.id); this.intro?.skip.delete(m.id); this.vote?.yes.delete(m.id); this.vote?.no.delete(m.id);
+    this.members.delete(m.id); this.intro?.skip.delete(m.id); this.outro?.skip.delete(m.id); this.vote?.yes.delete(m.id); this.vote?.no.delete(m.id);
     if (m.joined) { this.game.removePlayer(m.id); this.roster(); }
   }
 
@@ -76,7 +80,7 @@ export class Room {
       const name = String(msg.name ?? '').trim().slice(0, 14) || `Employé ${m.id}`;
       this.game.addPlayer(m.id, name, COLORS.findIndex((_, i) => !used.has(i)), validJob(msg.job));
       m.joined = true;
-      if (this.game.players.size === 1) { this.game.map = validMap(msg.map); this.game.hard = validLevel(msg.hard); } // le premier arrivé propose sa carte et sa difficulté
+      if (this.game.players.size === 1) { this.game.map = this.mapFor(msg.map); this.game.hard = validLevel(msg.hard); } // le premier arrivé propose sa carte et sa difficulté
       // Les pages d'avant la 0.7.1 ne savent pas se recharger seules : on affiche la consigne à la place de l'adresse.
       const urls = msg.v ? this.urls : ['Nouvelle version : recharge cette page (touche F5)'];
       m.send(JSON.stringify({ t: 'you', id: m.id, urls, solo: this.solo, v: VERSION }));
@@ -85,24 +89,27 @@ export class Room {
     } else if (!m.joined) return;
     else if (msg.t === 'move') this.game.setInput(m.id, msg.x, msg.y);
     else if (msg.t === 'pick' && !this.paused) this.game.pick(m.id, msg.i);
+    else if (msg.t === 'style' && !this.paused) this.game.dress(m.id, msg.i, msg.up);
     else if (msg.t === 'roll' && !this.paused) roll(this.game, m.id);
     else if (msg.t === 'ready' && this.game.phase !== 'play') { m.ready = msg.on === true; this.roster(); }
     else if (msg.t === 'job' && this.game.phase !== 'play') { this.game.players.get(m.id).job = validJob(msg.job); this.roster(); }
-    else if (msg.t === 'map' && this.game.phase !== 'play') { this.game.map = validMap(msg.map); this.roster(); }
+    else if (msg.t === 'map' && this.game.phase !== 'play') { this.game.map = this.mapFor(msg.map); this.roster(); }
     else if (msg.t === 'hard' && this.game.phase !== 'play') { this.game.hard = validLevel(msg.hard); this.roster(); }
     else if (msg.t === 'start') this.start();
-    else if (msg.t === 'skip') this.intro?.skip.add(m.id);
+    else if (msg.t === 'skip') (this.intro ?? this.outro)?.skip.add(m.id);
     else if (msg.t === 'leave') this.askLeave(m);
     else if (msg.t === 'vote') this.cast(m, msg.yes === true);
     else if (msg.t === 'pause' && this.solo) this.paused = msg.on === true && this.game.phase === 'play' && !this.intro;
   }
+
+  mapFor(n) { n = validMap(n); return n === ARENA && !arenaOpen(this.records) ? 0 : n; }
 
   // En multijoueur, tout le monde doit avoir coché « Prêt ».
   start() {
     const joined = [...this.members.values()].filter(m => m.joined);
     if (this.game.phase === 'play' || (!this.solo && !joined.every(m => m.ready))) return;
     for (const m of joined) m.ready = false;
-    this.game.start(); this.ranked = null;
+    this.game.start(); this.ranked = null; this.outro = null;
     if (this.story && TALES[this.game.map] && !this.told.has(this.game.map)) this.intro = { from: this.ticks, skip: new Set() };
     this.told.add(this.game.map); // une seule fois par carte : « Rejouer » repart directement
     this.roster();
@@ -147,8 +154,15 @@ export class Room {
     this.intro = null; return false;
   }
 
+  // Une victoire peut se terminer par une cinématique, que l'on passe de la même façon.
+  ending() {
+    const film = FINALES[this.game.map]; if (!film || this.game.phase !== 'over' || !this.game.won) { this.outro = null; return; }
+    this.outro ??= { from: this.ticks, skip: new Set(), over: !this.story };
+    if ((this.ticks - this.outro.from) * TICK >= film.time || this.joined().every(m => this.outro.skip.has(m.id))) this.outro.over = true;
+  }
+
   roster() {
-    this.broadcast({ t: 'r', map: this.game.map, hard: this.game.hard, p: [...this.game.players.values()].map(p => [p.id, p.name, p.color, this.members.get(p.id)?.ready ? 1 : 0, p.job]) });
+    this.broadcast({ t: 'r', arena: arenaOpen(this.records), map: this.game.map, hard: this.game.hard, p: [...this.game.players.values()].map(p => [p.id, p.name, p.color, this.members.get(p.id)?.ready ? 1 : 0, p.job]) });
   }
 
   // Fin de partie : le résultat entre au classement, une seule fois.
@@ -157,7 +171,8 @@ export class Room {
     const kills = 4 + STATS.findIndex(s => s.key === 'kills');
     this.ranked = this.records.add({
       map: MAPS[this.game.map].key, level: LEVELS[this.game.hard].key, names: end.board.map(p => p[1]),
-      won: end.won, wave: end.wave, time: end.time, kills: end.board.reduce((n, p) => n + p[kills], 0),
+      won: end.won, wave: MAPS[this.game.map].arena ? 100 - (end.boss?.[1] ?? 0) : end.wave, // dans l'arène : part de la vie du boss déjà enlevée
+      time: end.time, kills: end.board.reduce((n, p) => n + p[kills], 0),
     });
     this.broadcast({ t: 'rank', ...this.ranked });
   }
@@ -176,8 +191,9 @@ export class Room {
     if (stepped) this.count();
     const v = this.vote;
     if (!stepped || !this.game.players.size) return;
-    const state = this.game.snapshot();
-    this.broadcast({ ...state, n: this.ticks, intro: this.intro ? [this.intro.from, this.intro.skip.size, this.joined().length, [...this.intro.skip]] : undefined, paused: this.paused, vote: v ? [v.by, Math.ceil((v.end - this.ticks) * TICK), [...v.yes], [...v.no], this.joined().length] : undefined });
+    if (this.game.tamed) { this.game.tamed = false; const was = arenaOpen(this.records); this.records?.unlock(); if (!was && arenaOpen(this.records)) { this.roster(); this.broadcast({ t: 'arena' }); } }
+    this.ending(); const film = f => f && !f.over ? [f.from, f.skip.size, this.joined().length, [...f.skip]] : undefined, state = this.game.snapshot();
+    this.broadcast({ ...state, n: this.ticks, intro: film(this.intro), outro: film(this.outro), paused: this.paused, vote: v ? [v.by, Math.ceil((v.end - this.ticks) * TICK), [...v.yes], [...v.no], this.joined().length] : undefined });
     this.rank(state);
   }
 }

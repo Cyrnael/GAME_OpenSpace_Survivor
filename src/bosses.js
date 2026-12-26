@@ -4,9 +4,9 @@ export const BOSS_EVERY = 3;
 // Chaque carte a ses cinq boss (ORDER, dans l'ordre des cartes) ; FINAL : rang du dernier.
 // En plus, des boss hors série surgissent rarement, chacun sur sa carte (RARES ; 0 : aucun).
 export const FINAL = 4, RARE = 5, YETI = 6;
-export const ORDER = [[0, 1, 2, 3, 4], [7, 8, 9, 10, 11], [12, 13, 14, 15, 16]];
-export const lastBoss = map => ORDER[map][FINAL];
-export const RARES = [RARE, 0, YETI];
+export const ORDER = [[0, 1, 2, 3, 4], [7, 8, 9, 10, 11], [12, 13, 14, 15, 16], [17]]; // l'arène n'en a qu'un
+export const lastBoss = map => ORDER[map].at(-1);
+export const RARES = [RARE, 0, YETI, 0];
 export const BOSSES = [
   { name: 'Bruno COIN-COIN', title: 'Responsable Technique', line: 'Qui a touché à mes canards ?', last: 'Je suis… canné.',
     r: 36, speed: 72, hp: 360, dmg: 14, color: '#e8b820', shot: 0, attacks: [['fan', 2], ['ducks', 2.6], ['fan', 2]] },
@@ -46,4 +46,10 @@ export const BOSSES = [
     r: 42, speed: 70, hp: 2400, dmg: 17, color: '#ff8a3c', shot: 12, attacks: [['breath', 1.8], ['ring', 2], ['fan', 1.8], ['zones', 2.2], ['dash', 2.2]] },
   { name: 'La REINE DES GLAÇONS', title: 'Majesté givrée', line: 'Un glaçon ? J\'en ai dix.', last: 'Je finis… en flaque…',
     r: 40, speed: 76, hp: 4000, dmg: 17, color: '#9fe6ff', shot: 12, attacks: [['slicks', 1.6], ['ring', 2], ['mirror', 1], ['wake', 2.2], ['fan', 1.6], ['zones', 2.1], ['dash', 2.1]] },
+  // --- Arène (fights-arene.js)
+  { name: 'Le MAÎTRE DU TEMPS', title: 'Grand Sorcier des Feuilles d\'Heures', line: 'Mon Gryzzly est mort. Sur quel projet je l\'impute ?!', last: 'Tout ce temps… et ça ne servait… à rien…',
+    r: 42, speed: 74, hp: 20000, dmg: 16, color: '#ff9a2e', shot: 14, attacks: [],
+    phases: [[['call', 2.2], ['fan', 1.8], ['portals', 4], ['ring', 2.2], ['hands', 3], ['call', 2.4], ['jump', 1.6], ['fan', 1.6], ['justify', 2]],
+      [['call', 2], ['stop', 1.6], ['fan', 1.8], ['portals', 3.4], ['jump', 1.6], ['ring', 1.8], ['call', 2.2], ['hands', 2.6], ['justify', 2], ['fan', 1.6]],
+      [['loop', 1.6], ['call', 2], ['ring', 1.6], ['stop', 1.6], ['jump', 1.6], ['fan', 1.4], ['hands', 2.4], ['call', 2], ['portals', 3], ['justify', 2]]] },
 ];
