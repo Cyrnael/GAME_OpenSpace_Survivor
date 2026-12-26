@@ -2,6 +2,7 @@
 import os from 'node:os';
 import page from '../public/index.html';
 import { Hall } from './room.js';
+import { Records, recordsFile } from './records.js';
 
 const VIRTUAL = /vethernet|virtualbox|vmware|wsl|docker|hyper-v|loopback|tailscale|zerotier|^br-|^veth|vpn|^utun|^tun/i;
 
@@ -16,8 +17,8 @@ export function lanAddresses() {
 
 // Au lancement, le jeu n'écoute que sur ce PC. Le réseau s'ouvre au premier clic sur « Multijoueur »
 // depuis ce PC : c'est seulement là que Windows peut demander l'autorisation du pare-feu.
-export function serve(port, tries = 10, addresses = lanAddresses) {
-  const hall = new Hall(), room = hall.multi, open = new Map(); // adresse du réseau -> serveur ouvert
+export function serve(port, tries = 10, addresses = lanAddresses, records = new Records()) {
+  const hall = new Hall(records), room = hall.multi, open = new Map(); // adresse du réseau -> serveur ouvert
   const listen = (hostname, from) => {
     for (let i = 0; ; i++) {
       try {
@@ -25,7 +26,9 @@ export function serve(port, tries = 10, addresses = lanAddresses) {
           port: from + i, hostname, development: false,
           routes: { '/': page },
           fetch(req, srv) {
-            if (new URL(req.url).pathname === '/ws' && srv.upgrade(req, { data: {} })) return;
+            const { pathname } = new URL(req.url);
+            if (pathname === '/classement') return Response.json(records.list(), { headers: { 'cache-control': 'no-store' } });
+            if (pathname === '/ws' && srv.upgrade(req, { data: {} })) return;
             return new Response('Introuvable', { status: 404 });
           },
           websocket: {
@@ -58,7 +61,7 @@ function openBrowser(url) {
 
 if (import.meta.main) {
   try {
-    const { server, room, hall } = serve(Number(process.env.PORT) || 3000);
+    const { server, room, hall } = serve(Number(process.env.PORT) || 3000, 10, lanAddresses, new Records(recordsFile()));
     const local = `http://localhost:${server.port}`;
     console.log('\n  OPEN SPACE SURVIVOR\n');
     console.log(`  Sur ce PC       : ${local}`);

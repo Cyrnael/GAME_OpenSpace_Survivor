@@ -147,7 +147,8 @@ body:has(#panel:not([hidden])) #sound{top:12px;bottom:auto}body:has(#join:not([h
 #help{flex-wrap:wrap;margin:12px 0 14px;font-size:14px}#join{display:flex;flex-direction:column}#help{order:1}
 #modes{order:2;position:sticky;bottom:0;margin:0 -14px;border-radius:0}#modes button{min-height:76px;padding:12px 10px;gap:10px;font-size:0}#modes strong{margin:0;font-size:clamp(15px,4.6vw,28px);white-space:nowrap}#modes svg{width:34px;height:30px}}
 @media(prefers-reduced-motion:reduce){#modes button{transition:none}}
-@media(min-width:1600px) and (min-height:900px){#panel.home{padding-inline:calc(50vw - 702px)}.home h1,#join,#lobby{zoom:1.3}}
+@media(min-width:1600px) and (min-height:850px){#panel.home{padding-inline:calc(50vw - 621px)}.home h1,#join,#lobby{zoom:1.15}}
+@media(min-width:1600px) and (min-height:1010px){#panel.home{padding-inline:calc(50vw - 702px)}.home h1,#join,#lobby{zoom:1.3}}
 /* Salle d'attente et fin de partie : même mise en page que l'accueil. */
 #lobby{margin-bottom:auto}
 #panel:has(#lobby:not([hidden])) h1{max-width:none}
@@ -253,3 +254,27 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 #maps{grid-template-columns:repeat(3,1fr)}:is(#picks,#job-slot) #maps label{flex-direction:column;justify-content:flex-start;gap:5px;padding:6px 6px 8px;text-align:center;font-size:16px}
 :is(#picks,#job-slot) #maps canvas{width:100%;height:auto;aspect-ratio:2.5;object-fit:cover}
 @media(max-width:480px){:is(#picks,#job-slot) #maps label{font-size:13px;padding:4px 4px 6px}}
+/* Difficulté : trois choix courts sur une ligne. */
+#levels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#levels label{position:relative;display:flex;flex-direction:column;justify-content:center;margin:0;padding:7px 8px 8px;border:2px solid #d6d2c2;border-radius:6px;background:#fff;font-size:14px;font-weight:400;line-height:1.25;text-align:center;color:#5c6167;cursor:pointer}
+#levels b{font-size:16px;color:#23292e}#levels label:hover{border-color:#8f8c7e}#levels label.on{border-color:#b83626;background:#fdeee9}
+#levels label:has(:focus-visible){outline:3px solid #2f7df0;outline-offset:2px}#levels input{position:absolute;opacity:0;width:1px;height:1px}
+@media(max-width:480px){#levels{gap:6px}#levels label{padding:5px 4px 6px;font-size:12px}#levels b{font-size:13px}}
+/* À l'accueil, la difficulté se place sous le badge ; dans la salle d'attente, sous la carte, sans les explications. */
+@media(min-width:861px){#desk{grid-template-rows:auto 1fr}#picks{grid-column:2;grid-row:1/3}#desk{grid-template-columns:330px 1fr}#desk #hard{align-self:end;width:330px;margin:0;padding:0 24px 16px;color:#fff}#desk{background:linear-gradient(90deg,#2b5fae 330px,#fbfaf5 330px)}#badge{padding-bottom:8px}
+#desk #hard legend{font-size:16px;font-weight:700}#desk #levels{grid-template-columns:1fr;gap:5px}#desk #levels label{flex-direction:row;justify-content:space-between;align-items:baseline;gap:6px;padding:3px 8px 4px;text-align:left}#desk #levels label{color:#5c6167}#desk #levels b{font-size:15px;white-space:nowrap}#desk #levels span{white-space:nowrap;font-size:12px}#desk #me{height:96px;width:124px}#desk #badge{padding-top:8px}#desk #info-home #job-info{margin-top:6px;min-height:96px;gap:2px}#desk #maps canvas{aspect-ratio:2.15}
+#job-slot #levels span{display:none}#job-slot #levels b{font-size:15px}#job-slot #levels label{padding:7px 4px 8px}#job-slot #maps canvas{aspect-ratio:4}#job-slot .portrait{width:52px;height:52px}#job-slot fieldset+fieldset{margin-top:10px}}
+@media(max-width:860px){#desk #hard{margin:0;padding:0 14px 14px}#hard legend{font-size:18px;font-weight:700}}
+@media(min-width:861px){#modes{position:sticky;bottom:0}}
+/* Classement */
+#help>div{display:flex;gap:10px;flex:none}
+.rank{display:block;margin-top:4px;color:#c9d1e6}.rank.new{color:#ffd54f;font-size:20px}
+#top{width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 32px);padding:22px 26px;border:0;border-radius:12px;color:#23292e;background:#fbfaf5;overflow:auto}#top::backdrop{background:#161b1fcc}
+#top h2{margin:0 0 12px;font-size:28px}#top>p{margin:14px 0 0;font-size:14px;color:#5c6167}
+#top-pick{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:12px}#top-pick>div{display:flex;gap:6px}
+#top-pick button{width:auto;margin:0;padding:8px 14px;color:#23292e;background:#e6e2d2}#top-pick button:hover{background:#d9d4c0}#top-pick [aria-pressed=true]{color:#fff;background:#2b5fae}
+#top ol{margin:0;padding:0;list-style:none}#top li{display:grid;grid-template-columns:38px 1fr auto;gap:12px;align-items:center;padding:8px 6px;border-top:1px solid #d6d2c2}
+#top li span{display:block;font-size:14px;color:#5c6167}#top li strong{display:block;font-size:17px;line-height:1.25;overflow-wrap:anywhere}#top .more{text-align:right}#top .won .more strong{color:#14633a}
+#top .place{font-size:24px;font-weight:900;text-align:center;color:#8f8c7e}#top li:first-child .place{color:#b07a00}#top .none{padding:26px 6px;font-size:16px;color:#23292e;text-align:center;border-block:1px solid #d6d2c2}
+@media(max-width:600px){#top{padding:16px 14px}#top-pick button{padding:7px 10px;font-size:14px}#top li{grid-template-columns:28px 1fr}#top .more{grid-column:2;text-align:left}}
+@media(max-height:480px){#boss{top:48px;font-size:13px;width:min(520px,56vw)}#boss .bar{height:7px;margin-top:1px}#boss-tip{font-size:13px;margin-top:4px;padding:3px 12px}#level{display:none}}

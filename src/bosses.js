@@ -1,8 +1,11 @@
 // Les boss, dans l'ordre : un toutes les 3 vagues. Battre le dernier termine la partie.
 // line : sa phrase quand il arrive ; last : ses derniers mots.
 export const BOSS_EVERY = 3;
-// Après FINAL, les boss hors série : ils surgissent rarement, chacun sur sa carte (RARES, dans l'ordre des cartes ; 0 : aucun).
+// Chaque carte a ses cinq boss (ORDER, dans l'ordre des cartes) ; FINAL : rang du dernier.
+// En plus, des boss hors série surgissent rarement, chacun sur sa carte (RARES ; 0 : aucun).
 export const FINAL = 4, RARE = 5, YETI = 6;
+export const ORDER = [[0, 1, 2, 3, 4], [7, 8, 9, 10, 11], [12, 13, 14, 15, 16]];
+export const lastBoss = map => ORDER[map][FINAL];
 export const RARES = [RARE, 0, YETI];
 export const BOSSES = [
   { name: 'Bruno COIN-COIN', title: 'Responsable Technique', line: 'Qui a touché à mes canards ?', last: 'Je suis… canné.',
@@ -21,4 +24,26 @@ export const BOSSES = [
     r: 45, speed: 74, hp: 0, dmg: 15, color: '#9c86ff', shot: 6, attacks: [['hours', 2.2], ['fan', 1.8], ['dash', 2.1], ['ring', 2.2], ['fan', 1.8]] },
   { name: 'Le YÉTIQUETTE', title: 'Conservation à −18\u00a0°C', line: 'Vous allez être étiquetés… et congelés !', last: 'Rupture… de la chaîne… du froid…',
     r: 45, speed: 72, hp: 0, dmg: 15, color: '#7fdcff', shot: 7, attacks: [['tags', 2], ['slide', 2.4], ['tags', 1.8], ['blizzard', 1.8], ['slide', 2.4], ['tags', 1.8]] },
+  // --- Entrepôt (fights-depot.js)
+  { name: 'Le CARISTE FOU', title: 'Chariot sans permis', line: 'Le permis ? Quel permis ?', last: 'J\'ai oublié… le frein à main…',
+    r: 38, speed: 84, hp: 360, dmg: 14, color: '#ffc81f', shot: 8, attacks: [['charge', 2.6], ['fan', 2], ['charge', 2.8], ['rack', 2.4]] },
+  { name: 'La PRÉPARATRICE DE L\'ENFER', title: 'Cadence infernale', line: '300 colis avant midi. Il est midi.', last: 'Commande… annulée…',
+    r: 36, speed: 82, hp: 820, dmg: 15, color: '#c6f135', shot: 8, attacks: [['order', 1.6], ['fan', 1.8], ['dash', 2.1], ['zones', 2.2], ['fan', 1.7]] },
+  { name: 'L\'INVENTAIRE', title: 'Stock incontrôlable', line: 'Comptez-moi si vous pouvez !', last: 'Écart… de moins un…',
+    r: 40, speed: 60, hp: 1500, dmg: 18, color: '#c99a5e', shot: 8, attacks: [['ring', 2.4], ['stack', 2.4], ['fan', 1.9], ['stack', 2.6]] },
+  { name: 'La SÉCURITÉ', title: 'Ronde de nuit', line: 'Badge visible, s\'il vous plaît !', last: 'Fin… de ronde…',
+    r: 40, speed: 80, hp: 2900, dmg: 17, color: '#ffd21f', shot: 9, attacks: [['patrol', 1.6], ['badge', 1.5], ['fan', 1.8], ['radio', 1.5], ['fan', 1.7], ['dash', 2.2]] },
+  { name: 'Le QUAI NUMÉRO 13', title: 'Dernier chargement', line: 'Chargement… de vous !', last: 'Retour… à l\'expéditeur…',
+    r: 46, speed: 78, hp: 4000, dmg: 18, color: '#d6342a', shot: 10, attacks: [['drive', 2.4], ['spit', 2], ['suck', 1.8], ['ring', 2], ['drive', 2.2], ['zones', 2], ['spit', 2.2]] },
+  // --- Chambre froide (fights-froid.js)
+  { name: 'Le SURGELÉ EN CHEF', title: 'Plat du jour à −18\u00a0°C', line: 'Ce midi, c\'est vous le poisson pané !', last: 'Trop… cuit…',
+    r: 37, speed: 72, hp: 360, dmg: 14, color: '#8fd0ee', shot: 11, attacks: [['fish', 2.2], ['rain', 2.3], ['fish', 1.9], ['search', 1]] },
+  { name: 'Le GÉNÉRAL MOINS-QUARANTE', title: 'Commandant du grand froid', line: 'Qui a touché au thermostat ?!', last: 'Vingt et un degrés… quelle horreur…',
+    r: 38, speed: 78, hp: 950, dmg: 15, color: '#6fa8dc', shot: 12, attacks: [['unplug', 1.8], ['shards', 1.9], ['zones', 2.4], ['unplug', 1.8], ['shards', 1.8], ['dash', 2.2]] },
+  { name: 'Le CONTRÔLEUR QUALITÉ', title: 'Dates limites', line: 'Vous êtes périmé depuis mardi !', last: 'À consommer… avant… hier…',
+    r: 37, speed: 74, hp: 1500, dmg: 16, color: '#ff5a4a', shot: 13, attacks: [['label', 1.6], ['fan', 1.9], ['zones', 2.3], ['label', 1.6], ['ring', 2.1], ['dash', 2.2]] },
+  { name: 'Le COMPRESSEUR', title: 'Groupe froid en colère', line: 'VRRRRR ! Pas de pause !', last: 'Appelez… la maintenance…',
+    r: 42, speed: 70, hp: 2400, dmg: 17, color: '#ff8a3c', shot: 12, attacks: [['breath', 1.8], ['ring', 2], ['fan', 1.8], ['zones', 2.2], ['dash', 2.2]] },
+  { name: 'La REINE DES GLAÇONS', title: 'Majesté givrée', line: 'Un glaçon ? J\'en ai dix.', last: 'Je finis… en flaque…',
+    r: 40, speed: 76, hp: 4000, dmg: 17, color: '#9fe6ff', shot: 12, attacks: [['slicks', 1.6], ['ring', 2], ['mirror', 1], ['wake', 2.2], ['fan', 1.6], ['zones', 2.1], ['dash', 2.1]] },
 ];

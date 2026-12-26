@@ -5,7 +5,7 @@ import { VERSION, WORLD, PLAYER, MAX_PLAYERS, ZOMBIES, PALLET, BARCODE, DEADZONE
 import { hasIcon } from '../public/icons.js';
 import { GRYZZLY, rareWave } from '../src/fights.js';
 import { BOSSES, BOSS_EVERY, RARE } from '../src/bosses.js';
-import { UPGRADES, UP, MAX_WEAPONS } from '../src/upgrades.js';
+import { UPGRADES, UP, MAX_WEAPONS, MAX_PASSIVES } from '../src/upgrades.js';
 import { JOBS } from '../src/jobs.js';
 import { GAPS, DOCKS, LANES, solids, MAPS } from '../src/maps.js';
 import { createSound } from '../public/sound.js';
@@ -673,4 +673,51 @@ test('la phrase d’un boss se lit avant le choix d’une amélioration', () => 
   for (let i = 0; i < 150; i++) { p.hp = p.maxHp; g.step(1 / 30); } expect(g.choice).not.toBe(null);
   g.choice = null; g.pending = 0; g.boss.hp = 1; g.hit(g.boss, 10, p); g.step(1 / 30); g.pending = 1;
   for (let i = 0; i < 90; i++) g.step(1 / 30); expect(g.choice).toBe(null); for (let i = 0; i < 60; i++) g.step(1 / 30); expect(g.choice).not.toBe(null);
+});
+
+test('nouveaux bonus passifs : 4 au plus, et chacun fait ce que dit sa carte', () => {
+  const max = (p, key) => { p.up[UP[key]] = UPGRADES[UP[key]].max; }, foe = (g, x, y) => { const z = g.add(0, { x, y }); z.hp = z.max = 1e6; z.stun = 1e9; z.cool = 1e9; return z; };
+  let [g, a, b, run] = calm();
+  for (let i = 0; i < 80; i++) for (const o of [g.offer(a)]) g.apply(a, o.find(u => !UPGRADES[u].weapon) ?? o[0]);
+  expect(UPGRADES.filter((u, i) => !u.weapon && u.key !== 'snack' && a.up[i]).length).toBe(MAX_PASSIVES);
+  // EPI : un tiers de dégâts en moins, et le premier coup de chaque vague ne compte pas.
+  const loss = (p, n = 10) => { p.hp = 100; g.hurt(p, n); return 100 - p.hp; };
+  [g, a, b, run] = calm(); const plain = loss(a); a.up[UP.epi] = 2; expect(loss(a)).toBeCloseTo(plain * 0.84, 5); max(a, 'epi'); expect(loss(a)).toBe(0); expect(loss(a)).toBeCloseTo(plain * 0.68, 5); g.wave++; expect(loss(a)).toBe(0);
+  // Formation : plus d'expérience pour celui qui ramasse, puis un quatrième choix.
+  const xp = p => { g.xp = 0; g.gems = [{ id: 1, x: p.x, y: p.y, v: 10 }]; g.collect([p], 1 / 30); return g.xp; };
+  [g, a, b, run] = calm(); g.level = 999; expect(xp(a)).toBe(10); expect(g.offer(a).length).toBe(3); max(a, 'training'); expect(xp(a)).toBeCloseTo(14, 5); expect(xp(b)).toBe(10); expect(g.offer(a).length).toBe(4); expect(g.offer(b).length).toBe(3);
+  // Rouleau XXL : la flaque est plus large, et parfois énorme.
+  const pools = () => { const r = new Set(); for (let i = 0; i < 90; i++) { a.cd = {}; a.again = {}; g.devices = []; g.step(1 / 30); for (const d of g.devices) r.add(d.r); } return [...r].sort((x, y) => x - y); };
+  [g, a, b, run] = calm(); a.up[UP.ink] = 1; foe(g, a.x + 150, a.y); expect(pools()).toEqual([62]); a.up[UP.xxl] = 2; expect(pools()).toEqual([74]); max(a, 'xxl'); expect(pools()).toEqual([87, 174]);
+  // Batterie : l'imprimante dure plus longtemps, puis explose.
+  [g, a, b, run] = calm(); a.up[UP.printer] = 1; foe(g, a.x + 150, a.y); g.step(1 / 30); expect(g.devices[0].life).toBeCloseTo(7, 0); g.devices = []; a.cd = {}; max(a, 'battery'); g.step(1 / 30); const d = g.devices[0]; expect(d.life).toBeCloseTo(11.2, 0);
+  a.up[UP.printer] = 0; const near = foe(g, d.x + 40, d.y), was = near.hp; d.life = 0.01; d.tick = 9; g.step(1 / 30); expect(g.devices.length).toBe(0); expect(was - near.hp).toBeCloseTo(30, 0);
+  // Esprit d'équipe : relevé plus rapide, puis protégé 5 secondes.
+  const lift = lvl => { [g, a, b, run] = calm(); a.up[UP.spirit] = lvl; b.x = a.x + 20; b.y = a.y; g.hurt(b, 1e6); let t = 0; while (!b.alive && t < 10) { g.step(1 / 30); t += 1 / 30; } return [t, b.safe - g.time]; };
+  const [slow, short] = lift(0), [fast, long] = lift(3); expect(fast).toBeLessThan(slow * 0.6); expect(short).toBeCloseTo(2, 1); expect(long).toBeCloseTo(5, 1);
+  // En solo, il relève son joueur une seule fois.
+  g = new Game(rng(3)); a = g.addPlayer(1, 'A', 0); g.start(); a.up[UP.spirit] = 1; g.lose(a, 1e6); g.step(1 / 30); expect(a.alive).toBe(true); expect(a.hp).toBeCloseTo(a.maxHp * 0.4, 5); a.safe = 0; g.lose(a, 1e6); g.step(1 / 30); expect(g.phase).toBe('over');
+});
+
+test('la difficulté change la vie des zombies et les dégâts reçus, et se choisit avec la carte', async () => {
+  const { Room } = await import('../src/room.js'), seen = hard => { const g = new Game(rng(5)), p = g.addPlayer(1, 'A', 0); g.hard = hard; g.start(); g.zombies = []; g.hurt(p, 20); return [g.add(0, { x: 50, y: 50 }).max, p.maxHp - p.hp]; };
+  const [easy, normal, tough] = [0, 1, 2].map(seen); for (const i of [0, 1]) { expect(easy[i]).toBeLessThan(normal[i]); expect(tough[i]).toBeGreaterThan(normal[i]); }
+  const room = new Room(); room.close(); let last; const m = room.connect(s => { const o = JSON.parse(s); if (o.t === 'r') last = o; });
+  room.receive(m, { t: 'join', name: 'A', hard: 2, v: 1 }); expect(last.hard).toBe(2); room.receive(m, { t: 'hard', hard: 7 }); expect(last.hard).toBe(1); room.receive(m, { t: 'hard', hard: 0 }); expect(last.hard).toBe(0);
+  room.receive(m, { t: 'ready', on: true }); room.receive(m, { t: 'start' }); room.receive(m, { t: 'hard', hard: 2 }); expect(room.game.hard).toBe(0); room.disconnect(m);
+});
+
+test('le classement reste dans son fichier, garde le record de chaque équipe et survit à un fichier abîmé', async () => {
+  const { Records, recordsFile } = await import('../src/records.js'), { Room } = await import('../src/room.js'), fs = await import('node:fs'), { join } = await import('node:path');
+  expect(recordsFile({ APPDATA: 'X' }, 'H')).toBe(join('X', 'OpenSpaceSurvivor', 'classement.json')); expect(recordsFile({}, 'H')).toContain('H');
+  const dir = fs.mkdtempSync(join((await import('node:os')).tmpdir(), 'classement-')), file = join(dir, 'sous', 'classement.json'), game = o => ({ map: 'bureau', level: 'cdi', names: ['A'], won: false, wave: 5, time: 200, kills: 50, ...o });
+  const r = new Records(file); expect(r.list()).toEqual([]); expect(r.add(game())).toEqual({ place: 1, best: null });
+  expect(r.add(game({ names: ['B'], won: true, wave: 15, time: 700 })).place).toBe(1); expect(r.add(game({ names: ['C'], won: true, wave: 15, time: 800, level: 'heures-sup' })).place).toBe(1);
+  expect(r.add(game({ wave: 4 })).place).toBe(0); expect(r.add(game({ wave: 8 }))).toMatchObject({ place: 3, best: { wave: 5 } });
+  r.add(game({ names: ['A', 'B'] })); expect(r.add(game({ names: ['b', 'a'], wave: 3 })).place).toBe(0); // même équipe dans un autre ordre
+  const again = new Records(file); expect(again.top('bureau', true).map(o => o.names[0])).toEqual(['C', 'B', 'A']); expect(again.top('bureau', false).length).toBe(1); expect(again.games.every(o => /^\d+\.\d+/.test(o.version))).toBe(true);
+  // Une partie finie y entre une seule fois.
+  const room = new Room(true, false, again); room.close(); const got = [], m = room.connect(s => { const o = JSON.parse(s); if (o.t === 'rank') got.push(o); }); room.receive(m, { t: 'join', name: 'Zoé', map: 1, v: 1 }); room.game.phase = 'over';
+  for (let i = 0; i < 5; i++) { room.last = performance.now() - 1000 / 30; room.update(); } expect(got.length).toBe(1); expect(again.top('entrepot', true)[0].names).toEqual(['Zoé']); room.disconnect(m);
+  fs.writeFileSync(file, '{"games": [abîmé'); expect(new Records(file).list()).toEqual([]); expect(fs.existsSync(file + '.abime')).toBe(true); fs.rmSync(dir, { recursive: true });
 });

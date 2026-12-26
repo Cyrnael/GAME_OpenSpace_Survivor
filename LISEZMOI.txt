@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.14.2
+OPEN SPACE SURVIVOR : version 0.16.0 (essai)
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -24,8 +24,9 @@ ZQSD ou flèches pour bouger. Échap ouvre le menu : en solo la
 partie se met en pause ; à plusieurs elle continue, et l'équipe vote pour revenir
 au menu. Les armes attaquent toutes seules.
 Ramassez les post-it pour faire monter l'équipe de niveau. À chaque niveau, le
-jeu se met en pause et chacun choisit une amélioration (clic, ou touches 1 à 3).
-Il y a 15 armes, et chacun peut en porter 4 : essayez d'être complémentaires.
+jeu se met en pause et chacun choisit une amélioration (clic, ou touches 1 à 4).
+Il y a 15 armes et 10 bonus passifs. Chacun peut porter 4 armes et 4 bonus :
+essayez d'être complémentaires.
 À son dernier niveau (carte dorée), chaque arme et chaque bonus passif débloque un pouvoir.
 Trois cartes : l'open space, l'entrepôt et la chambre froide. Dans la chambre
 froide, le sol glisse et le froid vide ta batterie (barre bleue sous ta vie) :
@@ -38,6 +39,8 @@ Au bout d'une minute à terre, un joueur meurt pour le reste de la partie. Chaqu
 boss battu a une chance sur deux de donner une vie au groupe : elle ramène un
 mort, ou reste en réserve pour le prochain.
 Un boss arrive toutes les 3 vagues. Battez les cinq pour gagner la partie.
+Chaque carte a ses cinq boss, et chaque boss sa façon de se battre : la consigne
+s'affiche sous sa barre de vie.
 Les cercles rouges au sol annoncent une attaque : sortez-en vite.
 
 SON
@@ -49,9 +52,19 @@ IMAGE
 « Image auto », le jeu s'allège tout seul si l'ordinateur est trop lent.
 Chacun règle la sienne.
 
+DIFFICULTÉ
+« Stagiaire » pour découvrir, « CDI » pour la partie normale, « Heures sup non
+payées » pour les habitués. À plusieurs, elle vaut pour tout le monde.
+
+CLASSEMENT
+Le bouton « Classement » montre les meilleures parties, carte par carte, en solo
+et en équipe, avec la version du jeu. Elles sont gardées sur le PC de l'hôte dans
+%APPDATA%\OpenSpaceSurvivor\classement.json, donc remplacer le .exe ne les efface
+pas. Chaque PC qui héberge a son propre classement.
+
 CARTES
-Deux cartes au choix : l'open space et l'entrepôt. À plusieurs, elle se choisit
-dans le lobby et vaut pour tout le monde.
+Trois cartes au choix : l'open space, l'entrepôt et la chambre froide. À plusieurs,
+elle se choisit dans le lobby et vaut pour tout le monde.
 
 Quand une allée clignote, quitte-la : une course de chaises (open space) ou un
 transpalette (entrepôt) va passer et t'emporter contre le mur. À l'entrepôt, on

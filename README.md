@@ -14,7 +14,9 @@ Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En mu
 
 - **Déplacement :** ZQSD ou flèches. Les armes attaquent toutes seules. Échap ouvre le menu : pause en solo, vote de l'équipe pour quitter à plusieurs.
 - **Niveaux :** ramassez les post-it, puis choisissez une amélioration parmi trois.
-- **Pouvoirs ultimes :** au dernier niveau, chaque arme et chaque bonus passif débloque un pouvoir spécial.
+- **Pouvoirs ultimes :** au dernier niveau, chaque arme et chaque bonus passif débloque un pouvoir spécial. Chacun peut porter 4 armes et 4 bonus passifs.
+- **Difficulté :** Stagiaire, CDI ou Heures sup non payées.
+- **Classement :** les meilleures parties de chaque carte, en solo et en équipe, gardées sur le PC de l'hôte même quand le jeu est mis à jour.
 - **Entraide :** restez à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
 - **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
 - **Métiers :** choisissez parmi logistique, technicien SAV, support chef de projet, commercial, chef de projet et manager. Chacun a son pouvoir et son arme de départ.
@@ -24,7 +26,7 @@ Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En mu
 - **Événements surprises :** panne de Wi-Fi, coupure de courant, inventaire surprise, livraison express, exercice incendie et pause café.
 - **Son :** bruitages et musique créés par le jeu lui-même, avec volume réglable. La touche M coupe tout.
 - **Image :** en 3D, allégée automatiquement si l'ordinateur est trop lent. Le réglage est à côté du son, avec un mode 2D.
-- **But :** battre les cinq boss, un toutes les trois vagues.
+- **But :** battre les cinq boss de la carte, un toutes les trois vagues. Chaque carte a les siens, et chacun se bat autrement.
 - **Fin de partie :** un tableau compare les joueurs et décerne huit titres, comme « Employé du mois » ou « En télétravail ».
 
 ## Soutenir le jeu
@@ -49,7 +51,8 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `src/sim.js` | Règles du jeu : vagues, zombies, niveaux, boss |
 | `src/weapons.js` | Les 15 armes |
 | `src/upgrades.js` | Noms, textes et niveaux des armes et des bonus |
-| `src/bosses.js` | Les cinq boss |
+| `src/bosses.js` | Les boss de chaque carte |
+| `src/fights.js`, `src/fights-depot.js`, `src/fights-froid.js` | Leurs combats : open space, entrepôt, chambre froide |
 | `src/jobs.js` | Les six métiers |
 | `src/maps.js` | Les trois cartes |
 | `src/cold.js` | Règles de la chambre froide |
@@ -57,6 +60,8 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `src/traffic.js`, `src/belts.js`, `src/gags.js` | Ce qui bouge dans le décor : passages, convoyeurs, incidents |
 | `scripts/icon.js`, `assets/icon.ico` | L'icône du `.exe` |
 | `src/story.js`, `src/story-depot.js`, `src/story-cold.js` | Déroulé des introductions, une par carte |
+| `src/levels.js` | Niveaux de difficulté |
+| `src/records.js` | Classement et son fichier |
 | `src/awards.js` | Bilan de fin de partie et titres |
 | `src/shared.js` | Carte et réglages communs au serveur et au navigateur |
 | `src/room.js` | Joueurs connectés et messages |
@@ -67,6 +72,8 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.16 :** dix nouveaux boss. L'entrepôt et la chambre froide ont maintenant chacun leurs cinq boss, avec leurs combats et leurs phrases.
+- **0.15 :** cinq nouveaux bonus passifs (Équipement EPI, Rouleau XXL, Formation continue, Batterie longue durée, Esprit d'équipe) et quatre bonus au plus par joueur, trois niveaux de difficulté, classement des meilleures parties.
 - **0.14.2 :** introduction propre à la chambre froide.
 - **0.14.1 :** phrases des boss affichées en haut de l'écran.
 - **0.14 :** troisième carte, la chambre froide : sol verglacé, batteries à recharger, étiquettes géantes qui collent, portiques RFID, rupture de la chaîne du froid et imprimante thermique géante.

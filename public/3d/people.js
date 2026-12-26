@@ -1,5 +1,6 @@
 // Les figurines : employés, zombies et boss. Un personnage = un corps et quatre membres qui pivotent.
 import { Kit } from './kit.js';
+import { chief } from './chiefs.js';
 import { DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, BONE, COPY, GUARD, GHOST } from '../../src/shared.js';
 
 const HAIR = ['#5b3a26', '#5b3a26', '#6b3f22', '#1f1a18', '#2c2622', '#a9adb4'];
@@ -7,7 +8,7 @@ const HAIR = ['#5b3a26', '#5b3a26', '#6b3f22', '#1f1a18', '#2c2622', '#a9adb4'];
 export const JOINTS = { body: [0, 0, 0], legL: [-0.15, 0.46, 0], legR: [0.15, 0.46, 0], armL: [-0.36, 1.05, 0], armR: [0.36, 1.05, 0] };
 
 // o : body, skin, hair, zombie. Renvoie les pièces, et la tête pour y poser des accessoires.
-function figure({ body, skin, hair, zombie, pants = zombie ? '#3f4450' : '#2b3a5c', torn = zombie, tie = true, smile = true }) {
+export function figure({ body, skin, hair, zombie, pants = zombie ? '#3f4450' : '#2b3a5c', torn = zombie, tie = true, smile = true }) {
   const f = { body: new Kit(), legL: new Kit(), legR: new Kit(), armL: new Kit(), armR: new Kit() }, b = f.body;
   for (const k of [f.legL, f.legR]) k.pill(0.115, 0.2, pants, 0, -0.2, 0).soft(0.23, 0.14, 0.34, '#1a1c24', 0, -0.4, 0.05, 0.05);
   for (const k of [f.armL, f.armR]) k.pill(0.095, 0.3, body, 0, -0.2, 0).ball(0.11, skin, 0, -0.45, 0);
@@ -28,8 +29,8 @@ function figure({ body, skin, hair, zombie, pants = zombie ? '#3f4450' : '#2b3a5
   });
   return f;
 }
-const helmet = (h, c, brim, tilt = 0) => h.at(0, 0, 0, k => k.dome(0.47, c, 0, 0.09, 0, 1.5).tube(0.53, 0.53, 0.045, brim, 0, 0.12, 0.05).soft(0.13, 0.12, 0.72, brim, 0, 0.53, 0, 0.05), [0, 0, tilt]);
-function vest(b, c, strip, tie = true) {
+export const helmet = (h, c, brim, tilt = 0) => h.at(0, 0, 0, k => k.dome(0.47, c, 0, 0.09, 0, 1.5).tube(0.53, 0.53, 0.045, brim, 0, 0.12, 0.05).soft(0.13, 0.12, 0.72, brim, 0, 0.53, 0, 0.05), [0, 0, tilt]);
+export function vest(b, c, strip, tie = true) {
   b.tube(0.35, 0.375, 0.46, c, 0, 0.84, 0, { scale: [1, 1, 0.82] }).tube(0.378, 0.382, 0.08, strip, 0, 0.76, 0, { scale: [1, 1, 0.83] });
   if (tie) b.soft(0.17, 0.4, 0.05, '#ffffff', 0, 0.9, 0.29, 0.02).soft(0.085, 0.36, 0.05, '#d23b2d', 0, 0.9, 0.31, 0.02);
   else b.box(0.03, 0.46, 0.03, '#20262b', 0, 0.84, 0.3).box(0.15, 0.11, 0.03, '#ffffff', 0.15, 0.95, 0.285); // fermeture et badge
@@ -209,6 +210,7 @@ function fiveS(k, out = 0.21) {
 export function boss(n) {
   if (n === 5) return grizzly();
   if (n === 6) return yeti();
+  if (n > 6) return chief(n);
   const f = figure({ zombie: true, torn: false, body: ['#e0ac18', '#31508f', '#66733f', '#357b88', '#332a45'][n], skin: ['#9cc06f', '#a9c79a', '#c2c79c', '#93c3b4', '#a99bc4'][n], hair: ['#5a4a2a', '#22262e', '#4a3a2c', '#e6e6e6', null][n], pants: '#2b2e3a' }), b = f.body;
   const quack = (k, x, y, z, s) => k.at(x, y, z, d => { const c = '#ffd21f'; d.ball(0.36, c, 0, 0.3, 0, { scale: [0.95, 0.78, 1.2] }).ball(0.24, c, 0, 0.66, 0.24).cone(0.1, 0.22, '#ff8a1f', 0, 0.62, 0.53, { rot: [1.57, 0, 0] }); for (const u of [-1, 1]) d.ball(0.04, '#20242c', u * 0.11, 0.73, 0.43); }, undefined, s);
   // Les zombies tendent les bras devant eux : dans ce repère, posé sur la main, le haut est vraiment le haut et l'objet reste droit.

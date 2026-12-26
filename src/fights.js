@@ -4,9 +4,16 @@ import { PLAYER, WORLD, ZOMBIES, BONE, COPY, GUARD, GHOST, FIRST_BOSS, clamp } f
 import { RARE, YETI, RARES } from './bosses.js';
 import { YETI_ATTACKS, yetiActs, yetiSoak, stepYeti, yetiView } from './yeti.js';
 import { safeArea, inFire } from './events.js';
+import { alone, count, spread, near, clear, thingView } from './fight-kit.js';
+import { DEPOT } from './fights-depot.js';
+import { FROID } from './fights-froid.js';
+import { TIP } from './tips.js';
+export { TIP, TIPS } from './tips.js';
 
-// Seul, on a plus de temps et moins d'adversaires. n : joueurs encore en vie.
-const alone = (n, solo, team) => n === 1 ? solo : team;
+// Les boss de l'entrepôt et de la chambre froide : chacun a son combat, dans fights-depot.js et fights-froid.js.
+export const FIGHTS = { ...DEPOT, ...FROID };
+const HURT = 2; // dégâts multipliés quand un boss est assommé
+
 export const MEETING = { r: 215, loss: 0.4, time: n => alone(n, 7, 5.5) };
 export const BONES = { r: 20, max: n => Math.min(9, 3 + n), wait: n => alone(n, 6, 4), chew: n => alone(n, 4, 3), heal: n => alone(n, 0.03, 0.045), total: 0.3, blast: 48 };
 export const HOLO = { copies: 3, ring: 260, hide: 1.4, last: 11, fuse: 0.8, blast: 115, dmg: 20 };
@@ -24,20 +31,14 @@ export const TASKS = [
   { text: 'Réunion : 0,25 h', box: 'Réunion', on: 'bleue', color: '#3b8bff' }, { text: 'Support : 1,5 h', box: 'Support', on: 'orange', color: '#ff9430' },
   { text: 'Trajet : 2 h', box: 'Trajet', on: 'verte', color: '#2fbf71' }, { text: 'Mails : 0,75 h', box: 'Mails', on: 'rose', color: '#ff5aa5' },
 ];
-// Consignes affichées sous la vie du boss. Leur numéro est envoyé aux joueurs.
-export const TIP = { none: 0, meeting: 1, bones: 2, chew: 3, holo: 4, nap: 5, shield: 6, ghosts: 7, area: 8, friday: 9, hours: 10, angry: 11, tags: 12, wind: 13, slide: 14, dazed: 15, melt: 16 };
-export const TIPS = ['', 'Entrez dans le cercle avant la fin !', 'Cassez ses os avant qu\'il les ronge !', 'Il ronge un os et reprend de la vie : cassez-le !', 'Trouvez le vrai : son café fume. Les copies explosent !', 'Il dort : dégâts doublés, profitez-en !', 'Éliminez ses gardes du corps : ils tiennent son bouclier.', 'Il appelle les fantômes des autres boss !', 'La salle se referme : restez dans le cercle !', 'Vendredi, il est absent : esquivez ses messages !', 'Déclarez vos heures ! Courez sur la case de votre tâche.', 'Semaine incomplète : il charge tout le monde !',
-  'Trois étiquettes sur toi et tu gèles : esquive !', 'Blizzard ! Abrite-toi derrière un rack !', 'Il va glisser : attire-le contre un rack !', 'Assommé ! Dégâts doublés, profitez-en !', "La chaleur de l'imprimante le fait fondre : frappez !"];
 // Attaques propres à chaque fantôme, dans l'ordre des boss.
 const HAUNT = [[['ducks', 3], ['fan', 1.8]], [['dash', 1.6]], [['fan', 1.4], ['ring', 2]], [['blink', 1], ['ring', 1.8]]];
 
 const minions = [BONE, COPY, GUARD, GHOST];
-const count = (g, type) => g.zombies.reduce((n, z) => n + (z.type === type && z.hp > 0 ? 1 : 0), 0);
-const spread = (n, i, start = 0) => start + i * Math.PI * 2 / n;
-
 export function openFight(g) {
   const b = g.boss, n = b.type - FIRST_BOSS;
   g.fight = { n, phase: 1, meeting: null, healed: 0, nap: 0, holo: 0, ghost: 0, next: 0, area: null, hours: null, missing: 0, late: 0, angry: 0, week: 1, clock: 0, away: null, wind: null, daze: 0, melt: 0 };
+  FIGHTS[n]?.open(g.fight, g, b);
   if (n === 4) {
     for (let i = 0, k = LAST.guards(g.team); i < k; i++) g.add(GUARD, near(g, b, 80, spread(k, i)));
     b.shield = true;
@@ -46,24 +47,14 @@ export function openFight(g) {
 // Le boss est battu : ses os, ses copies, ses gardes et ses fantômes disparaissent avec lui.
 export function closeFight(g) {
   for (const z of g.zombies) if (minions.includes(z.type)) z.hp = 0;
+  FIGHTS[g.fight?.n]?.close?.(g, g.fight);
+  for (const p of g.players.values()) { p.windy = false; p.held = 0; }
   g.fight = null;
-}
-
-function near(g, o, d, a) {
-  const at = { x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d };
-  g.move(at, 0, 0, 40);
-  return at;
-}
-const free = (g, x, y, r) => x > r && y > r && x < WORLD.w - r && y < WORLD.h - r && g.obstacles.every(f => Math.hypot(x - clamp(x, f.x, f.x + f.w), y - clamp(y, f.y, f.y + f.h)) >= r);
-// Point libre le plus proche d'un endroit voulu, en s'éloignant peu à peu.
-function clear(g, x, y, r) {
-  for (let i = 0; i < 90; i++) { const a = i * 2.4 + g.random(), d = i * 6, u = clamp(x + Math.cos(a) * d, r + 1, WORLD.w - r - 1), v = clamp(y + Math.sin(a) * d, r + 1, WORLD.h - r - 1); if (free(g, u, v, r)) return { x: u, y: v }; }
-  const at = { x, y }; g.move(at, 0, 0, r); return at;
 }
 
 // Attaques spéciales, appelées par bossActs. p : le joueur le plus proche.
 export const SPECIAL = {
-  ...YETI_ATTACKS,
+  ...YETI_ATTACKS, ...Object.assign({}, ...Object.values(FIGHTS).map(k => k.attacks)),
   // Une réunion à mi-chemin de l'équipe : dehors à la fin, on perd beaucoup de vie ; dedans, il fonce dans le tas.
   meeting(g, z) {
     const up = [...g.players.values()].filter(p => p.alive), a = g.random() * Math.PI * 2, d = 260;
@@ -106,12 +97,14 @@ export function plant(g, q) {
 }
 
 // Avant les attaques d'un boss. Renvoie true s'il ne se déplace pas tout seul, false s'il marche sans attaquer, undefined sinon.
-export function fightActs(g, z, dt) {
+export function fightActs(g, z, dt, p) {
   const f = g.fight, n = g.team;
   if (z.type === COPY) return !(g.time > z.ready);
   if (z.type === GHOST && (z.left -= dt) <= 0) { z.hp = 0; g.rings.push([Math.round(z.x), Math.round(z.y), 60, 1]); return true; }
   if (!f || z !== g.boss) return undefined;
   if (f.n === YETI) return yetiActs(g, f, z, dt);
+  const own = FIGHTS[f.n];
+  if (own && f.daze > 0) { f.daze -= dt; return true; }
   if (f.nap > 0) { f.nap -= dt; return true; }
   if (f.holo > 0) { // le temps de l'illusion, le vrai se comporte comme ses copies
     f.holo -= dt;
@@ -119,6 +112,7 @@ export function fightActs(g, z, dt) {
     if (f.holo <= 0) { for (const o of g.zombies) if (o.type === COPY) o.hp = 0; z.next = 1; }
     return !(g.time > z.ready);
   }
+  if (own) return own.acts?.(g, f, z, dt, p);
   if (f.n === 2 && !(z.warn > 0 || z.dash > 0)) {
     // Il va ronger l'os le plus proche, une fois celui-ci planté depuis assez longtemps.
     if (!(z.goal?.hp > 0)) { z.goal = null; z.chew = 0; let best = Infinity; for (const o of g.zombies) if (o.type === BONE && o.hp > 0 && o.age > BONES.wait(n)) { const d = Math.hypot(o.x - z.x, o.y - z.y); if (d < best) { best = d; z.goal = o; } } z.hunt = 0; }
@@ -138,7 +132,8 @@ export function fightActs(g, z, dt) {
 }
 // L'attaque suivante d'un boss : [nom, délai].
 export function nextAttack(g, z) {
-  const f = g.fight, list = z.type === GHOST ? HAUNT[z.s] : f && z === g.boss ? (f.meeting ? [['dash', 1.1]] : f.angry > 0 ? [['dash', 0.7]] : ZOMBIES[z.type].phases?.[f.phase - 1]) : null;
+  const f = g.fight, only = z === g.boss && FIGHTS[f?.n]?.next?.(f); if (only) return only;
+  const list = z.type === GHOST ? HAUNT[z.s] : f && z === g.boss ? (f.meeting ? [['dash', 1.1]] : f.angry > 0 ? [['dash', 0.7]] : ZOMBIES[z.type].phases?.[f.phase - 1]) : null;
   const l = list ?? ZOMBIES[z.type].attacks;
   return l[z.step++ % l.length];
 }
@@ -151,6 +146,8 @@ export function soak(g, z, loss) {
   }
   const f = g.fight;
   if (!f || z !== g.boss) return loss;
+  const own = FIGHTS[f.n]; if (own && f.daze > 0) loss *= HURT;
+  if (own) return f.holo > 0 && !(g.time > z.ready) ? 0 : own.soak?.(f, loss) ?? loss;
   if (f.n === 3) return f.holo > 0 && !(g.time > z.ready) ? 0 : loss * (f.nap > 0 ? NAP.harm : 1);
   if (f.n === YETI) return yetiSoak(f, loss);
   if (f.n !== 4) return loss;
@@ -171,6 +168,7 @@ export function stepFight(g, alive, dt) {
     const m = f.meeting; f.meeting = null; g.rings.push([Math.round(m.x), Math.round(m.y), MEETING.r, 5]);
     for (const p of alive) if (p.alive && Math.hypot(p.x - m.x, p.y - m.y) > MEETING.r) { g.lose(p, p.maxHp * MEETING.loss); g.fx.push(['a', Math.round(p.x), Math.round(p.y)]); }
   }
+  FIGHTS[f.n]?.step?.(g, f, b, alive, dt);
   if (f.n === 3) fourDays(g, f, b, alive, dt);
   if (f.n === 4) lastFight(g, f, b, alive, dt);
   if (f.n === RARE) timesheet(g, f, b, alive, dt);
@@ -249,16 +247,18 @@ function lastFight(g, f, b, alive, dt) {
 export function fightView(g) {
   const f = g.fight, b = g.boss; if (!f || !b) return undefined;
   const m = f.meeting, a = f.area, r = Math.round;
+  const own = FIGHTS[f.n]; if (own) return [f.daze > 0 ? f.n === 15 ? TIP.hot : TIP.dazed : own.tip?.(f, b) ?? 0, Math.max(0, Math.ceil(own.left?.(f) ?? 0)), 0, 0, 0, 0, [r(((own.scale?.(f) ?? 1) - 1) * 100), 0, r((own.melt?.(f) ?? 0) * 100)], (own.things?.(g, f, b) ?? []).map(thingView), own.duty?.(f, g) || 0];
   const bones = f.n === 2 && count(g, BONE);
   const tip = f.n === YETI ? (f.wind ? TIP.wind : f.daze > 0 ? TIP.dazed : b.warn > 0 || b.dash > 0 ? TIP.slide : f.melt > 0.25 ? TIP.melt : TIP.tags) : f.hours ? TIP.hours : f.angry > 0 ? TIP.angry : f.away ? TIP.friday : m ? TIP.meeting : f.n === 2 && b.chew > 0 ? TIP.chew : bones ? TIP.bones : f.holo > 0 ? TIP.holo : f.nap > 0 ? TIP.nap : f.n === 4 ? (f.phase === 1 ? (b.shield ? TIP.shield : 0) : f.phase === 2 ? TIP.ghosts : TIP.area) : 0;
   return [tip, Math.max(0, Math.ceil(m?.left ?? f.hours?.left ?? (tip === TIP.nap ? f.nap : f.away ? WEEK.off - f.clock : 0))), m ? [r(m.x), r(m.y), MEETING.r, r(m.left / m.total * 1000) / 1000] : 0, a ? [r(a.x), r(a.y), a.r, r(a.k * 10000) / 10000] : 0, f.n === 3 ? [f.away ? 4 : Math.min(3, (f.clock / WEEK.day) | 0), f.week, f.away ? 1 : 0, r(f.away?.x ?? 0), r(f.away?.y ?? 0)] : 0,
     f.hours ? [r(f.hours.left / f.hours.total * 1000) / 1000, f.hours.boxes.map(q => [r(q.x), r(q.y)]), [...f.hours.who]] : 0, f.n === YETI ? yetiView(f) : 0];
 }
-// État d'un boss pour son dessin : 5 il dort, 6 bouclier, 7 il ronge, 8 il apparaît, 9 il est furieux, 12 il est assommé, 13 il souffle, 14 il glisse.
+// État d'un boss pour son dessin : 5 il dort, 6 bouclier, 7 il ronge, 8 il apparaît, 9 il est furieux, 12 il est assommé, 13 il souffle, 14 il glisse ou charge, 15 il parle à la radio, 16 il aspire, 17 il s'affaire.
 export function mood(g, z) {
   const f = g.fight;
   if (z.type === COPY) return g.time > z.ready ? 0 : 8;
   if (!f || z !== g.boss) return 0;
+  const own = FIGHTS[f.n]; if (own) return f.daze > 0 ? 12 : f.holo > 0 && !(g.time > z.ready) ? 8 : own.mood?.(f, z) ?? 0;
   if (f.n === YETI) return f.daze > 0 ? 12 : f.wind ? 13 : z.dash > 0 ? 14 : 0;
   return f.angry > 0 ? 9 : f.nap > 0 ? 5 : z.shield ? 6 : z.chew > 0 ? 7 : f.holo > 0 && !(g.time > z.ready) ? 8 : 0;
 }

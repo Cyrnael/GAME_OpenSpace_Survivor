@@ -4,6 +4,7 @@ import { PLAYER, WORLD, ZOMBIES, TEMP, GIANT, clamp, moveCircle } from './shared
 import { BELT, crates, carry } from './belts.js';
 import { MAPS, GAPS, DOCKS, COLD } from './maps.js';
 import { grip, warm, heldFast } from './cold.js';
+import { slick, QUEEN } from './fights-froid.js';
 
 export const GAG = { copier: 0, coffee: 1, belt: 2, rack: 3, lorry: 4, wrapper: 5, duck: 6 };
 // warn : secondes d'avertissement ; last : durée ; on : meuble concerné ; often : une ou deux fois par partie.
@@ -38,9 +39,9 @@ export const wrapped = (g, p) => p.wrap > g.time;
 
 // Vitesse d'un joueur : sur les feuilles, on garde son élan au lieu de s'arrêter ou de tourner net. Dans le film, on ne bouge plus.
 export function glide(g, p, vx, vy, dt) {
-  if (wrapped(g, p)) vx = vy = 0;
+  if (wrapped(g, p) || p.held > g.time) vx = vy = 0;
   if (g.map === COLD && heldFast(g, p)) p.vx = p.vy = vx = vy = 0;
-  const k = g.map === COLD ? 1 - Math.exp(-grip(p, warm(g)) * dt) : slips(g, p) ? Math.min(1, GRIP * dt) : 1;
+  const k = g.map === COLD ? 1 - Math.exp(-(slick(g, p) ? QUEEN.grip : grip(p, warm(g))) * dt) : slips(g, p) ? Math.min(1, GRIP * dt) : 1;
   p.vx = (p.vx ?? 0) + (vx - (p.vx ?? 0)) * k; p.vy = (p.vy ?? 0) + (vy - (p.vy ?? 0)) * k;
   return [p.vx * dt, p.vy * dt];
 }
@@ -70,6 +71,13 @@ function begin(g, alive, kind) {
     const f = spots[(g.random() * spots.length) | 0]; q.x = f.x + f.w / 2; q.y = f.y + f.h / 2; q.box = f;
   }
   return q;
+}
+
+// Le Cariste fou accroche un rack : même chute que d'habitude, s'il n'y a pas déjà une surprise en cours.
+export function openRack(g) {
+  if (g.gag) return false;
+  g.gag = begin(g, [...g.players.values()].filter(p => p.alive), GAG.rack) ?? null;
+  return !!g.gag;
 }
 
 const START = {

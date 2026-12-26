@@ -1,6 +1,7 @@
 // Objets posés ou lancés pendant la partie : armes, projectiles, bonus et événements.
 import { Kit } from './kit.js';
 import { mug, COLD_TAG } from './people.js';
+import { word, bars, fish, expired } from './chiefs.js';
 
 const quack = (k, s = 1) => k.at(0, 0, 0, d => { const c = '#ffd21f'; d.ball(0.36, c, 0, 0.3, 0, { scale: [0.95, 0.78, 1.2] }).ball(0.24, c, 0, 0.66, 0.24).cone(0.1, 0.22, '#ff8a1f', 0, 0.62, 0.53, { rot: [1.57, 0, 0] }); for (const u of [-1, 1]) d.ball(0.04, '#20242c', u * 0.11, 0.73, 0.43); }, undefined, s);
 const carton = (k, w, h, d) => k.box(w, h, d, '#b98549', 0, h / 2, 0).box(0.12, h + 0.01, d + 0.01, '#e8cf9c', 0, h / 2, 0).box(w * 0.28, h * 0.32, 0.02, '#ffffff', w * 0.27, h * 0.4, d / 2 + 0.005);
@@ -11,7 +12,28 @@ function portal(k, c, glow = true) {
   k.soft(0.5, 0.42, 4.34, '#eef3f7', 0, 3, 0, 0.1).box(0.52, 0.12, 3.6, c, 0, 3, 0, { glow }); for (const u of [-1, 1]) for (let i = 0; i < 3; i++) k.ring(0.12 + i * 0.13, 0.025, glow ? '#ffffff' : '#8b979e', u * 0.27, 2.86, 0, { arc: 1.9, rot: [0, 1.57, 0.62], glow }); k.box(0.2, 0.06, 3.7, c, 0, 3.22, 0, { glow }).blob(0.4, 8, '#ffffff', 0, 3.16, -1.75, { scale: [0.7, 0.35, 0.9] }).blob(0.4, 8, '#ffffff', 0, 3.16, 1.6, { scale: [0.7, 0.35, 1.1] });
 }
 
+// Radiateur électrique sur roulettes : deux résistances rouges quand il chauffe.
+function heater(k, on) {
+  k.soft(1.5, 0.95, 0.34, '#f1f4f6', 0, 0.72, 0, 0.08).box(1.26, 0.62, 0.03, on ? '#3a1410' : '#2a3036', 0, 0.76, 0.17); for (const s of [-1, 1]) k.box(0.12, 0.1, 0.62, '#59646e', s * 0.52, 0.2, 0).ball(0.08, '#20262b', s * 0.52, 0.09, 0.26).ball(0.08, '#20262b', s * 0.52, 0.09, -0.26);
+  for (const y of [0.6, 0.76, 0.92]) k.tube(0.045, 0.045, 1.16, on ? '#ff4a20' : '#8f7a72', 0, y, 0.2, { rot: [0, 0, 1.57], glow: on }); for (let i = 0; i < 9; i++) k.box(0.022, 0.62, 0.02, '#c3ccd1', -0.56 + i * 0.14, 0.76, 0.25);
+  k.box(0.14, 0.08, 0.04, on ? '#5fe08f' : '#d8302a', 0.55, 1.12, 0.17, { glow: true }).tube(0.03, 0.03, 0.5, '#20262b', on ? -0.95 : -0.98, 0.06, 0.3, { rot: [1.57, 0.5, 0] });
+  if (!on) k.box(0.2, 0.14, 0.14, '#20262b', -1.1, 0.08, 0.6).box(0.03, 0.03, 0.14, '#c3ccd1', -1.05, 0.08, 0.72).box(0.03, 0.03, 0.14, '#c3ccd1', -1.15, 0.08, 0.72);
+}
 export const PROPS = {
+  // --- Combats de boss de l'entrepôt et de la chambre froide
+  order: k => k.box(0.95, 0.68, 0.8, '#ffffff', 0, 0.34, 0).box(0.14, 0.69, 0.81, '#d8d2c4', 0, 0.34, 0).box(0.3, 0.22, 0.03, '#f7f7f7', 0.27, 0.32, 0.4),
+  panel: k => { k.soft(1.7, 1.15, 0.1, '#ffffff', 0, 0, 0, 0.04); bars(k, 0, 0.06, 0.065, 1.3, 0.72); bars(k, 0, 0.06, -0.065, 1.3, 0.72, [0, Math.PI, 0]); },
+  badger: k => { k.tube(0.32, 0.4, 0.12, '#20262b', 0, 0.06, 0).tube(0.09, 0.09, 1.1, '#59646e', 0, 0.6, 0).soft(0.7, 0.9, 0.24, '#20262b', 0, 1.4, 0, 0.07).box(0.54, 0.34, 0.03, '#7fe06a', 0, 1.6, 0.13, { glow: true }).box(0.5, 0.26, 0.05, '#ffd21f', 0, 1.2, 0.12); word(k, 'BADGE', 0, 1.6, 0.155, 0.12, '#14321a'); },
+  heater: k => heater(k, true), heaterOff: k => heater(k, false),
+  chest: k => { k.soft(1.9, 0.9, 1, '#f4f8fb', 0, 0.5, 0, 0.07).box(1.7, 0.1, 0.8, '#7fd0f0', 0, 0.93, 0).box(1.92, 0.12, 1.02, '#4d8fc0', 0, 0.62, 0).at(0, 1.35, -0.55, q => q.soft(1.9, 0.12, 1, '#dfeaf2', 0, 0, 0, 0.04), [-1.25, 0, 0]); for (const x of [-0.5, 0.1, 0.55]) k.at(x, 1, 0, q => fish(q, 0.6, x > 0.3 ? '#e58b72' : '#7fc3e0'), [0, 0.5, 1.1 + x]); },
+  tape: k => { for (let i = 0; i < 10; i++) k.box(0.36, 0.15, 0.03, i % 2 ? '#20262b' : '#ffd21f', Math.sin(i * 0.6283) * 0.55, 0, Math.cos(i * 0.6283) * 0.55, { rot: [0, i * 0.6283, 0] }); },
+  expired: k => { expired(k, 1.25); },
+  shot8: k => k.at(0, -0.22, 0, q => carton(q, 0.55, 0.42, 0.5)),
+  shot9: k => { k.soft(0.5, 0.68, 0.06, '#ffffff', 0, 0, 0, 0.03).box(0.5, 0.17, 0.07, '#d8302a', 0, 0.24, 0).ball(0.12, '#8fae78', 0, 0.02, 0.05).box(0.32, 0.05, 0.08, '#59646e', 0, -0.2, 0); },
+  shot10: k => { for (let i = 0; i < 4; i++) k.box(0.95, 0.08, 0.17, '#c69a62', 0, 0.08, -0.33 + i * 0.22); for (const s of [-1, 0, 1]) k.box(0.13, 0.13, 0.85, '#a87c45', s * 0.38, -0.03, 0); },
+  shot11: k => k.at(0, 0, 0, q => fish(q, 0.95), [0, -Math.PI / 2, 0]),
+  shot12: k => k.cone(0.2, 0.8, '#c9f1ff', 0, 0, 0.15, { rot: [1.57, 0, 0], glow: true }).cone(0.2, 0.3, '#8fdcf5', 0, 0, -0.38, { rot: [-1.57, 0, 0], glow: true }),
+  shot13: k => { for (const a of [0, Math.PI]) k.at(0, 0, 0, q => expired(q, 0.72), [0, a, 0]); },
   // --- Projectiles et petits objets, tournés vers +z
   label: k => { k.soft(0.36, 0.05, 0.56, '#ffffff', 0, 0, 0, 0.02); for (let i = 0; i < 5; i++) k.box(0.24, 0.055, 0.025 + i % 2 * 0.03, '#14181b', 0, 0, -0.18 + i * 0.085); },
   plane: k => { for (const s of [-1, 1]) k.box(0.42, 0.025, 0.85, s > 0 ? '#ffffff' : '#dbe7f0', s * 0.2, 0.03, 0, { rot: [0, s * 0.42, -s * 0.12] }); k.box(0.04, 0.2, 0.85, '#b9ccd8', 0, -0.06, 0); },

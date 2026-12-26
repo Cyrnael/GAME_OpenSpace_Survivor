@@ -1,9 +1,10 @@
 // Règles du jeu. Ce fichier ne connaît ni le réseau ni l'affichage.
 import { WORLD, PLAYER, ZOMBIES, ORBIT, DUCK, PALLET, DEADZONE, FIVES, GIANT, BONE, COPY, GHOST, FIRST_BOSS, moveCircle, clamp } from './shared.js';
-import { BOSSES, BOSS_EVERY, FINAL, RARE, YETI, RARES } from './bosses.js';
+import { BOSSES, BOSS_EVERY, FINAL, RARE, YETI, RARES, ORDER, lastBoss } from './bosses.js';
 import { fire, moveDevices, moveBullets, deviceView } from './weapons.js';
-import { UPGRADES, UP, MAX_WEAPONS, isUltimate } from './upgrades.js';
+import { UPGRADES, UP, MAX_WEAPONS, MAX_PASSIVES, isUltimate } from './upgrades.js';
 import { JOBS, AURA } from './jobs.js';
+import { LEVELS, CDI } from './levels.js';
 import { MAPS, solids } from './maps.js';
 import { newCold, openCold, stepCold, coldView, coldPlayer, heldFast, lured, scorch, tag, ICE } from './cold.js';
 import { STATS, noStats } from './awards.js';
@@ -12,6 +13,8 @@ import { planGags, stepGags, stepBelts, glide, slips, wrapped, gagView } from '.
 import { openDice, stepDice, diceView } from './dice.js';
 import { BELT } from './belts.js';
 import { SPECIAL, openFight, closeFight, stepFight, fightActs, nextAttack, fightView, mood, soak, plant, bump, rareWave, HOURS } from './fights.js';
+import { HELD } from './fight-kit.js';
+import { labelBlast, slick } from './fights-froid.js';
 import { EVENT, DRILL, running, refuge, inFire, firstDelay, stepEvents, onGuard, eventView } from './events.js';
 
 const WEAPON_KEYS = UPGRADES.filter(u => u.weapon).map(u => u.key);
@@ -34,6 +37,8 @@ const FLOCK = n => 7 + 4 * n;
 const TRAP = { every: 4.5, max: 24, life: 14, near: 42, r: 80, dmg: 16, fuse: 0.6 };
 // Pouvoirs des bonus passifs au maximum : élan après un coup, part de vie rendue par seconde, coup triplé, aimant.
 const RUSH = { time: 3, speed: 1.3 }, REGEN = 0.01, CRIT = { chance: 0.1, times: 3 }, MAGNET = 30;
+// Équipement EPI : part des dégâts en moins ; Formation : expérience en plus ; Esprit d'équipe : vitesse, protection, et vie rendue en solo.
+const EPI = 0.08, TRAINING = 0.1, SPIRIT = { speed: 0.3, safe: 5, solo: [0.4, 0.7, 1] };
 const SPEECH = 4.5; // le choix d'une amélioration attend que la phrase du boss soit lue
 const LINE = 6; // écart entre deux 5S, en points de la trace laissée par le premier
 const PICK_TIME = 15, MAX_GEMS = 200;
@@ -55,6 +60,7 @@ export class Game {
   constructor(random = Math.random, map = 0) {
     this.random = random;
     this.map = map; // numéro dans MAPS
+    this.hard = CDI; // numéro dans LEVELS
     this.players = new Map();
     this.phase = 'lobby'; // lobby | play | over
     this.nextId = 1;
@@ -75,6 +81,7 @@ export class Game {
   }
 
   get obstacles() { return solids(this.map, this.fallen); }
+  get rules() { return LEVELS[this.hard]; }
   // Une allée est barrée par un rack tombé : [allée, rack].
   block(f) { this.fallen.push(f); this.shut = cells(this.obstacles); this.flowIn = 0; }
   get bones() { return this.fight ? this.zombies.filter(z => z.type === BONE && z.hp > 0) : []; }
@@ -107,7 +114,7 @@ export class Game {
 
   reset(p) {
     p.up = new Array(UPGRADES.length).fill(0); p.up[UP[JOBS[p.job].weapon]] = JOBS[p.job].level ?? 1;
-    p.cd = {}; p.again = {}; p.beams = []; p.rush = p.magnet = p.deep = 0; p.fast = p.free = false; p.boost = 1; p.jam = false; p.wrap = p.wrapRest = 0; p.gold = null; p.cold = newCold(); p.windy = false; p.vx = p.vy = 0; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
+    p.cd = {}; p.again = {}; p.beams = []; p.rush = p.magnet = p.deep = 0; p.fast = p.free = false; p.boost = 1; p.guard = 0; p.second = false; p.jam = false; p.wrap = p.wrapRest = 0; p.gold = null; p.cold = newCold(); p.windy = false; p.held = 0; p.heldAs = 0; p.frost = 0; p.vx = p.vy = 0; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
     this.place(p);
   }
 
@@ -139,7 +146,7 @@ export class Game {
     this.toSpawn = Math.round((8 + 5 * this.wave) * (0.45 + 0.55 * this.team));
     if (this.wave === 4) this.rareAt = rareWave(this.random, this.map);
     const n = this.wave / BOSS_EVERY - 1;
-    this.bossDue = Number.isInteger(n) && n <= FINAL ? n : this.wave === this.rareAt ? RARES[this.map] : -1;
+    this.bossDue = Number.isInteger(n) && n <= FINAL ? ORDER[this.map][n] : this.wave === this.rareAt ? RARES[this.map] : -1;
     if (this.bossDue >= 0) this.toSpawn = Math.ceil(this.toSpawn / 2);
     this.spawnGap = SPAWN_TIME / this.toSpawn;
     this.spawnIn = 0;
@@ -168,7 +175,7 @@ export class Game {
     if (!alive.length) {
       // Plus personne debout : une vie de réserve peut encore sauver la partie.
       const p = [...this.players.values()].sort((a, b) => a.dead - b.dead)[0];
-      if (this.lives > 0) this.useLife(p); else this.phase = 'over';
+      if (this.players.size === 1 && p.up[UP.spirit] && !p.second) this.riseAlone(p); else if (this.lives > 0) this.useLife(p); else this.phase = 'over';
       return;
     }
 
@@ -189,7 +196,7 @@ export class Game {
     if (this.flowIn <= 0) { this.flowIn = 0.2; this.flow(alive); }
     this.motivate(alive);
     this.perks(alive, dt);
-    fire(this, this.cold ? alive.filter(p => !(p.cold.ice > 0)) : alive, dt);
+    fire(this, alive.filter(p => !(p.cold.ice > 0 || p.held > this.time && p.heldAs === HELD.eaten)), dt);
     this.coin(alive, dt);
     this.moveZombies(alive, dt);
     stepFight(this, alive, dt);
@@ -260,7 +267,7 @@ export class Game {
 
   add(type, at) {
     if (this.zombies.length >= MAX_ZOMBIES) return;
-    const hp = ZOMBIES[type].hp * (1 + 0.1 * (this.wave - 1) + LATE.zombie * (this.wave - 1) ** 2) * HEALTH[this.team - 1];
+    const hp = ZOMBIES[type].hp * (1 + 0.1 * (this.wave - 1) + LATE.zombie * (this.wave - 1) ** 2) * HEALTH[this.team - 1] * this.rules.health;
     const z = { id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0 };
     this.zombies.push(z);
     return z;
@@ -268,10 +275,10 @@ export class Game {
 
   // --- Boss ------------------------------------------------------------------
   spawnBoss(alive) {
-    const n = this.bossDue, type = FIRST_BOSS + n, at = this.edge(alive, 60);
+    const n = this.bossDue, type = FIRST_BOSS + n, at = this.edge(alive, 60), rank = ORDER[this.map].indexOf(n);
     // Un boss rare n'a pas de rang : sa vie se situe entre celles des boss d'avant et d'après.
-    const k = clamp(this.wave / BOSS_EVERY - 1, 0, FINAL), low = k | 0, base = n > FINAL ? BOSSES[low].hp + (BOSSES[Math.min(FINAL, low + 1)].hp - BOSSES[low].hp) * (k - low) : BOSSES[n].hp;
-    const hp = base * (0.35 + 0.65 * this.team) * HEALTH[this.team - 1] * (1 + LATE.boss * (n > FINAL ? k : n));
+    const k = clamp(this.wave / BOSS_EVERY - 1, 0, FINAL), low = k | 0, life = i => BOSSES[ORDER[this.map][i]].hp, base = rank < 0 ? life(low) + (life(Math.min(FINAL, low + 1)) - life(low)) * (k - low) : BOSSES[n].hp;
+    const hp = base * (0.35 + 0.65 * this.team) * HEALTH[this.team - 1] * this.rules.health * (1 + LATE.boss * (rank < 0 ? k : rank));
     this.boss = { id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0, next: 3, step: 0, warn: 0, dash: 0 };
     this.zombies.push(this.boss);
     this.bossDue = -1; this.hush = this.time + SPEECH;
@@ -285,7 +292,7 @@ export class Game {
   }
 
   bossDown() {
-    const b = this.boss, last = b.type === FIRST_BOSS + FINAL;
+    const b = this.boss, last = b.type === FIRST_BOSS + lastBoss(this.map);
     if (b.type === FIRST_BOSS + RARE) this.sprint = this.time + HOURS.reward; // plus d'heures à déclarer : toute l'équipe court plus vite
     if (b.type === FIRST_BOSS + YETI && this.cold) { this.cold.spare = this.time + 60; for (const p of this.players.values()) p.cold.bat = 1; } // batteries pleines pendant une minute
     closeFight(this); this.boss = null; this.shots = []; this.zones = []; this.traps = [];
@@ -304,7 +311,7 @@ export class Game {
   }
 
   bossActs(z, p, dt) {
-    const t = ZOMBIES[z.type], own = fightActs(this, z, dt);
+    const t = ZOMBIES[z.type], own = fightActs(this, z, dt, p);
     if (own !== undefined) return own;
     if (z.warn > 0) { z.warn -= dt; if (z.warn <= 0) z.dash = 0.75; return true; }
     if (z.dash > 0) { z.dash -= dt; this.move(z, Math.cos(z.a) * 520 * dt, Math.sin(z.a) * 520 * dt, t.r); return true; }
@@ -337,7 +344,9 @@ export class Game {
   hurt(p, dmg) {
     if (p.cold.ice > 0) dmg *= ICE.harm; // la glace protège un peu
     if (p.safe <= this.time && isUltimate(p, 'shoes')) p.rush = this.time + RUSH.time;
-    this.lose(p, dmg * HARM[this.team - 1] * (MAPS[this.map].harm ?? 1));
+    // EPI au maximum : le premier coup de chaque vague ne fait rien.
+    if (isUltimate(p, 'epi') && p.guard !== this.wave && p.safe <= this.time) { p.guard = this.wave; this.fx.push(['ep', Math.round(p.x), Math.round(p.y)]); return; }
+    this.lose(p, dmg * (1 - EPI * p.up[UP.epi]) * this.rules.harm * HARM[this.team - 1] * (MAPS[this.map].harm ?? 1));
   }
 
   // Retire de la vie telle quelle, sans tenir compte de la difficulté.
@@ -360,18 +369,31 @@ export class Game {
     this.shots = this.shots.filter(s => {
       s.x += Math.cos(s.a) * s.speed * dt; s.y += Math.sin(s.a) * s.speed * dt;
       if ((s.life -= dt) <= 0) return false;
+      if (s.bounce >= 0) this.bounce(s);
       const p = alive.find(q => q.alive && Math.hypot(q.x - s.x, q.y - s.y) < PLAYER.r + 9);
-      if (p) { this.hurt(p, s.dmg); if (s.tag) tag(this, p); }
+      if (p) { this.hurt(p, s.dmg); if (s.tag) tag(this, p); if (s.frost) p.frost = Math.min(0.99, p.frost + s.frost); }
       return !p;
     });
     this.zones = this.zones.filter(q => {
+      if (q.on?.hp > 0) { q.x = q.on.x; q.y = q.on.y; } // collée : elle suit son porteur
       if ((q.left -= dt) > 0) return true;
+      if (q.blast) { labelBlast(this, q); return false; }
       for (const p of alive) if (p.alive && Math.hypot(p.x - q.x, p.y - q.y) < q.r + 6) this.hurt(p, q.dmg);
       if (q.bone) plant(this, q);
       if (q.burn) scorch(this, q);
       this.rings.push([Math.round(q.x), Math.round(q.y), q.r, 1]);
       return false;
     });
+  }
+
+  // Un poisson congelé rebondit sur les murs et les meubles, un nombre limité de fois.
+  bounce(s) {
+    const r = 12, wall = (x, y) => x < r || y < r || x > WORLD.w - r || y > WORLD.h - r || this.obstacles.some(f => x > f.x - r && x < f.x + f.w + r && y > f.y - r && y < f.y + f.h + r);
+    if (!wall(s.x, s.y)) { s.px = s.x; s.py = s.y; return; }
+    if (s.px === undefined) return; // lancé depuis un meuble : il en sort d'abord
+    if (s.bounce-- <= 0) { s.life = 0; return; }
+    const dx = Math.cos(s.a) * (wall(s.x, s.py) ? -1 : 1), dy = Math.sin(s.a) * (wall(s.px, s.y) ? -1 : 1);
+    s.a = dx === Math.cos(s.a) && dy === Math.sin(s.a) ? s.a + Math.PI : Math.atan2(dy, dx); s.x = s.px; s.y = s.py;
   }
 
   // Distance de chaque case au joueur le plus proche, pour contourner les bureaux.
@@ -399,17 +421,18 @@ export class Game {
   xpNeeded() { return Math.round((6 + 5 * this.level) * (0.4 + 0.6 * this.team)); }
 
   offer(p) {
-    const weapons = UPGRADES.filter((u, i) => u.weapon && p.up[i]).length;
-    const pool = UPGRADES.map((_, i) => i).filter(i => i !== UP.snack && p.up[i] < UPGRADES[i].max && (p.up[i] || !UPGRADES[i].weapon || weapons < MAX_WEAPONS));
+    const held = weapon => UPGRADES.filter((u, i) => i !== UP.snack && !!u.weapon === weapon && p.up[i]).length, room = { true: held(true) < MAX_WEAPONS, false: held(false) < MAX_PASSIVES };
+    const count = isUltimate(p, 'training') ? 4 : 3;
+    const pool = UPGRADES.map((_, i) => i).filter(i => i !== UP.snack && p.up[i] < UPGRADES[i].max && (p.up[i] || room[!!UPGRADES[i].weapon]));
     // Ses propres armes sortent plus souvent que les nouvelles, sinon on ne pourrait rien améliorer.
-    const weight = i => p.up[i] && UPGRADES[i].weapon ? 4 : UPGRADES[i].weapon ? 1 : 1.5;
+    const weight = i => p.up[i] && UPGRADES[i].weapon ? 4 : UPGRADES[i].weapon ? 1 : p.up[i] ? 2 : 0.75;
     const out = [];
-    while (out.length < 3 && pool.length) {
+    while (out.length < count && pool.length) {
       let pick = this.random() * pool.reduce((n, i) => n + weight(i), 0), at = 0;
       while (at < pool.length - 1 && (pick -= weight(pool[at])) > 0) at++;
       out.push(pool.splice(at, 1)[0]);
     }
-    if (out.length < 3) out.push(UP.snack);
+    if (out.length < count) out.push(UP.snack);
     return out;
   }
 
@@ -455,7 +478,7 @@ export class Game {
       const d = Math.hypot(p.x - g.x, p.y - g.y);
       if (alive.some(q => Math.hypot(q.x - g.x, q.y - g.y) < 80 * (1 + 0.5 * q.up[UP.badge]) * (JOBS[q.job].reach ?? 1))) g.fly = true;
       if (!g.fly) return true;
-      if (d < 22) { this.xp += g.v; p.stats.notes++; return false; }
+      if (d < 22) { this.xp += g.v * (1 + TRAINING * p.up[UP.training]); p.stats.notes++; return false; }
       const m = Math.min(d, 520 * dt);
       g.x += (p.x - g.x) / d * m; g.y += (p.y - g.y) / d * m;
       return true;
@@ -468,10 +491,10 @@ export class Game {
     const all = [...this.players.values()];
     for (const p of all) {
       if (p.alive || p.dead) continue;
-      const near = all.filter(o => o.alive && Math.hypot(o.x - p.x, o.y - p.y) < REVIVE.range), helpers = near.reduce((n, o) => n + (JOBS[o.job].revive ?? 1), 0);
+      const near = all.filter(o => o.alive && Math.hypot(o.x - p.x, o.y - p.y) < REVIVE.range), helpers = near.reduce((n, o) => n + (JOBS[o.job].revive ?? 1) * (1 + SPIRIT.speed * o.up[UP.spirit]), 0);
       if (helpers) p.revive += helpers * dt / REVIVE.time;
       else { p.revive = Math.max(0, p.revive - dt / REVIVE.time); p.down -= dt; }
-      if (p.revive >= 1) { this.stand(p); for (const o of near) o.stats.revives++; }
+      if (p.revive >= 1) { this.stand(p); if (near.some(o => isUltimate(o, 'spirit'))) p.safe = this.time + SPIRIT.safe; for (const o of near) o.stats.revives++; }
       else if (p.down <= 0) {
         p.dead = true; p.revive = 0;
         this.fx.push(['x', p.id]);
@@ -482,6 +505,13 @@ export class Game {
 
   stand(p) {
     Object.assign(p, { alive: true, dead: false, down: DOWN_TIME, revive: 0, hp: p.maxHp / 2, safe: this.time + SAFE_TIME });
+  }
+
+  // Seul au bureau, l'Esprit d'équipe relève son joueur, une fois par partie.
+  riseAlone(p) {
+    this.stand(p); p.second = true; p.hp = p.maxHp * SPIRIT.solo[p.up[UP.spirit] - 1];
+    if (isUltimate(p, 'spirit')) p.safe = this.time + SPIRIT.safe;
+    this.fx.push(['se', p.id]);
   }
 
   // Dépense une vie du groupe : le joueur revient à côté d'un collègue debout.
@@ -594,7 +624,7 @@ export class Game {
 
   bite(z, p, gap) {
     const t = ZOMBIES[z.type];
-    if (gap >= t.r * (z.big ?? 1) + PLAYER.r + 4 + p.deep || z.cool > 0 || !p.alive || !t.dmg || (z === this.boss && this.fight?.nap > 0)) return;
+    if (gap >= t.r * (z.big ?? 1) + PLAYER.r + 4 + p.deep || z.cool > 0 || !p.alive || !t.dmg || (z === this.boss && (this.fight?.nap > 0 || this.fight?.daze > 0))) return;
     z.cool = 0.8;
     this.hurt(p, t.dmg * (t.boss ? 1 : 1 + 0.05 * (this.wave - 1)));
   }
@@ -644,7 +674,7 @@ export class Game {
     return {
       t: 's', phase: this.phase, wave: this.wave, left: Math.max(0, Math.ceil(this.waveLeft)), time: r(this.time),
       lvl: this.level, xp: r(Math.min(1, this.xp / this.xpNeeded()) * 100), orbit: r(this.time * ORBIT.speed * 1000) / 1000,
-      p: [...this.players.values()].map(p => [p.id, d(p.x), d(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0, carried(this, p) || (wrapped(this, p) ? 3 : heldFast(this, p) || (slips(this, p) || p.windy ? 1 : 0)), p.gold === null ? 0 : 1, ...(this.cold ? coldPlayer(p) : [])]),
+      p: [...this.players.values()].map(p => [p.id, d(p.x), d(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0, (p.held > this.time && p.alive ? p.heldAs : 0) || carried(this, p) || (wrapped(this, p) ? 3 : heldFast(this, p) || (slips(this, p) || p.windy || slick(this, p) ? 1 : 0)), p.gold === null ? 0 : 1, ...(this.cold ? coldPlayer(p) : [])]),
       z: this.zombies.map(z => [z.id, d(z.x), d(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : mood(this, z) || (z.down > this.time ? 4 : z.stun > this.time ? (z.glued >= z.stun ? 10 : z.frost >= z.stun ? 11 : 2) : z.slow > this.time ? 3 : 0), z.s ?? 0]),
       // Bilan figé à la fin : ceux qui arrivent ou partent ensuite n'y changent rien.
       board: this.phase === 'over' ? this.board ??= [...this.players.values()].map(p => [p.id, p.name, p.color, p.job, ...STATS.map(({ key }) => r(key === 'kills' ? p.kills : p.stats[key]))]) : undefined,

@@ -124,7 +124,7 @@ function chain(g, c, up, zombies, dt) {
 
 function printer(g, c, up, dt) {
   const q = c.printer;
-  if (q.state !== STATE.jam) for (const p of up) if (near(p)) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * HEATER.heal * dt);
+  if (q.state !== STATE.jam && !g.fight?.heaters?.some(h => h.c && h.k < 1)) for (const p of up) if (near(p)) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * HEATER.heal * dt);
   if ((q.left -= dt) <= 0) {
     q.state = (q.state + 1) % 3; q.left = q.state === STATE.warm ? HEATER.warm[0] + g.random() * HEATER.warm[1] : q.state === STATE.warn ? HEATER.warn : HEATER.jam; q.next = 0;
   }
@@ -144,7 +144,11 @@ export const ICE = { tags: 3, keep: 9, solo: 3.2, team: 9, near: 85, crack: 1.1,
 export function tag(g, p) {
   const c = p.cold; if (c.ice > 0 || p.safe > g.time || !p.alive) return;
   c.tags++; c.tagAt = g.time;
-  if (c.tags < ICE.tags) return;
+  if (c.tags >= ICE.tags) freeze(g, p);
+}
+// Le joueur gèle sur place, jusqu'à ce qu'un collègue casse la glace ou qu'il se libère.
+export function freeze(g, p) {
+  const c = p.cold; if (c.ice > 0 || p.safe > g.time || !p.alive) return;
   const mates = [...g.players.values()].some(o => o !== p && o.alive);
   c.tags = 0; c.ice = mates ? ICE.team : ICE.solo; c.broken = 0; p.beams = []; g.fx.push(['cf', Math.round(p.x), Math.round(p.y)]);
 }

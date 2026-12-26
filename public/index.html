@@ -44,12 +44,13 @@
         <fieldset id="job"><legend>Choisis ton métier</legend><div id="jobs"></div></fieldset>
         <fieldset id="map"><legend>Choisis la carte</legend><div id="maps"></div></fieldset>
       </div>
+      <fieldset id="hard"><legend>Choisis la difficulté</legend><div id="levels"></div></fieldset>
     </div>
     <div id="modes">
       <button id="solo" value="solo"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="15" r="9"/><path d="M7 43c0-11 7-17 17-17s17 6 17 17z"/></svg><span><strong>Jouer en solo</strong>Seul contre tous, avec pause</span></button>
       <button id="multi" value="multi"><svg viewBox="0 0 64 48" aria-hidden="true"><circle cx="13" cy="19" r="7"/><circle cx="51" cy="19" r="7"/><path d="M0 43c0-9 5-14 13-14 3 0 5 1 7 2-4 3-6 7-6 12zM64 43c0-9-5-14-13-14-3 0-5 1-7 2 4 3 6 7 6 12z"/><circle cx="32" cy="14" r="9"/><path d="M17 43c0-11 6-16 15-16s15 5 15 16z"/></svg><span><strong>Multijoueur</strong>Jusqu'à 8 sur le même réseau</span></button>
     </div>
-    <div id="help"><span><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou les flèches pour bouger. Tes armes attaquent toutes seules.</span><button id="rules-open" type="button">Voir les règles</button></div>
+    <div id="help"><span><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou les flèches pour bouger. Tes armes attaquent toutes seules.</span><div><button class="top-open" type="button">Classement</button><button id="rules-open" type="button">Voir les règles</button></div></div>
   </form>
   <section id="lobby" hidden>
     <div id="sum"><p id="result" hidden></p><button id="swap" type="button" hidden></button></div>
@@ -66,13 +67,13 @@
       <label id="ready-box"><input type="checkbox" id="ready"> <span id="ready-text"></span></label>
       <button id="start"><strong id="start-text"></strong><span id="waiting" role="status"></span></button>
     </div>
-    <div id="foot"><button id="leave" type="button">Retour au menu</button></div>
+    <div id="foot"><button id="leave" type="button">Retour au menu</button><button class="top-open" type="button">Classement</button></div>
   </section>
 </main>
 <dialog id="rules" aria-labelledby="rules-title">
   <h2 id="rules-title">Les règles</h2>
   <dl>
-    <dt>Progresser</dt><dd>Ramasse les post-it pour gagner des niveaux, puis choisis une carte. Les donuts soignent.</dd>
+    <dt>Progresser</dt><dd>Ramasse les post-it pour gagner des niveaux, puis choisis une carte. Tu peux porter 4 armes et 4 bonus passifs. Les donuts soignent.</dd>
     <dt>Gagner</dt><dd>Un boss arrive toutes les trois vagues. Bats les cinq.</dd>
     <dt>Réagir</dt><dd>Un bandeau jaune annonce un événement surprise : lis la consigne.</dd>
     <dt>Chambre froide</dt><dd>Le sol glisse et le froid vide ta batterie : à plat, tes armes ralentissent. Recharge-la aux bornes vertes.</dd>
@@ -80,6 +81,13 @@
     <dt>Revenir</dt><dd>Un boss battu a une chance sur deux de donner une vie au groupe.</dd>
   </dl>
   <form method="dialog"><button>J'ai compris</button></form>
+</dialog>
+<dialog id="top" aria-labelledby="top-title">
+  <h2 id="top-title">Classement</h2>
+  <div id="top-pick"><div id="top-maps" role="group" aria-label="Carte"></div><div id="top-teams" role="group" aria-label="Solo ou équipe"></div></div>
+  <div id="top-list" aria-live="polite"></div>
+  <p>Gardé sur le PC qui héberge la partie. Il reste en place quand tu changes de version du jeu.</p>
+  <form method="dialog"><button>Fermer</button></form>
 </dialog>
 <section id="pause" role="dialog" aria-labelledby="pause-title" hidden>
   <div>

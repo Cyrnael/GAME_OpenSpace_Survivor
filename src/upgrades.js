@@ -1,5 +1,5 @@
 // Armes et améliorations proposées à chaque niveau. Partagé avec le navigateur pour les textes.
-export const MAX_WEAPONS = 4;
+export const MAX_WEAPONS = 4, MAX_PASSIVES = 4;
 export const UPGRADES = [
   { key: 'gun', name: "Pistolet à étiquettes", weapon: true, max: 6, color: '#c8402f', text: ["Tire sur le zombie le plus proche.", "Dégâts +30 %.", "Une étiquette de plus.", "Dégâts +30 %.", "Une étiquette de plus.", "Cadence +30 %."], ultimate: "Chaque étiquette explose à l'impact." },
   { key: 'pda', name: "Terminaux durcis", weapon: true, max: 5, color: '#3f6fb5', text: ["Un PDA d'entrepôt tourne autour de toi.", "Un deuxième terminal.", "Dégâts +50 %.", "Un troisième terminal.", "Un quatrième terminal."], ultimate: "Un second cercle de terminaux tourne en sens inverse." },
@@ -21,9 +21,17 @@ export const UPGRADES = [
   { key: 'espresso', name: 'Double expresso', max: 5, color: '#35845a', text: ['Toutes tes armes sont 8 % plus rapides.'], ultimate: 'Une fois sur cinq, tes armes tirent deux fois de suite.' },
   { key: 'overtime', name: 'Heures sup', max: 5, color: '#35845a', text: ['Tous tes dégâts +12 %.'], ultimate: 'Une attaque sur dix fait des dégâts triplés.' },
   { key: 'badge', name: 'Badge magnétique', max: 3, color: '#35845a', text: ['Ramasse les post-it de plus loin.'], ultimate: 'Attire tous les post-it de la carte toutes les 30 secondes.' },
+  { key: 'epi', name: 'Équipement EPI', max: 4, color: '#35845a', text: ['Tu prends 8 % de dégâts en moins.'], ultimate: 'Le premier coup de chaque vague est annulé.' },
+  { key: 'xxl', name: 'Rouleau XXL', max: 4, color: '#35845a', text: ['Tes zones et tes explosions sont 10 % plus larges.'], ultimate: 'Une zone ou une explosion sur dix est deux fois plus grande.' },
+  { key: 'training', name: 'Formation continue', max: 4, color: '#35845a', text: ['Les post-it que tu ramasses rapportent 10 % d\'expérience en plus.'], ultimate: 'Un choix de plus à chaque niveau.' },
+  { key: 'battery', name: 'Batterie longue durée', max: 4, color: '#35845a', text: ['Tes tourelles, flaques et barrières durent 15 % plus longtemps.'], ultimate: 'Elles explosent en disparaissant.' },
+  { key: 'spirit', name: "Esprit d'équipe", max: 3, color: '#35845a', text: ['Tu relèves tes collègues 30 % plus vite.'], ultimate: 'Le collègue que tu relèves est invincible 5 secondes.',
+    solo: { text: ['Tu te relèves tout seul, une fois par partie.', 'Tu te relèves avec plus de vie.', ''], ultimate: 'Tu te relèves avec toute ta vie, invincible 5 secondes.' } },
   { key: 'snack', name: 'Distributeur', max: Infinity, color: '#35845a', text: ['Rend 40 points de santé.'] },
 ];
 export const UP = Object.fromEntries(UPGRADES.map((u, i) => [u.key, i]));
 // Au dernier niveau, chaque arme et chaque bonus passif débloque son pouvoir ultime.
 export const isUltimate = (p, key) => p.up[UP[key]] === UPGRADES[UP[key]].max;
-export const describe = (u, next) => u.text[Math.min(next, u.text.length) - 1];
+// Seul, l'Esprit d'équipe agit autrement : ses textes changent aussi.
+export const describe = (u, next, solo = false) => { const { text } = solo && u.solo || u; return text[Math.min(next, text.length) - 1]; };
+export const powerOf = (u, solo = false) => (solo && u.solo || u).ultimate;

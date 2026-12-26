@@ -25,7 +25,16 @@ function crowd(g, p, range, r) {
   return best;
 }
 
-function blast(g, p, x, y, r, dmg, look) {
+// Rouleau XXL : zones et explosions élargies ; au maximum, une sur dix est deux fois plus grande.
+const wide = p => 1 + 0.1 * p.up[UP.xxl];
+const huge = (g, p) => isUltimate(p, 'xxl') && g.random() < 0.1 ? 2 : 1;
+const sized = (g, p, r) => Math.round(r * wide(p) * huge(g, p));
+// Batterie longue durée : ce que l'on pose tient plus longtemps.
+const lasting = p => 1 + 0.15 * p.up[UP.battery];
+const BURST = { r: 80, dmg: 30 }, LASTING = [DEVICE.printer, DEVICE.gate, DEVICE.ink];
+
+function blast(g, p, x, y, base, dmg, look) {
+  const r = sized(g, p, base);
   for (const z of near(g, { x, y }, r)) g.hit(z, dmg, p);
   g.rings.push([Math.round(x), Math.round(y), r, look]);
 }
@@ -64,14 +73,15 @@ const WEAPONS = {
     if (!list.length) return false;
     for (let i = 0; i < 1 + up(l, 4); i++) {
       const z = list[(g.random() * list.length) | 0];
-      place(g, p, 'ink', { x: z.x, y: z.y, r: l >= 2 ? 82 : 62, life: 3, tick: 0, dmg: 7 * (1 + 0.5 * up(l, 3, 5)), spread: isUltimate(p, 'ink') });
+      place(g, p, 'ink', { x: z.x, y: z.y, r: sized(g, p, l >= 2 ? 82 : 62), life: 3 * lasting(p), tick: 0, dmg: 7 * (1 + 0.5 * up(l, 3, 5)), spread: isUltimate(p, 'ink') });
     }
     return true;
   } },
   stamp: { delay: l => l >= 4 ? 1.9 : 2.5, use(g, p, l) {
-    const r = 95 + 25 * up(l, 2, 5), list = near(g, p, r);
-    if (!list.length) return false;
-    for (const z of list) {
+    const base = 95 + 25 * up(l, 2, 5);
+    if (!near(g, p, base * wide(p)).length) return false;
+    const r = sized(g, p, base);
+    for (const z of near(g, p, r)) {
       const t = ZOMBIES[z.type], a = angle(p, z), k = t.boss ? 0 : t.heavy ? 20 : 55;
       g.move(z, Math.cos(a) * k, Math.sin(a) * k, t.r);
       g.hit(z, 14 * (1 + 0.5 * up(l, 3, 5)), p);
@@ -86,7 +96,7 @@ const WEAPONS = {
     for (let i = 0; i < n; i++) {
       const at = { x: p.x + (n > 1 ? (i ? 45 : -45) : 0), y: p.y };
       g.move(at, 0, 0, 16);
-      place(g, p, 'printer', { ...at, life: 7 + 3 * up(l, 3), tick: 0.3, gap: l >= 4 ? 0.32 : 0.45, dmg: l >= 2 ? 25 : 18, ways: isUltimate(p, 'printer') ? 8 : 1 });
+      place(g, p, 'printer', { ...at, life: (7 + 3 * up(l, 3)) * lasting(p), tick: 0.3, gap: l >= 4 ? 0.32 : 0.45, dmg: l >= 2 ? 25 : 18, ways: isUltimate(p, 'printer') ? 8 : 1 });
     }
     return true;
   } },
@@ -95,7 +105,7 @@ const WEAPONS = {
     if (!z) return false;
     // Posé entre le joueur et la menace, en travers de son chemin.
     const a = angle(p, z), x = p.x + Math.cos(a) * 70, y = p.y + Math.sin(a) * 70;
-    const len = l >= 2 ? 290 : 200, gate = o => place(g, p, 'gate', { x, y, len, life: 5 + 2 * up(l, 4), tick: 0, dmg: l >= 3 ? 24 : 16, ...o });
+    const len = sized(g, p, l >= 2 ? 290 : 200), gate = o => place(g, p, 'gate', { x, y, len, life: (5 + 2 * up(l, 4)) * lasting(p), tick: 0, dmg: l >= 3 ? 24 : 16, ...o });
     if (!isUltimate(p, 'gate')) return gate({ a: a + Math.PI / 2 });
     // Triangle : trois barrières dont les bouts se rejoignent sur les trois bornes.
     const mid = len / Math.sqrt(12), cx = x + Math.cos(a) * mid, cy = y + Math.sin(a) * mid;
@@ -139,9 +149,9 @@ const WEAPONS = {
     return true;
   } },
   film: { delay: () => 1.6, use(g, p, l) {
-    const r = l >= 2 ? 235 : 180, half = l >= 4 ? 0.85 : 0.55, z = nearest(p, g.zombies, r);
+    const base = l >= 2 ? 235 : 180, half = l >= 4 ? 0.85 : 0.55, z = nearest(p, g.zombies, base * wide(p));
     if (!z) return false;
-    const a = angle(p, z);
+    const r = sized(g, p, base), a = angle(p, z);
     for (const o of near(g, p, r)) {
       if (Math.cos(angle(p, o) - a) < Math.cos(half)) continue;
       // Deuxième couche pendant le ralentissement : le zombie est emballé sur place.
@@ -154,10 +164,10 @@ const WEAPONS = {
     return true;
   } },
   qr: { delay: l => l >= 4 ? 5 : 6.5, use(g, p, l) {
-    const size = l >= 2 ? 105 : 80;
+    const base = l >= 2 ? 105 : 80;
     let any = false;
     for (let i = 0; i < 1 + up(l, 5); i++) {
-      const z = crowd(g, p, 420, size);
+      const size = sized(g, p, base), z = crowd(g, p, 420, size);
       if (z) any = place(g, p, 'qr', { x: z.x, y: z.y, r: size, life: 1.3, full: 1.3, dmg: l >= 3 ? 135 : 90, pull: isUltimate(p, 'qr') });
     }
     return any;
@@ -256,7 +266,7 @@ const MOVES = {
     for (const z of near(g, d, d.r)) {
       g.hit(z, d.dmg, d.owner);
       if (d.spread && z.hp <= 0 && g.devices.filter(o => o.kind === DEVICE.ink && o.owner === d.owner).length < 9)
-        place(g, d.owner, 'ink', { x: z.x, y: z.y, r: 58, life: 2.4, tick: 0.2, dmg: d.dmg, spread: true });
+        place(g, d.owner, 'ink', { x: z.x, y: z.y, r: sized(g, d.owner, 58), life: 2.4 * lasting(d.owner), tick: 0.2, dmg: d.dmg, spread: true });
     }
   },
   [DEVICE.wave](g, d, dt) { // seconde onde du tampon
@@ -350,6 +360,7 @@ export function moveDevices(g, alive, dt) {
     MOVES[now[i].kind](g, now[i], dt); now[i].life -= dt;
   }
   g.devices = now.filter(d => d.life > 0);
+  for (const d of now) if (d.life <= 0 && LASTING.includes(d.kind) && isUltimate(d.owner, 'battery')) blast(g, d.owner, d.x, d.y, BURST.r, BURST.dmg, 2);
   // Film ultime : un zombie emballé éclate au bout d'une seconde, ou dès qu'il est éliminé.
   for (let again = true; again;) {
     again = false;

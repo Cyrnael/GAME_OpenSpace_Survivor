@@ -20,13 +20,16 @@ import { JOINTS, employee, zombie, boss, gun, bruno, baker, duck, storeman } fro
 import { prop } from './props.js';
 import { buildMap, buildMeeting, buildDepot, carKit, U } from './decor.js';
 import { coldStage } from './cold.js';
+import { duelStage } from './duels.js';
+import { THING } from '../../src/fight-kit.js';
+import { reine } from './chiefs.js';
 import { TALES, SEATS } from '../../src/story.js';
 import { buildFreezer, coldTale } from './story-cold.js';
 import { HORDE, DUCK_SIZE, MAN_SIZE } from '../../src/story-depot.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
 // Nombre maximal d'exemplaires affichés de chaque objet.
-const CAPS = { chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 3, page: 170, slat: 260, freight: 260, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90, shot5: 90, shot6: 90, shot7: 90, cup: 1, shard: 110, sticker: 14, portal: 4, portalOff: 4, probe: 8, battery: 10, star: 8 };
+const CAPS = { chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 3, page: 170, slat: 260, freight: 260, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90, shot5: 90, shot6: 90, shot7: 90, cup: 1, shard: 110, sticker: 14, portal: 4, portalOff: 4, probe: 8, battery: 10, star: 16, order: 40, panel: 3, badger: 1, heater: 5, heaterOff: 5, chest: 1, tape: 16, expired: 4, shot8: 90, shot9: 60, shot10: 60, shot11: 60, shot12: 90, shot13: 60 };
 // Axes de l'image des ombres, vue depuis le soleil.
 const sunX = new T.Vector3(0, 1, 0).cross(SUN).normalize(), sunY = SUN.clone().normalize().cross(sunX);
 const NIGHT = 0.6; // part de lumière qui reste pendant la coupure de courant
@@ -82,7 +85,7 @@ export function createWorld(canvas, ground) {
   const GRIP = new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -0.55, 0.06);
   const made = new Map(), crowd = (key, make, cap, skin) => { if (!made.has(key)) made.set(key, new Crowd(make(), cap, undefined, skin)); return made.get(key); };
   // Zombies d'un type donné. style : numéro de la carte, plusieurs types y changent de tenue.
-  const horde = (type, n, style) => { const own = style && type < BONE && type !== DUCK && type !== GIANT && type !== PALLET && type !== BARCODE && (style === 2 || type !== FIVES); return type === COPY || type === GHOST ? chief(type === COPY ? 3 : n, type === GHOST) : crowd('z' + type + (type === FIVES ? n % 2 : '') + (own ? 'w' + style : ''), () => zombie(type, n, own ? style : 0), 250); };
+  const horde = (type, n, style) => { const own = style && type < BONE && type !== DUCK && type !== GIANT && type !== PALLET && type !== BARCODE && (style === 2 || type !== FIVES); return type === COPY && n ? crowd('copie-reine', () => reine(true), 6) : type === COPY || type === GHOST ? chief(type === COPY ? 3 : n, type === GHOST) : crowd('z' + type + (type === FIVES ? n % 2 : '') + (own ? 'w' + style : ''), () => zombie(type, n, own ? style : 0), 250); };
   const chief = (n, ghost) => ghost ? crowd('g' + n, () => boss(n), 1, ghostly) : crowd('b' + (FIRST_BOSS + n), () => boss(n), n === 3 ? 1 + HOLO.copies : 1);
   const props = {}, item = (name, cap = CAPS[name]) => props[name] ??= new Batch(prop(name).body, cap);
   const guns = new Batch(gun(), 8);
@@ -203,13 +206,14 @@ export function createWorld(canvas, ground) {
     for (const e of b.z) {
       const [x, y] = at(a.Z, e); if (Math.abs(x - view.x) > view.vw * 0.75 + 120 || y < view.y - view.vh * 1.05 - 120 || y > view.y + view.vh * 0.8 + 120) continue;
       const [id, , , type, hp, state, n] = e, t = ZOMBIES[type], big = type >= FIRST_BOSS, old = a.Z.get(id), p = nearest(b.p, x, y);
-      const moved = type === FIVES && old && Math.hypot(e[1] - old[1], e[2] - old[2]) > 1 ? Math.atan2(e[1] - old[1], e[2] - old[2]) : p ? Math.atan2(p[1] - x, p[2] - y) : 0;
-      const yaw = turn(id, moved, dt), size = big ? t.r / 14.1 * (n && type === FIRST_BOSS + 4 ? LAST.size : type === FIRST_BOSS + YETI ? 1 - YETI_FIGHT.small * (s.ft?.[6]?.[0] ?? 0) / 100 : 1) : type === COPY || type === GHOST ? t.r / 14.1 : type === BONE ? 1.15 : type === DUCK || type === GIANT ? t.r / 12 : type === PALLET ? t.r / 17 : t.r / 14;
+      const post = big && s.ft?.[7]?.find(q => q[1] === THING.beam || q[1] === THING.lane), rolling = big && state === 14 && old && Math.hypot(e[1] - old[1], e[2] - old[2]) > 1; // il regarde là où va sa lampe ou sa charge
+      const moved = post ? yawOf(post[5]) : rolling ? Math.atan2(e[1] - old[1], e[2] - old[2]) : type === FIVES && old && Math.hypot(e[1] - old[1], e[2] - old[2]) > 1 ? Math.atan2(e[1] - old[1], e[2] - old[2]) : p ? Math.atan2(p[1] - x, p[2] - y) : 0;
+      const yaw = turn(id, moved, dt), size = big ? t.r / 14.1 * (n && type === FIRST_BOSS + 4 ? LAST.size : type === FIRST_BOSS + YETI ? 1 - YETI_FIGHT.small * (s.ft?.[6]?.[0] ?? 0) / 100 : type > FIRST_BOSS + YETI ? 1 + (s.ft?.[6]?.[0] ?? 0) / 100 : 1) : type === COPY || type === GHOST ? t.r / 14.1 : type === BONE ? 1.15 : type === DUCK || type === GIANT ? t.r / 12 : type === PALLET ? t.r / 17 : t.r / 14;
       if (type === BONE) { horde(type, n).put(x / U, 0, y / U, id * 1.7, size, { tint: hp < 100 ? col.set('#ffffff').lerp(new T.Color('#ff9a80'), 0.5 - hp / 200) : WHITE }); heads.push({ x, y, type, hp, size, n, state, yaw: 0 }); mark('ring', x, y, 30, '#fff3cf', 0.7, 0.04); continue; }
       const kind = big ? chief(type - FIRST_BOSS) : horde(type, n, s.map);
       const sat = seated(s, x, y);
       const held = state === 2 || state === 10 || state === 11, off = state === 4, shake = state === 10 ? Math.sin(now / 30 + id) * 0.05 : state === 1 ? Math.sin(now / 18) * 0.12 : 0;
-      kind.put(x / U + shake, sat ? 0.42 : off ? 0.3 : type === DUCK || type === GIANT ? Math.abs(Math.sin(now / (type === GIANT ? 170 : 90) + id)) * (type === GIANT ? 0.4 : 0.12) : 0, y / U, yaw, size, { walk: held || off || sat || state === 5 || state === 7 || state === 12 || state === 13 || state === 14 ? 0.01 : now / (big ? 160 : 130) + id, arms: state === 5 || state === 12 ? undefined : state === 13 ? 'hold' : 'zombie', lie: off ? -1.4 : state === 5 ? 0.24 + Math.sin(now / 700) * 0.05 : state === 7 ? 0.35 + Math.sin(now / 70) * 0.1 : state === 14 ? 0.5 : state === 13 ? 0.16 : 0, tilt: held || off ? 0 : state === 12 ? Math.sin(now / 240) * 0.2 : Math.sin(now / 260 + id) * 0.05, tint: state === 10 ? WHITE : held ? col.set('#a9d8ff') : state === 3 ? col.set('#d0ecff') : state === 1 || state === 9 && now % 300 < 150 ? col.set(type === FIRST_BOSS + YETI ? '#8fd0ff' : '#ffb0a0') : off ? col.set('#8a93a0') : state === 8 ? col.set(now % 160 < 80 ? '#7fe9ff' : '#dffaff') : state === 5 ? col.set('#aab4d8') : WHITE });
+      kind.put(x / U + shake, sat ? 0.42 : off ? 0.3 : type === DUCK || type === GIANT ? Math.abs(Math.sin(now / (type === GIANT ? 170 : 90) + id)) * (type === GIANT ? 0.4 : 0.12) : 0, y / U, yaw, size, { walk: held || off || sat || state === 5 || state === 7 || state >= 12 ? 0.01 : now / (big ? 160 : 130) + id, arms: state === 5 || state === 12 ? undefined : state === 13 || state === 17 ? 'hold' : state === 15 ? RADIO : 'zombie', lie: off ? -1.4 : state === 5 ? 0.24 + Math.sin(now / 700) * 0.05 : state === 7 ? 0.35 + Math.sin(now / 70) * 0.1 : state === 14 ? 0.5 : state === 13 ? 0.16 : state === 16 ? -0.12 + Math.sin(now / 50) * 0.02 : state === 17 ? 0.3 + Math.sin(now / 110) * 0.12 : 0, tilt: held || off ? 0 : state === 12 ? Math.sin(now / 240) * 0.2 : Math.sin(now / 260 + id) * 0.05, tint: state === 10 ? WHITE : held ? col.set('#a9d8ff') : state === 3 ? col.set('#d0ecff') : state === 1 || state === 9 && now % 300 < 150 ? col.set(type === FIRST_BOSS + YETI ? '#8fd0ff' : '#ffb0a0') : off ? col.set('#8a93a0') : state === 8 ? col.set(now % 160 < 80 ? '#7fe9ff' : '#dffaff') : state === 5 ? col.set('#aab4d8') : WHITE });
       if (type >= COPY) extras(s, { id, x, y, type, state, n, size, yaw, r: t.r });
       if (state === 11) stage.ice(x, y, yaw, size * 0.92); else if (state === 10) mark('ring', x, y, 26 * size, '#ffd21f', 0.9, 0.09);
       if (state === 2) item('film').at(x / U, 0, y / U, 0, yaw, 0, size);
@@ -227,6 +231,7 @@ export function createWorld(canvas, ground) {
     if (state === 5) mark('disc', x, y, r * 1.5, '#5b78ff', 0.3 + 0.1 * Math.sin(now / 400), 0.05);
     if (state === 7) for (let j = 0; j < 7; j++) { const f = (now / 450 + j / 7) % 1, a = j * 2.4; item('chunk').at((x + Math.sin(yaw) * r + Math.cos(a) * f * 34) / U, 1.1 + f * (1 - f) * 4, (y + Math.cos(yaw) * r + Math.sin(a) * f * 34) / U, a + f * 8, a, 0, 0.12, col.set('#f3ecd6')); }
     if (type === FIRST_BOSS + YETI) frost(s, x, y, state, size, yaw, r);
+    if (type > FIRST_BOSS + YETI) duels.mood(s, x, y, state, size, yaw, r, type - FIRST_BOSS);
     if (type === GHOST) { mark('disc', x, y, r * 1.6, '#6fa0ff', 0.35, 0.04, 0, null, true); light(1, x, y, '#6f9bff', 26); }
     if (last && state === 6) { bubble.visible = true; bubble.position.set(x / U, size * 1.05, y / U); bubble.scale.setScalar(size * (1.42 + Math.sin(now / 200) * 0.03)); light(0, x, y, '#b06cf0', 30); for (const e of s.b.z) if (e[3] === GUARD) { const [u, v] = s.at(s.a.Z, e); beam(u, 1.6, v, x, size, y, 0.12, '#8b3bff', '#f0dcff'); } }
     if (last && n) light(0, x, y, '#b06cf0', 45);
@@ -264,6 +269,7 @@ export function createWorld(canvas, ground) {
       if (p[10] === -1) { item('tomb').at(X, 0, Z, 0, 0.15, 0, 1); mark('thick', x, y, 26, color, 0.9); continue; }
       const kind = crowd('p' + job + color, () => employee(job, color), 8);
       if (!p[4]) { kind.put(X, 0.32, Z + 0.5, yaw, 1.12, { lie: -1.5, tint: col.set('#b9c0cc') }); mark('disc', x, y, 44, '#ff4a3a', 0.16 + Math.sin(now / 200) * 0.06); continue; }
+      if (duels.person(p, x, y, now)) continue;
       const sat = p[13] === 2;
       kind.put(X, sat ? 0.42 : 0, Z, yaw, 1.12, { walk: moving && !sat ? now / 75 : 0, arms: armed ? 'aim' : null, hand: armed ? guns : null });
       mark('thick', x, y, 25, color, 0.95, 0.035);
@@ -364,7 +370,7 @@ export function createWorld(canvas, ground) {
       else if (e[4] === 1) item('plane').at(x / U, 1.1, y / U, 0, yaw, Math.sin(now / 150 + e[0]) * 0.15, 1.15);
       else item('roll').at(x / U, 0.7, y / U, 0, now / 70, 0, 1 + Math.max(0, (e[5] || 10) - 10) / 22);
     }
-    for (const e of b.h) { const [x, y] = at(a.H, e), k = e[4]; mark('disc', x, y, 19, '#ff2a20', 0.45); item('shot' + k).at(x / U, 0.85, y / U, k === 4 ? 0.9 : 0, k === 1 || k >= 5 ? 0 : k === 0 || k === 3 ? yawOf(e[3]) : now / 160, 0, 1.05); }
+    for (const e of b.h) { const [x, y] = at(a.H, e), k = e[4]; mark('disc', x, y, 19, '#ff2a20', 0.45); item('shot' + k).at(x / U, 0.85, y / U, k === 4 ? 0.9 : 0, k === 11 || k === 12 ? yawOf(e[3]) : k === 1 || k >= 5 && k < 8 || k === 9 || k === 13 ? 0 : k === 0 || k === 3 ? yawOf(e[3]) : now / 160, 0, 1.05); }
   }
   function effects(s) {
     const { fx, rings, parts, dt, now } = s;
@@ -392,6 +398,7 @@ export function createWorld(canvas, ground) {
     for (const p of parts) { const t = 1 - p.life * 2; item('drop').at(p.x / U, 0.7 + t * (1 - t) * 3 - t * 0.55, p.y / U, 0, 0, 0, p.r / U * 1.7 * (1 - t * 0.6), col.set('#7ed04a')); }
   }
   stage = coldStage({ item, mark, beam, puff, light, horde, scene, U });
+  const duels = duelStage({ item, mark, beam, puff, light, flake: (...a) => stage.flake(...a), chevron, U }), RADIO = { l: -2.3, r: -1.2, wide: 0.05 };
   function light(i, x, y, color, power) { const l = flashes[i]; if (level < 1 || power < l.intensity) return; l.color.set(color); l.position.set(x / U, 2.4, y / U); l.intensity = power; }
 
   function draw(s) {
@@ -403,7 +410,7 @@ export function createWorld(canvas, ground) {
     const dark = s.ev?.[0] === EVENT.blackout; night += ((dark ? NIGHT : 1) - night) * Math.min(1, s.dt * 6);
     sun.color.set(s.cd ? s.cd[3] ? '#ffb48a' : '#e6f1ff' : '#ffe2b4'); sun.intensity = 3 * night; sky.intensity = 0.8 * night; scene.environmentIntensity = 0.32 * night; maps[s.map].userData.shine.color.setScalar(night);
     if (s.b) { s.view = view; devices(s); items(s); bubble.visible = false; if (s.ft?.[4]?.[2]) { const [, , , x, y] = s.ft[4]; item('cup').at(x / U, 0, y / U, 0, 0.4, 0, 1); mark('ring', x, y, 42 + Math.sin(s.now / 200) * 3, '#ffb36a', 0.8, 0.04); wisps(x, y, 0.9, 1.7, 0.24, s.now); }
-      if (s.ft?.[2]) meetingRoom(s.ft[2], s.now); if (s.ft?.[5]) desks(s.ft[5], s.me, s.now); team = people(s); if (s.cd) stage.draw({ cd: s.cd, now: s.now, view, wind: s.ft?.[6]?.[1], players: team.filter(o => o.p[4] && o.p[17] >= 0).map(o => ({ x: o.x, y: o.y, frozen: true, crack: o.p[17] > 0 })) }); heads = zombies(s, view); effects(s); if (level === 0) { for (const t of team) mark('disc', t.x, t.y + 4, 22, '#05081a', 0.35, 0.02); for (const h of heads.slice(0, 120)) mark('disc', h.x, h.y + 4, 18 * h.size, '#05081a', 0.3, 0.02); } }
+      if (s.ft?.[2]) meetingRoom(s.ft[2], s.now); if (s.ft?.[5]) desks(s.ft[5], s.me, s.now); team = people(s); if (s.cd) stage.draw({ cd: s.cd, now: s.now, view, wind: s.ft?.[6]?.[1], players: team.filter(o => o.p[4] && o.p[17] >= 0).map(o => ({ x: o.x, y: o.y, frozen: true, crack: o.p[17] > 0 })) }); heads = zombies(s, view); if (s.ft?.[7]?.length) { const boss = heads.find(h => h.type > FIRST_BOSS + YETI); duels.things(s.ft[7], boss, s.now); } duels.duties(s.ft?.[8], team, s.now); effects(s); if (level === 0) { for (const t of team) mark('disc', t.x, t.y + 4, 22, '#05081a', 0.35, 0.02); for (const h of heads.slice(0, 120)) mark('disc', h.x, h.y + 4, 18 * h.size, '#05081a', 0.3, 0.02); } }
     if (yaws.size > 900) yaws.clear();
     flush();
     R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);

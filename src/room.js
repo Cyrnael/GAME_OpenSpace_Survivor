@@ -4,13 +4,15 @@
 import { Game } from './sim.js';
 import { MAX_PLAYERS, COLORS, TICK, VERSION } from './shared.js';
 import { validJob } from './jobs.js';
-import { validMap } from './maps.js';
+import { MAPS, validMap } from './maps.js';
+import { LEVELS, validLevel } from './levels.js';
+import { STATS } from './awards.js';
 import { roll } from './dice.js';
 import { TALES } from './story.js';
 
 // Accueil : dirige chaque connexion vers la partie commune, ou vers une partie solo rien que pour elle.
 export class Hall {
-  constructor() { this.multi = new Room(false, true); this.onMulti = null; } // onMulti : appelé quand quelqu'un choisit de jouer à plusieurs
+  constructor(records = null) { this.records = records; this.multi = new Room(false, true, records); this.onMulti = null; } // onMulti : appelé quand quelqu'un choisit de jouer à plusieurs
 
   connect(send) { return { send, room: null, member: null }; }
 
@@ -21,7 +23,7 @@ export class Hall {
     if (!c.room) {
       if (msg.t !== 'join') return;
       if (msg.mode !== 'solo') this.onMulti?.();
-      c.room = msg.mode === 'solo' ? new Room(true, true) : this.multi;
+      c.room = msg.mode === 'solo' ? new Room(true, true, this.records) : this.multi;
       c.member = c.room.connect(c.send);
     }
     c.room.receive(c.member, msg);
@@ -38,8 +40,10 @@ export class Hall {
 const VOTE = { time: 20, wait: 20 };
 
 export class Room {
-  constructor(solo = false, story = false) {
+  constructor(solo = false, story = false, records = null) {
     this.solo = solo;
+    this.records = records; // classement de l'hôte, s'il y en a un
+    this.ranked = null; // place de la dernière partie dans ce classement
     this.story = story;
     this.paused = false;
     this.game = new Game();
@@ -72,7 +76,7 @@ export class Room {
       const name = String(msg.name ?? '').trim().slice(0, 14) || `Employé ${m.id}`;
       this.game.addPlayer(m.id, name, COLORS.findIndex((_, i) => !used.has(i)), validJob(msg.job));
       m.joined = true;
-      if (this.game.players.size === 1) this.game.map = validMap(msg.map); // le premier arrivé propose sa carte
+      if (this.game.players.size === 1) { this.game.map = validMap(msg.map); this.game.hard = validLevel(msg.hard); } // le premier arrivé propose sa carte et sa difficulté
       // Les pages d'avant la 0.7.1 ne savent pas se recharger seules : on affiche la consigne à la place de l'adresse.
       const urls = msg.v ? this.urls : ['Nouvelle version : recharge cette page (touche F5)'];
       m.send(JSON.stringify({ t: 'you', id: m.id, urls, solo: this.solo, v: VERSION }));
@@ -85,6 +89,7 @@ export class Room {
     else if (msg.t === 'ready' && this.game.phase !== 'play') { m.ready = msg.on === true; this.roster(); }
     else if (msg.t === 'job' && this.game.phase !== 'play') { this.game.players.get(m.id).job = validJob(msg.job); this.roster(); }
     else if (msg.t === 'map' && this.game.phase !== 'play') { this.game.map = validMap(msg.map); this.roster(); }
+    else if (msg.t === 'hard' && this.game.phase !== 'play') { this.game.hard = validLevel(msg.hard); this.roster(); }
     else if (msg.t === 'start') this.start();
     else if (msg.t === 'skip') this.intro?.skip.add(m.id);
     else if (msg.t === 'leave') this.askLeave(m);
@@ -97,7 +102,7 @@ export class Room {
     const joined = [...this.members.values()].filter(m => m.joined);
     if (this.game.phase === 'play' || (!this.solo && !joined.every(m => m.ready))) return;
     for (const m of joined) m.ready = false;
-    this.game.start();
+    this.game.start(); this.ranked = null;
     if (this.story && TALES[this.game.map] && !this.told.has(this.game.map)) this.intro = { from: this.ticks, skip: new Set() };
     this.told.add(this.game.map); // une seule fois par carte : « Rejouer » repart directement
     this.roster();
@@ -143,7 +148,18 @@ export class Room {
   }
 
   roster() {
-    this.broadcast({ t: 'r', map: this.game.map, p: [...this.game.players.values()].map(p => [p.id, p.name, p.color, this.members.get(p.id)?.ready ? 1 : 0, p.job]) });
+    this.broadcast({ t: 'r', map: this.game.map, hard: this.game.hard, p: [...this.game.players.values()].map(p => [p.id, p.name, p.color, this.members.get(p.id)?.ready ? 1 : 0, p.job]) });
+  }
+
+  // Fin de partie : le résultat entre au classement, une seule fois.
+  rank(end) {
+    if (!this.records || this.ranked || end.phase !== 'over' || !end.board?.length) return;
+    const kills = 4 + STATS.findIndex(s => s.key === 'kills');
+    this.ranked = this.records.add({
+      map: MAPS[this.game.map].key, level: LEVELS[this.game.hard].key, names: end.board.map(p => p[1]),
+      won: end.won, wave: end.wave, time: end.time, kills: end.board.reduce((n, p) => n + p[kills], 0),
+    });
+    this.broadcast({ t: 'rank', ...this.ranked });
   }
 
   broadcast(o) {
@@ -159,6 +175,9 @@ export class Room {
     while (this.acc >= TICK) { if (!this.paused && !this.telling()) this.game.step(TICK); this.acc -= TICK; this.ticks++; stepped = true; }
     if (stepped) this.count();
     const v = this.vote;
-    if (stepped && this.game.players.size) this.broadcast({ ...this.game.snapshot(), n: this.ticks, intro: this.intro ? [this.intro.from, this.intro.skip.size, this.joined().length, [...this.intro.skip]] : undefined, paused: this.paused, vote: v ? [v.by, Math.ceil((v.end - this.ticks) * TICK), [...v.yes], [...v.no], this.joined().length] : undefined });
+    if (!stepped || !this.game.players.size) return;
+    const state = this.game.snapshot();
+    this.broadcast({ ...state, n: this.ticks, intro: this.intro ? [this.intro.from, this.intro.skip.size, this.joined().length, [...this.intro.skip]] : undefined, paused: this.paused, vote: v ? [v.by, Math.ceil((v.end - this.ticks) * TICK), [...v.yes], [...v.no], this.joined().length] : undefined });
+    this.rank(state);
   }
 }
