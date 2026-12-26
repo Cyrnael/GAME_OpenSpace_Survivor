@@ -8,7 +8,7 @@
 
 ## Jouer
 
-**[Télécharger la version Windows (v0.10)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.10.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
+**[Télécharger la version Windows (v0.14.2)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.14.2.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
 
 Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En multijoueur, les autres ouvrent dans leur navigateur l'adresse affichée, sans rien installer. La partie se lance quand tout le monde a coché « Prêt », et on peut aussi la rejoindre en cours. Le détail est dans [LISEZMOI.txt](LISEZMOI.txt).
 
