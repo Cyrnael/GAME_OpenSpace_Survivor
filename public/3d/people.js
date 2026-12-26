@@ -122,6 +122,35 @@ function frosty(type, s) {
   if (type === FIVES) for (const side of [0, Math.PI]) b.at(0, 0.84, 0, k => fiveS(k, 0.32), [0, side, 0]);
   return f;
 }
+// Pour l'introduction de la chambre froide : l'équipe en doudoune, un collègue, le magasinier congelé et le canard au bonnet.
+function puffer(f, coat, fur) {
+  for (const [y, r] of [[0.58, 0.39], [0.76, 0.42], [0.94, 0.4], [1.09, 0.34]]) f.body.blob(r, 11, coat, 0, y, 0, { scale: [1, 0.36, 0.86] });
+  f.body.box(0.035, 0.6, 0.03, '#e9eef2', 0, 0.84, 0.365).ring(0.3, 0.09, fur, 0, 1.17, 0, { rot: [1.57, 0, 0] });
+  for (const k of [f.armL, f.armR]) k.blob(0.17, 8, coat, 0, -0.08, 0, { scale: [1, 0.75, 1] }).blob(0.165, 8, coat, 0, -0.25, 0, { scale: [1, 0.7, 1] });
+  return f;
+}
+export const employeeCold = (job, color) => puffer(employee(job, color), color, '#f3e7d2');
+// Même doudoune rouge que le zombie qu'il va devenir. hurt : bouche ouverte.
+export function coldMate(hurt) {
+  const [coat, fur] = PARKA[0], f = puffer(figure({ tie: false, skin: '#f0bd95', body: coat, hair: null, smile: !hurt }), coat, fur); for (const k of [f.armL, f.armR]) k.blob(0.145, 9, '#2b3440', 0, -0.46, 0);
+  f.head(h => { h.dome(0.49, coat, 0, 0, -0.06, 1.75, { rot: [-0.72, 0, 0] }).ring(0.415, 0.075, fur, 0, 0.02, 0.13, { scale: [1, 1.02, 1.2] }); if (hurt) h.ball(0.085, '#6b1f1a', 0, -0.17, 0.365, { scale: [1, 1.2, 0.5] }); });
+  return f;
+}
+// eyes : nombre d'yeux ouverts, de 0 à 2.
+export function iceman(eyes) {
+  const skin = '#9fd0d8', f = figure({ zombie: true, tie: false, torn: false, skin, body: '#2f62ad', pants: '#254d8a', hair: null }); vest(f.body, '#e9f03a', '#dfe6ea', false);
+  for (const k of [f.armL, f.armR]) k.ball(0.125, '#e8872a', 0, -0.45, 0).tube(0.115, 0.115, 0.08, '#e8872a', 0, -0.36, 0).blob(0.13, 7, '#ffffff', 0, 0.02, 0, { scale: [1, 0.6, 1] });
+  f.head(h => {
+    for (const [i, s] of [1, -1].entries()) if (i >= eyes) h.ball(0.13, skin, s * 0.15, 0.03, 0.362).box(0.17, 0.022, 0.03, '#2f5560', s * 0.15, 0.0, 0.487); // paupières fermées
+    h.dome(0.445, '#2f62ad', 0, 0.06, -0.06, 1.3, { rot: [-0.5, 0, 0] }); for (const [x, y, z, r] of [[0, 0.46, -0.05, 0.2], [-0.22, 0.38, -0.05, 0.16], [0.24, 0.36, -0.08, 0.17], [0.38, 0.12, 0.05, 0.09], [-0.39, 0.1, 0.05, 0.09]]) h.blob(r, 8, '#f4fbff', x, y, z, { scale: [1.2, 0.6, 1] });
+    icicles(h);
+  });
+  return f;
+}
+export function coldDuck() {
+  const f = duck('#c9cf6a', true, true); f.body.at(0, 0.74, 0.21, h => { h.dome(0.245, '#e8485a', 0, 0, 0, 1.5).ring(0.225, 0.055, '#ffffff', 0, 0.02, 0, { rot: [1.57, 0, 0] }).tube(0.235, 0.24, 0.05, '#ffd23f', 0, 0.1, 0).ball(0.085, '#ffffff', 0, 0.28, 0); }, [-0.22, 0, 0.12]);
+  return f;
+}
 // style : tenue selon la carte. 0 bureau, 1 magasinier de l'entrepôt, 2 doudoune de la chambre froide.
 export function zombie(type, s = 0, style = 0) {
   const depot = style === 1; if (style === 2 && PARKA[type]) return frosty(type, s);

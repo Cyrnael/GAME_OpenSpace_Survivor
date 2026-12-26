@@ -418,6 +418,15 @@ test('connexions réelles : 8 joueurs, le 9e est refusé, les messages invalides
   room.close(); server.stop(true);
 });
 
+test('chaque carte a son introduction, jouable du début à la fin pour huit joueurs', async () => {
+  const { TALES } = await import('../src/story.js'), { MAPS } = await import('../src/maps.js');
+  expect(TALES.length).toBe(MAPS.length);
+  for (const { time, scene, speaker, cues, words } of TALES) {
+    expect(words.length).toBeGreaterThan(5); expect(cues.every(([t], i) => t < time && (!i || t >= cues[i - 1][0]))).toBe(true); expect(scene(time - 0.1).end).toBe(true);
+    for (let t = 0; t <= time; t += 0.1) { const o = scene(t); expect(o.cam.every(Number.isFinite)).toBe(true); if (o.line) expect(typeof speaker(o.line.who, t, 'A')).toBe('string'); if (o.crew) for (let i = 0; i < 8; i++) { const c = o.crew(i); expect(Number.isFinite(c.x + c.z + c.yaw)).toBe(true); } }
+  }
+});
+
 test("l'introduction retarde la partie, se passe à l'unanimité et ne se rejoue pas", async () => {
   const { Room } = await import('../src/room.js'), room = new Room(false, true); room.close();
   let last; const join = name => { const m = room.connect(s => { last = JSON.parse(s); }); room.receive(m, { t: 'join', name, v: 1 }); room.receive(m, { t: 'ready', on: true }); return m; };

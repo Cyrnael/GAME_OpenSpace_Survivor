@@ -11,7 +11,7 @@ export const U = 40; // une unité 3D = 40 points du jeu
 let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const W = WORLD.w / U, H = WORLD.h / U;
 
-function paint(w, h, draw, repeat) {
+export function paint(w, h, draw, repeat) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
   if (repeat) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...repeat); }
@@ -23,7 +23,7 @@ const carpet = () => paint(512, 512, g => {
   speckle(g, 512, 512, 22000); g.strokeStyle = '#2b3b5030'; g.lineWidth = 3; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256);
 }, [WORLD.w / 160, WORLD.h / 160]);
 const lawn = () => paint(256, 256, g => { g.fillStyle = '#6fae5c'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 5000; i++) { g.fillStyle = rnd() > 0.5 ? '#86c46e55' : '#4f8f4655'; g.fillRect(rnd() * 256, rnd() * 256, 2, 5); } }, [28, 24]);
-const drift = () => paint(256, 256, g => { g.fillStyle = '#e8f1f6'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 900; i++) { g.fillStyle = rnd() > 0.5 ? '#ffffff88' : '#c3d8e455'; g.fillRect(rnd() * 256, rnd() * 256, 6, 3); } }, [28, 24]);
+export const drift = () => paint(256, 256, g => { g.fillStyle = '#e8f1f6'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 900; i++) { g.fillStyle = rnd() > 0.5 ? '#ffffff88' : '#c3d8e455'; g.fillRect(rnd() * 256, rnd() * 256, 6, 3); } }, [28, 24]);
 const parquet = () => paint(880, 560, g => { for (let r = 0; r < 14; r++) for (let k = -1; k < 7; k++) { g.fillStyle = `hsl(${27 + rnd() * 5} ${44 + rnd() * 9}% ${50 + rnd() * 12}%)`; g.fillRect(k * 150 + r % 3 * 50, r * 40, 148, 38.5); } });
 
 // --- Petits objets ----------------------------------------------------------
@@ -46,7 +46,7 @@ function carton(k, x, y, z, w, h, d, i = 0) { k.box(w, h, d, ['#b98549', '#c99a5
 
 // --- Meubles : k est placé au centre du meuble, w et d sont sa largeur et sa profondeur
 let desks = 0;
-const MAKE = {
+export const MAKE = {
   desk(k, w, d) {
     const n = desks++, c = ['#e8794f', '#5a76d8', '#e8ac3a', '#3aa983'][n % 4];
     k.soft(w, 0.12, d, '#d8a469', 0, 0.98, 0, 0.04); for (const u of [-1, 0, 1]) k.box(0.1, 0.92, d - 0.2, '#e9edf4', u * (w / 2 - 0.12), 0.46, 0);
@@ -248,7 +248,7 @@ export function buildMap({ key, obstacles }, ground) {
 
 // Salle de réunion de l'introduction, centrée sur la table.
 export const carKit = color => { const k = new Kit(); car(k, 0, 0, color); return k; };
-const asKit = k => ['solid', 'glow'].flatMap(part => { const geo = k.build(part); if (!geo) return []; const m = new T.Mesh(geo, part === 'solid' ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }) : new T.MeshBasicMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = part === 'solid'; return [m]; });
+export const asKit = k => ['solid', 'glow'].flatMap(part => { const geo = k.build(part); if (!geo) return []; const m = new T.Mesh(geo, part === 'solid' ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }) : new T.MeshBasicMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = part === 'solid'; return [m]; });
 
 // Décor de l'introduction de l'entrepôt : la cour, la façade avec sa porte de quai, et l'allée derrière.
 export function buildDepot() {

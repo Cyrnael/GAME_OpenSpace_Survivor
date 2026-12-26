@@ -56,7 +56,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `src/events.js` | Les six événements surprises |
 | `src/traffic.js`, `src/belts.js`, `src/gags.js` | Ce qui bouge dans le décor : passages, convoyeurs, incidents |
 | `scripts/icon.js`, `assets/icon.ico` | L'icône du `.exe` |
-| `src/story.js`, `src/story-depot.js` | Déroulé des deux introductions |
+| `src/story.js`, `src/story-depot.js`, `src/story-cold.js` | Déroulé des introductions, une par carte |
 | `src/awards.js` | Bilan de fin de partie et titres |
 | `src/shared.js` | Carte et réglages communs au serveur et au navigateur |
 | `src/room.js` | Joueurs connectés et messages |
@@ -67,6 +67,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.14.2 :** introduction propre à la chambre froide.
 - **0.14.1 :** phrases des boss affichées en haut de l'écran.
 - **0.14 :** troisième carte, la chambre froide : sol verglacé, batteries à recharger, étiquettes géantes qui collent, portiques RFID, rupture de la chaîne du froid et imprimante thermique géante.
 - **0.13.3 :** petits réglages de probabilités.

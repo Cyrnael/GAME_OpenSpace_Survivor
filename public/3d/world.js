@@ -21,6 +21,7 @@ import { prop } from './props.js';
 import { buildMap, buildMeeting, buildDepot, carKit, U } from './decor.js';
 import { coldStage } from './cold.js';
 import { TALES, SEATS } from '../../src/story.js';
+import { buildFreezer, coldTale } from './story-cold.js';
 import { HORDE, DUCK_SIZE, MAN_SIZE } from '../../src/story-depot.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
@@ -419,14 +420,15 @@ export function createWorld(canvas, ground) {
   // --- Introduction : la salle de réunion, montée loin des cartes le temps de la scène.
   const FAR = -400, rooms = {};
   function intro({ W: w, H: h, dpr, t, team, map }) {
-    const tale = TALES[map]; resize(w, h, dpr); const room = rooms[tale.key] ??= (() => { const g = tale.key === 'depot' ? buildDepot() : buildMeeting(); g.position.x = FAR; scene.add(g); return g; })(); leave();
+    const tale = TALES[map]; resize(w, h, dpr); const room = rooms[tale.key] ??= (() => { const g = { depot: buildDepot, cold: buildFreezer, meeting: buildMeeting }[tale.key](); g.position.x = FAR; scene.add(g); return g; })(); leave();
     for (const m of maps) if (m) m.visible = false; room.visible = true; blaze.visible = flames.visible = false;
     for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
     const o = tale.scene(t), [cx, cy, cz, far, tip] = o.cam, wide = far * Math.max(1, 1.45 / (w / h)), jolt = Math.sin(t * 70) * 0.05 * o.shake + (o.burst !== null ? Math.sin(t * 90) * 0.1 * (1 - o.burst) : 0);
     cam.position.set(FAR + cx * 0.8 + jolt, cy + wide * tip, cz + wide * Math.sqrt(1 - tip * tip)); cam.lookAt(FAR + cx + jolt, cy, cz); cam.updateMatrixWorld();
-    sun.target.position.set(FAR, 0, 0); sun.position.copy(sun.target.position).add(SUN); sun.intensity = 2.6; sky.intensity = 0.85; scene.environmentIntensity = 0.34;
+    sun.target.position.set(FAR, 0, 0); sun.position.copy(sun.target.position).add(SUN); sun.color.set(tale.key === 'cold' ? '#e6f1ff' : '#ffe2b4'); sun.intensity = 2.6; sky.intensity = 0.85; scene.environmentIntensity = 0.34;
     const head = (x, y, z) => { v1.set(FAR + x, y, z).project(cam); return [(v1.x + 1) * W / 2, (1 - v1.y) * H / 2]; };
     if (tale.key === 'depot') return { state: o, heads: depot(o, t, team, room, head) };
+    if (tale.key === 'cold') { const heads = coldTale(o, t, team, room, { crowd, horde, item, mark, puff, beam, light, stage, head, FAR, U }); flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam); return { state: o, heads }; }
     team.forEach(({ job, color }, i) => { const [x, z, yaw] = SEATS[i], up = o.scare; crowd('p' + job + color, () => employee(job, color), 8).put(FAR + x, 0.2 + up * (0.25 + Math.abs(Math.sin(t * 9 + i)) * 0.3), z + (z < 0 ? -0.35 : 0.35) * up, yaw + Math.sin(t * 0.8 + i * 2) * 0.14 * (1 - up), 1.12, { sit: up < 0.3, arms: up > 0.3 ? 'up' : null, tilt: Math.sin(t * 1.3 + i * 1.7) * 0.02 }); });
     const { bruno: c, baker: k } = o;
     if (c.seen) (o.zombie ? chief(0) : crowd('bruno', bruno, 1)).put(FAR + c.x, 0, c.z, c.yaw, c.size, { walk: c.walk, arms: c.arms, tint: o.shake ? col.set('#ffffff').lerp(new T.Color('#7be05a'), o.shake * (0.5 + 0.5 * Math.sin(t * 22))) : WHITE });

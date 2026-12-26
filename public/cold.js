@@ -113,11 +113,11 @@ export function coldAir2d(g, cd, now, wind, { x, y, w, h }) {
 // Doudoune, capuche en fourrure et stalactite sous le nez, par-dessus un zombie déjà dessiné.
 const COATS = { 0: ['#d6453a', '#f3e7d2'], 1: ['#2f8fd6', '#ffffff'], 2: ['#37445c', '#cdb893'], [TEMP]: ['#f08a1e', '#fff3d6'], [DEADZONE]: ['#6b7480', '#dfe6ea'], [TERMINAL]: ['#8f2f3f', '#e9d9c4'], [FIVES]: ['#f4f7f8', '#cfe3ee'] };
 export const coated = type => type in COATS;
-export function parka2d(g, x, y, r, type, right) {
+export function parka2d(g, x, y, r, type, right, alive) {
   const [coat, fur] = COATS[type]; g.save(); g.translate(x, y); g.scale(right ? 1 : -1, 1);
   if (type !== FIVES) { for (let i = 0; i < 3; i++) box(g, -r * 0.8, r * (-0.32 + i * 0.37), r * 1.6, r * 0.38, r * 0.19, coat); g.strokeStyle = '#0003'; g.lineWidth = 1.5; for (let i = 1; i < 3; i++) { g.beginPath(); g.moveTo(-r * 0.72, r * (-0.32 + i * 0.37)); g.lineTo(r * 0.72, r * (-0.32 + i * 0.37)); g.stroke(); } box(g, r * 0.06, -r * 0.3, r * 0.08, r * 1.08, 0, '#20262b'); }
   g.strokeStyle = coat; g.lineWidth = r * 0.34; g.beginPath(); g.arc(-r * 0.03, -r * 0.8, r * 0.66, 2.1, 5.9); g.stroke(); g.strokeStyle = fur; g.lineWidth = r * 0.2; g.setLineDash([r * 0.2, r * 0.09]); g.beginPath(); g.arc(0, -r * 0.76, r * 0.53, 1.6, 6.1); g.stroke(); g.setLineDash([]);
-  g.fillStyle = '#c9f0ff'; for (const [u, l] of [[0.2, 0.3], [0.33, 0.4]]) { g.beginPath(); g.moveTo(r * (u - 0.05), -r * 0.58); g.lineTo(r * (u + 0.05), -r * 0.58); g.lineTo(r * u, -r * (0.58 - l)); g.fill(); }
+  g.fillStyle = '#c9f0ff'; if (!alive) for (const [u, l] of [[0.2, 0.3], [0.33, 0.4]]) { g.beginPath(); g.moveTo(r * (u - 0.05), -r * 0.58); g.lineTo(r * (u + 0.05), -r * 0.58); g.lineTo(r * u, -r * (0.58 - l)); g.fill(); }
   g.restore();
 }
 // Le Yétiquette : yéti blanc givré, couvert d'étiquettes « −18 °C », rouleau géant dans le dos.

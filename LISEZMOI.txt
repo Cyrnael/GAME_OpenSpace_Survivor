@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.14.1 (essai)
+OPEN SPACE SURVIVOR : version 0.14.2 (essai)
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.

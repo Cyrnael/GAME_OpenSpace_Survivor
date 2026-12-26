@@ -17,6 +17,7 @@ import { YETI_FIGHT } from '../src/yeti.js';
 import { frostGround, frostFurniture, coldMarks, degrees, tagShot2d, burning2d, iceBlock2d, coldGround2d, coldThings2d, coldAir2d, coated, parka2d, yeti2d, yetiMood2d } from './cold.js';
 import { createWorld } from './3d/world.js';
 import { TALES, SEATS, DOOR } from '../src/story.js';
+import { coldTale2d, pdaCloseUp } from './story-cold2d.js';
 import { HORDE as INVADERS, PORT, CRATE } from '../src/story-depot.js';
 
 const $ = id => document.getElementById(id);
@@ -1394,7 +1395,8 @@ function frameTale(t, W, H, dpr) {
   while (cue < cues.length && t >= cues[cue][0]) { if (t - cues[cue][0] < 0.6) hear(cues[cue][1], { n: 0 }); cue++; }
   const crew = [...roster.values()].map(r => ({ job: r.job, color: r.color, name: r.name })), team = [...crew, ...EXTRAS.slice(0, Math.max(0, 4 - crew.length)).map(([job, color]) => ({ job, color }))];
   $('gl').hidden = flat;
-  const { state, heads } = flat ? (key === 'depot' ? depot2d : tale2d)(t, W, H, team) : world.intro({ W, H, dpr, t, team, map }), q = clamp(W / 1100, 0.72, 1.25), font = (n, w = 600) => { g.font = `${w} ${Math.round(n * q)}px "Segoe UI",system-ui,sans-serif`; };
+  const { state, heads } = flat ? { depot: depot2d, cold: cold2d, meeting: tale2d }[key](t, W, H, team) : world.intro({ W, H, dpr, t, team, map }), q = clamp(W / 1100, 0.72, 1.25), font = (n, w = 600) => { g.font = `${w} ${Math.round(n * q)}px "Segoe UI",system-ui,sans-serif`; };
+  if (state.screen) pdaCloseUp(g, state.screen, W, H);
   g.textAlign = 'center';
   if (state.line) { // bulle de dialogue, gardée dans l'écran
     const { who, text } = state.line, name = speaker(who, t, team[0].name), [hx, hy] = heads[who] ?? [W / 2, H], loud = text.startsWith('COIN');
@@ -1410,7 +1412,7 @@ function frameTale(t, W, H, dpr) {
   if (words) { font(38, 800); g.fillStyle = '#ffd54f'; for (const [i, l] of wrapText(words, Math.min(760 * q, W - 40)).entries()) g.fillText(l, W / 2, H / 2 - 20 * q + i * 48 * q); }
   const said = words || (state.line ? [speaker(state.line.who, t, team[0].name), state.line.text].filter(Boolean).join(' : ') : ''); if (said && $('tale-text').textContent !== said) $('tale-text').textContent = said;
 }
-// La même scène vue à plat, pour l'affichage 2D.
+const cold2d = (t, W, H, team) => coldTale2d(g, t, W, H, team, { person2d, employee2d, common2d, duck });
 // Introduction de l'entrepôt en 2D : l'intérieur, puis la cour vue de face avec la porte du quai.
 function depot2d(t, W, H, team) {
   const o = TALES[1].scene(t), z = o.inside ? Math.min(W / 11, H / 7) : Math.min(W / 17, H / 12), [cx, cz, low] = o.inside ? [-0.4, -7.2, 0.66] : [0, 3, 0.7], side = o.inside ? -0.6 : 0, // les corps plats sont plus larges : on écarte un peu la main et le canard
@@ -1440,6 +1442,7 @@ function depot2d(t, W, H, team) {
   if (!o.inside) for (const [i, p] of team.entries()) { const c = o.crew(i); if (c.seen) employee2d(X(c.x), Y(c.z) - o.scare * Math.abs(Math.sin(t * 9 + i)) * r * 0.5, r, p.color, p.job, c.walk, i % 2 === 0); }
   const first = o.crew(0); return { state: o, heads: { duck: [X(o.duck.x + side), Y(o.inside ? w.z : o.duck.z, o.duck.y + 1.3)], worker: [wx, wy - r * 2.8], team: first.seen ? [X(first.x), Y(first.z) - r * 2.2] : [X(o.car.x), Y(o.car.z) - z * 2.2] } };
 }
+// La réunion de l'open space vue à plat, pour l'affichage 2D.
 function tale2d(t, W, H, team) {
   const o = TALES[0].scene(t), z = Math.min(W / 17, H / 13), X = x => W / 2 + (x - 0.4) * z, Y = y => H * 0.56 + y * z, r = z * 0.52;
   g.fillStyle = '#20262b'; g.fillRect(0, 0, W, H); box(g, X(-7.2), Y(-6.6), 15.2 * z, 11.4 * z, 6, '#e8dcc6'); box(g, X(-7), Y(-4.5), 14.8 * z, 9.1 * z, 0, '#b98a5a'); box(g, X(DOOR[0]) - z, Y(-6.6), 2 * z, 2.1 * z, 0, '#53677a');
