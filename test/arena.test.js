@@ -105,7 +105,7 @@ test('arène : verrouillée hors essai tant que Gryzzly tient, puis ouverte pour
 });
 
 test('victoire : cinématique pour tous, que chacun peut passer, puis le classement', () => {
-  const out = [], room = new Room(false, true, new Records()); room.close(); const ms = [0, 1].map(() => room.connect(s => out.push(JSON.parse(s)))); for (const m of ms) { room.receive(m, { t: 'join', name: 'P' + m.id, map: ARENA, v: 1 }); room.receive(m, { t: 'ready', on: true }); }
+  const out = [], records = new Records(); records.unlock(); const room = new Room(false, true, records); room.close(); const ms = [0, 1].map(() => room.connect(s => out.push(JSON.parse(s)))); for (const m of ms) { room.receive(m, { t: 'join', name: 'P' + m.id, map: ARENA, v: 1 }); room.receive(m, { t: 'ready', on: true }); }
   const tick = () => { room.last -= 40; room.update(); return out.findLast(m => m.t === 's'); };
   room.receive(ms[0], { t: 'start' }); expect(tick().intro).toBeTruthy(); for (const m of ms) room.receive(m, { t: 'skip' }); expect(tick().intro).toBe(undefined);
   for (const [i, m] of ms.entries()) room.receive(m, { t: 'style', i }); tick(); room.game.boss.hp = 0; let s = tick(); expect([s.phase, s.won, !!s.outro]).toEqual(['over', true, true]);

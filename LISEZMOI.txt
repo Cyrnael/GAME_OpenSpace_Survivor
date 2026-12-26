@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.17.0 (essai)
+OPEN SPACE SURVIVOR : version 0.17.0
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -67,6 +67,7 @@ Quatre cartes au choix : l'open space, l'entrepôt, la chambre froide et le Bure
 hors du temps. À plusieurs, elle se choisit dans le lobby et vaut pour tout le monde.
 
 LE BUREAU HORS DU TEMPS
+Fermée au départ : quelque chose l'ouvrira, à vous de trouver quoi.
 Une arène sans vagues, avec un seul boss : le Maître du Temps. Au début, chacun
 choisit son style : Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure » (tes 4
 armes et tes 4 bonus, gardés pour la prochaine fois). Tout commence à
