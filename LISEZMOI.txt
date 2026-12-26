@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.16.0 (essai)
+OPEN SPACE SURVIVOR : version 0.17.0 (essai)
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -28,7 +28,7 @@ jeu se met en pause et chacun choisit une amélioration (clic, ou touches 1 à 4
 Il y a 15 armes et 10 bonus passifs. Chacun peut porter 4 armes et 4 bonus :
 essayez d'être complémentaires.
 À son dernier niveau (carte dorée), chaque arme et chaque bonus passif débloque un pouvoir.
-Trois cartes : l'open space, l'entrepôt et la chambre froide. Dans la chambre
+Quatre cartes, décrites plus bas. Dans la chambre
 froide, le sol glisse et le froid vide ta batterie (barre bleue sous ta vie) :
 à plat, tes armes ralentissent. Recharge-la aux bornes vertes. Les étiquettes au
 sol collent, les portiques révèlent un bonus mais attirent les zombies, et la
@@ -63,8 +63,21 @@ et en équipe, avec la version du jeu. Elles sont gardées sur le PC de l'hôte 
 pas. Chaque PC qui héberge a son propre classement.
 
 CARTES
-Trois cartes au choix : l'open space, l'entrepôt et la chambre froide. À plusieurs,
-elle se choisit dans le lobby et vaut pour tout le monde.
+Quatre cartes au choix : l'open space, l'entrepôt, la chambre froide et le Bureau
+hors du temps. À plusieurs, elle se choisit dans le lobby et vaut pour tout le monde.
+
+LE BUREAU HORS DU TEMPS
+Une arène sans vagues, avec un seul boss : le Maître du Temps. Au début, chacun
+choisit son style : Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure » (tes 4
+armes et tes 4 bonus, gardés pour la prochaine fois). Tout commence à
+mi-puissance ; les petits zombies que le boss appelle donnent des niveaux, et
+chaque niveau mène une arme ou un bonus à son pouvoir ultime.
+- Portails : ses attaques en sortent, et tu peux les traverser.
+- Arrêt du temps : monte vite sur une case éclairée, sinon tu es figé.
+- Aiguilles géantes : elles balaient le cadran, tourne avec elles.
+- Tâche à déclarer : cours sur la case de la couleur demandée.
+- Retour en arrière : casse les trois sabliers, sinon il reprend de la vie.
+- La boucle : ils sont trois. Sur le vrai, la montre avance.
 
 Quand une allée clignote, quitte-la : une course de chaises (open space) ou un
 transpalette (entrepôt) va passer et t'emporter contre le mur. À l'entrepôt, on
