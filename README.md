@@ -67,6 +67,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.14.1 :** phrases des boss affichées en haut de l'écran.
 - **0.14 :** troisième carte, la chambre froide : sol verglacé, batteries à recharger, étiquettes géantes qui collent, portiques RFID, rupture de la chaîne du froid et imprimante thermique géante.
 - **0.13.3 :** petits réglages de probabilités.
 - **0.13.2 :** post-it de l'inventaire surprise bien visibles, le Terminal en panne devient un zombie en combinaison avec un gros PDA durci.

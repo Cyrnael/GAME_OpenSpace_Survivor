@@ -48,12 +48,13 @@ ul{list-style:none;margin:0;padding:0}
 #boss-tip{display:inline-block;margin-top:8px;padding:6px 16px;border-radius:10px;background:#161b2ce6;color:#ffe14d;font-size:17px}#boss-tip[hidden],#boss-week[hidden]{display:none}
 #boss-week{display:flex;justify-content:center;gap:4px;margin-top:8px;font-size:14px}#boss-week span{padding:3px 11px;border-radius:7px;background:#161b2ccc;color:#dfe8f2}#boss-week .past{opacity:.55;text-decoration:line-through}#boss-week .today{background:#fff;color:#161b2c}#boss-week .today:last-child{background:#ff8a3c;color:#161b2c}#boss-week .week{background:none;text-shadow:0 1px 3px #000c}
 /* Phrase d'un boss : bandeau rouge à son arrivée, vert quand il est battu */
-#intro{position:absolute;left:0;right:0;bottom:72px;padding:16px 24px 20px;display:grid;gap:8px;justify-items:center;text-align:center;color:#fff;background:#a80f26f0;border-block:6px solid;box-shadow:0 0 60px #0009;animation:shout .45s cubic-bezier(.2,1.5,.4,1)}
+#intro{position:absolute;left:0;right:0;top:64px;padding:16px 24px 20px;display:grid;gap:8px;justify-items:center;text-align:center;color:#fff;background:#a80f26f0;border-block:6px solid;box-shadow:0 0 60px #0009;animation:shout .45s cubic-bezier(.2,1.5,.4,1)}
 #intro.last{background:#0c6a43f2}
 #intro-name{font-size:clamp(19px,2.2vw,28px);line-height:1.15;color:#ffe14d}
 #intro-line{max-width:24em;font-style:normal;font-weight:800;font-size:clamp(23px,min(4.4vw,7.4vh),58px);line-height:1.12;letter-spacing:-.015em;text-wrap:balance;text-shadow:0 3px 0 #0006}
 @keyframes shout{from{transform:scale(1.25);opacity:0}}@media(prefers-reduced-motion:reduce){#intro{animation:none}}
-@media(max-width:760px){#intro{bottom:64px;padding:12px 14px 14px}}@media(max-height:480px){#intro{bottom:54px;padding:6px 14px 8px;gap:2px}}
+@media(max-width:760px){#intro{padding:12px 14px 14px}}@media(max-height:480px){#intro{top:54px;padding:6px 14px 8px;gap:2px}}
+:is(#boss,#event,#news){margin-top:var(--shout,0)}#hud.speech #boss-name{display:none}#hud.farewell:not(:has(#event:not([hidden]))) #news{margin-top:calc(var(--shout) - 56px)} /* sous le bandeau tant que le boss parle ; son nom y est déjà */
 @media(max-width:600px){#boss{top:150px;width:calc(100vw - 28px);font-size:14px}#gear{bottom:auto;top:200px}}
 #lives{position:absolute;top:12px;right:16px;font-weight:700;color:#ff8f9d}
 #news{position:absolute;top:128px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:9px 18px;white-space:pre-line;text-align:center;font-weight:700;background:#20262be6;border-radius:6px}

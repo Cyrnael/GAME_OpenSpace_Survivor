@@ -267,7 +267,7 @@ let introFor = -1, introTimer;
 function bossHud(s) {
   const b = s.phase === 'play' ? s.boss : null, info = b && BOSSES[b[0]];
   $('boss').hidden = !b;
-  if (!b) { if (introFor >= 0 && s.phase === 'play') { quote(introFor, 'last'); if (introFor === YETI) announce(`Le froid est vaincu : ${mode === 'solo' ? 'ta batterie reste pleine' : 'vos batteries restent pleines'} pendant 60 secondes.`); if (introFor === RARE) announce(`Plus d'heures à déclarer ! ${mode === 'solo' ? 'Tu cours' : "Toute l'équipe court"} plus vite pendant ${HOURS.reward} secondes.`); } else if (s.phase !== 'play') $('intro').hidden = true; introFor = -1; return; }
+  if (!b) { if (introFor >= 0 && s.phase === 'play') { quote(introFor, 'last'); if (introFor === YETI) announce(`Le froid est vaincu : ${mode === 'solo' ? 'ta batterie reste pleine' : 'vos batteries restent pleines'} pendant 60 secondes.`); if (introFor === RARE) announce(`Plus d'heures à déclarer ! ${mode === 'solo' ? 'Tu cours' : "Toute l'équipe court"} plus vite pendant ${HOURS.reward} secondes.`); } else if (s.phase !== 'play') hush(); introFor = -1; return; }
   $('boss-name').textContent = `${info.name}, ${info.title}`;
   const [tip, left] = s.ft ?? [0, 0], task = taskOf(s.ft, me), line = tip === TIP.hours && task >= 0 ? `Déclare « ${TASKS[task].text} » : cours sur la case ${TASKS[task].on} ! ${left} s` : tip === TIP.hours && task === -1 ? `Tes heures sont validées ! ${left} s` : tip ? TIPS[tip] + (left ? ` ${left} s` : '') : ''; if ($('boss-tip').textContent !== line) $('boss-tip').textContent = line; $('boss-tip').hidden = !line;
   const week = s.ft?.[4], page = week ? week.slice(0, 2).join() : ''; // calendrier de Samuel
@@ -276,12 +276,14 @@ function bossHud(s) {
   if (introFor === b[0]) return;
   introFor = b[0]; quote(b[0], 'line');
 }
+const hush = () => { $('intro').hidden = true; $('hud').classList.remove('speech', 'farewell'); $('hud').style.removeProperty('--shout'); };
 // Le mot du boss quand il arrive (line) ou quand il est battu (last).
 function quote(n, key) {
   const { name, title, color, [key]: words } = BOSSES[n], last = key === 'last', box = $('intro');
-  $('intro-name').textContent = last ? `Les derniers mots de ${name}` : `${name}, ${title}`; $('intro-line').textContent = `«\u00a0${words}\u00a0»`;
+  $('intro-name').textContent = last ? `Les derniers mots de ${name}`.replace('de Le ', 'du ') : `${name}, ${title}`; $('intro-line').textContent = `«\u00a0${words}\u00a0»`;
   box.className = key; box.style.borderColor = color; box.hidden = true; void box.offsetWidth; box.hidden = false; // relance l'animation
-  clearTimeout(introTimer); introTimer = setTimeout(() => { box.hidden = true; }, 5500);
+  clearTimeout(introTimer); introTimer = setTimeout(hush, 5500);
+  $('hud').classList.toggle('speech', !last); $('hud').classList.toggle('farewell', last); $('hud').style.setProperty('--shout', box.offsetHeight + 4 + 'px'); // le reste descend sous le bandeau
 }
 // Bandeau en haut de la carte : arme, bonus passif ou soin, avec la touche du clavier à droite.
 function band(u, key) {
