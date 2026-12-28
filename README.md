@@ -1,41 +1,140 @@
-# GAME_OpenSpace_Survivor
+# Open Space Survivor
 
-**Open Space Survivor** : un jeu coopératif dans le navigateur, façon *Vampire Survivors*. Des employés défendent leur open space contre une invasion de zombies, de 1 à 8 joueurs sur le même réseau.
+![Open Space Survivor : une équipe d'employés face à des zombies de bureau et à un ours géant](docs/banniere.jpg)
 
-![Une partie à huit](docs/partie.jpg)
+Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un jeu coopératif façon *Vampire Survivors*, de 1 à 8 joueurs : tes armes attaquent toutes seules, à toi de bouger, de choisir tes améliorations et de relever ceux qui tombent.
 
-![Les armes](docs/armes.png)
+[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.0.zip)
+
+**[Télécharger la version Windows (v0.19.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
+
+**Un seul PC lance le jeu. Les autres le rejoignent dans leur navigateur, sur le même réseau, sans rien installer.**
+
+## En images
+
+![Extraits de parties : l'open space, l'entrepôt et la caverne de Gryzzly](docs/jeu.webp)
+
+### Cinq cartes
+
+![L'open space : huit joueurs entre les bureaux, au milieu des zombies et des explosions](docs/open-space.jpg)
+
+**L'open space.** Des bureaux, une salle de réunion, et beaucoup trop de monde.
+
+| L'entrepôt | La chambre froide |
+|---|---|
+| ![L'entrepôt : l'équipe affronte le Cariste fou entre les racks et les convoyeurs](docs/entrepot.jpg) | ![La chambre froide : l'équipe affronte la Reine des glaçons sur un sol gelé](docs/chambre-froide.jpg) |
+| Des racks, des quais et des convoyeurs sur lesquels on peut marcher. | Le sol glisse et le froid vide ta batterie. Recharge-la à temps. |
+
+| La caverne de Gryzzly | Le Bureau hors du temps |
+|---|---|
+| ![La caverne : Gryzzly, un ours violet géant en bonnet de nuit, face à l'équipe](docs/caverne.jpg) | ![Le Bureau hors du temps : le Maître du Temps sur un cadran géant](docs/bureau-hors-du-temps.jpg) |
+| Une arène, un seul boss, réveillé en pleine hibernation. Chacun de ses pouvoirs a sa parade. | Bats Gryzzly pour l'ouvrir, puis affronte le Maître du Temps, Grand Sorcier des Feuilles d'Heures. |
+
+### Six métiers
+
+![Les six métiers : Logistique, Technicien SAV, Support chef de projet, Commercial, Chef de projet et Manager](docs/metiers.jpg)
+
+Chaque métier a son pouvoir et son arme de départ.
+
+### Quinze armes, sorties tout droit de l'entrepôt
+
+![Les quinze armes, du pistolet à étiquettes au QR code géant](docs/armes.jpg)
+
+Au dernier niveau, chaque arme débloque un pouvoir ultime.
+
+### Des zombies qui connaissent la maison
+
+![Six zombies : l'Intérimaire du picking, la Palette vivante, le Code-barres illisible, la Zone blanche, le Terminal en panne et les 5S](docs/zombies.jpg)
+
+Neuf sortes de zombies arrivent au fil des vagues, et un boss toutes les trois vagues.
+
+### Avant, pendant et après la partie
+
+| La salle d'attente | Les améliorations | Le tableau de fin |
+|---|---|---|
+| ![La salle d'attente : l'équipe, les métiers, les cartes et la discussion](docs/salle-attente.jpg) | ![Le choix d'une amélioration parmi trois cartes](docs/ameliorations.jpg) | ![Le tableau de fin : les scores et les titres de chaque joueur](docs/tableau-de-fin.jpg) |
+| Choisissez vos métiers et la carte, et discutez en attendant. | À chaque niveau, une carte parmi trois. | Qui sera « Employé du mois » ? Et qui était « En télétravail » ? |
 
 ## Jouer
 
-**[Télécharger la version Windows (v0.19.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.0.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
+1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
+2. Double-clique sur **OpenSpaceSurvivor.exe**. Il n'est pas signé, donc Windows peut afficher un avertissement : **Informations complémentaires**, puis **Exécuter quand même**.
+3. Choisis **Jouer en solo** ou **Multijoueur**. À plusieurs, donne à tes collègues l'adresse affichée : ils l'ouvrent dans leur navigateur.
 
-Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En multijoueur, les autres ouvrent dans leur navigateur l'adresse affichée, sans rien installer. La partie se lance quand tout le monde a coché « Prêt », et on peut aussi la rejoindre en cours. Le détail est dans [LISEZMOI.txt](LISEZMOI.txt).
+| Touche | Action |
+|---|---|
+| ZQSD ou flèches | Se déplacer |
+| 1 à 4, ou clic | Choisir une amélioration |
+| Échap | Menu : pause en solo, vote de l'équipe à plusieurs |
+| M | Couper le son |
 
-- **Déplacement :** ZQSD ou flèches. Les armes attaquent toutes seules. Échap ouvre le menu : pause en solo, vote de l'équipe pour quitter à plusieurs.
-- **Niveaux :** ramassez les post-it, puis choisissez une amélioration parmi trois.
-- **Pouvoirs ultimes :** au dernier niveau, chaque arme et chaque bonus passif débloque un pouvoir spécial. Chacun peut porter 4 armes et 4 bonus passifs.
-- **Discussion :** à plusieurs, écrivez-vous dans la salle d'attente et sur le tableau de fin.
-- **Difficulté :** Stagiaire, CDI ou Heures sup non payées.
-- **Classement :** les meilleures parties de chaque carte, en solo et en équipe, gardées sur le PC de l'hôte même quand le jeu est mis à jour.
-- **Entraide :** restez à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
-- **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
-- **Métiers :** choisissez parmi logistique, technicien SAV, support chef de projet, commercial, chef de projet et manager. Chacun a son pouvoir et son arme de départ.
-- **Cartes :** l'open space ; l'entrepôt, avec ses racks, ses quais, sa salle SAV et ses convoyeurs, sur lesquels on peut marcher ; la chambre froide, où le sol glisse et où le froid vide les batteries ; la caverne de Gryzzly et le Bureau hors du temps, deux arènes contre un seul boss.
-- **Arènes :** pas de vagues. Choisissez un style de combat (Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure »), puis affrontez Gryzzly, réveillé en pleine hibernation : chacun de ses pouvoirs a sa parade. Le battre ouvre l'arène du Maître du Temps, Grand Sorcier des Feuilles d'Heures.
-- **Gare aux passages :** course de chaises à roulettes au bureau, transpalette, convoyeur qui s'emballe et racks qui tombent à l'entrepôt.
-- **Zombies :** neuf sortes, dont la Palette vivante, la Zone blanche et les 5S, qui arrivent au fil des vagues.
-- **Événements surprises :** panne de Wi-Fi, coupure de courant, inventaire surprise, livraison express, exercice incendie et pause café.
-- **Son :** bruitages et musique créés par le jeu lui-même, avec volume réglable. La touche M coupe tout.
-- **Image :** en 3D, allégée automatiquement si l'ordinateur est trop lent. Le réglage est à côté du son, avec un mode 2D.
-- **But :** battre les cinq boss de la carte, un toutes les trois vagues. Chaque carte a les siens, et chacun se bat autrement.
-- **Fin de partie :** un tableau compare les joueurs et décerne huit titres, comme « Employé du mois » ou « En télétravail ».
+Le détail, avec les règles et les solutions en cas de problème, est dans [LISEZMOI.txt](LISEZMOI.txt). Une question ou une idée ? [Écris-la ici](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/issues).
 
 ## Soutenir le jeu
 
-Le jeu est gratuit. Si vous l'aimez, vous pouvez m'offrir un café avec PayPal :
+Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 
 [![Offrez-moi un café](docs/cafe.svg)](https://paypal.me/cyrnael)
+
+<details>
+<summary><b>Tout ce qu'il y a dans le jeu</b></summary>
+
+- **Niveaux :** ramasse les post-it pour faire monter l'équipe. Chacun peut porter 4 armes et 4 bonus passifs, parmi 15 armes et 10 bonus.
+- **Pouvoirs ultimes :** un par arme et par bonus passif, au dernier niveau.
+- **Boss :** cinq par carte dans l'open space, l'entrepôt et la chambre froide. Chacun se bat autrement.
+- **Arènes :** pas de vagues. Choisis un style de combat (Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure »), puis affronte le boss.
+- **Entraide :** reste à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
+- **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
+- **Événements surprises :** panne de Wi-Fi, coupure de courant, inventaire surprise, livraison express, exercice incendie et pause café.
+- **Gare aux passages :** course de chaises à roulettes au bureau, transpalette, convoyeur qui s'emballe et racks qui tombent à l'entrepôt.
+- **Difficulté :** Stagiaire, CDI ou Heures sup non payées.
+- **Classement :** les meilleures parties de chaque carte, en solo et en équipe, gardées sur le PC de l'hôte même quand le jeu est mis à jour.
+- **Discussion :** dans la salle d'attente et sur le tableau de fin.
+- **Partie en cours :** on peut la rejoindre à tout moment.
+- **Introductions :** chaque carte a sa petite scène, que l'on peut passer.
+- **Son :** bruitages et musique créés par le jeu lui-même, avec volume réglable.
+- **Image :** en 3D, allégée automatiquement si l'ordinateur est trop lent, avec un mode 2D.
+
+</details>
+
+<details>
+<summary><b>Toutes les versions</b></summary>
+
+- **0.19 :** cinquième carte, la caverne de Gryzzly : une arène où chaque pouvoir du boss a sa parade, avec sa scène d'introduction. Le Bureau hors du temps s'ouvre une fois Gryzzly battu dans sa caverne.
+- **0.18.1 :** toutes les cartes sont ouvertes dès le départ, y compris le Bureau hors du temps.
+- **0.18 :** discussion entre joueurs dans la salle d'attente et sur le tableau de fin.
+- **0.17 :** quatrième carte, le Bureau hors du temps : une arène contre le Maître du Temps, avec choix du style de combat, introduction et cinématique de fin.
+- **0.16 :** dix nouveaux boss. L'entrepôt et la chambre froide ont maintenant chacun leurs cinq boss, avec leurs combats et leurs phrases.
+- **0.15 :** cinq nouveaux bonus passifs (Équipement EPI, Rouleau XXL, Formation continue, Batterie longue durée, Esprit d'équipe) et quatre bonus au plus par joueur, trois niveaux de difficulté, classement des meilleures parties.
+- **0.14.2 :** introduction propre à la chambre froide.
+- **0.14.1 :** phrases des boss affichées en haut de l'écran.
+- **0.14 :** troisième carte, la chambre froide : sol verglacé, batteries à recharger, étiquettes géantes qui collent, portiques RFID, rupture de la chaîne du froid et imprimante thermique géante.
+- **0.13.3 :** petits réglages de probabilités.
+- **0.13.2 :** post-it de l'inventaire surprise bien visibles, le Terminal en panne devient un zombie en combinaison avec un gros PDA durci.
+- **0.13.1 :** phrases des boss en grand, dans un bandeau de couleur.
+- **0.13 :** un combat différent pour chaque boss (réunion obligatoire, os à ronger, hologrammes et semaine de quatre jours, final en trois phases), une phrase à l'arrivée de chaque boss et ses derniers mots, Bruno sans sa clé plate.
+- **0.12.2 :** introduction de l'entrepôt refaite, moins de canards en même temps pendant le combat contre Bruno.
+- **0.12.1 :** plan des deux cartes revu, chaises à roulettes en deux groupes de trois, rack qui bloque une allée en tombant, boss avec de nouveaux objets en main, zombies ralentis dans le feu de l'exercice incendie.
+- **0.12 :** entrepôt refait avec des convoyeurs en marche, zombies en tenue de magasinier, transpalette, rack qui tombe et convoyeur fou ; course de chaises à roulettes dans l'open space ; icône du programme.
+- **0.11 :** introduction propre à l'entrepôt, exercice incendie avec un feu qui se referme, pouvoir au maximum de chaque bonus passif, retour au menu avec la touche Échap (vote à plusieurs), réseau ouvert seulement en multijoueur, panne de Wi-Fi de 5 secondes, code-barres et logo « 5S » sur les t-shirts des zombies.
+- **0.10 :** scène d'introduction au lancement, personnage toujours au centre de l'écran en 3D, décor autour des cartes.
+- **0.9.1 :** correction des saccades après une pause et des tremblements, affichage plus léger sur les PC modestes.
+- **0.9 :** tout le jeu passe en figurines 3D : personnages, boss, armes, effets, cartes et accueil. La qualité de l'image s'adapte à l'ordinateur, avec un mode 2D.
+- **0.8 :** six événements surprises pendant la partie.
+- **0.7.1 :** un onglet resté ouvert depuis une ancienne version se met à jour tout seul, métier choisi mieux signalé sur les navigateurs anciens, changement de métier plus visible en fin de partie.
+- **0.7 :** six métiers, un pouvoir ultime par arme, six nouveaux zombies, carte « entrepôt », sons et musique, tableau de fin avec huit titres, écran d'accueil et salle d'attente refaits, vie affichée sous le nom, type de carte affiché (arme, bonus passif ou soin).
+- **0.6 :** menu solo et multijoueur, salle d'attente avec « Prêt », pause en solo, difficulté adaptée au nombre de joueurs.
+- **0.5 :** une minute pour relever un joueur, vies de groupe, niveaux affichés sur les cartes, cadre doré au niveau ultime, donuts limités à une minute, nouveaux détails sur deux boss.
+- **0.4.3 :** le premier boss s'appelle maintenant Bruno COIN-COIN.
+- **0.4.2 :** donut qui soigne, bonnet de Samuel corrigé, barbe et lunettes.
+- **0.4.1 :** une icône pour chaque arme et chaque bonus.
+- **0.4 :** les 15 armes.
+- **0.3.1 :** nom des boss au-dessus de leur tête.
+- **0.3 :** les cinq boss et la victoire.
+- **0.2 :** niveaux d'équipe, améliorations, relever un collègue.
+- **0.1 :** prototype en coopération.
+
+</details>
 
 ## Développer
 
@@ -72,39 +171,4 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `public/3d/` | Figurines, cartes et mise en scène 3D |
 | `public/` | Reste de l'affichage : menus, textes, icônes, styles et mode 2D de secours |
 | `test/` | Tests automatiques |
-
-## Versions
-
-- **0.19 :** cinquième carte, la caverne de Gryzzly : une arène où chaque pouvoir du boss a sa parade, avec sa scène d'introduction. Le Bureau hors du temps s'ouvre une fois Gryzzly battu dans sa caverne.
-- **0.18.1 :** toutes les cartes sont ouvertes dès le départ, y compris le Bureau hors du temps.
-- **0.18 :** discussion entre joueurs dans la salle d'attente et sur le tableau de fin.
-- **0.17 :** quatrième carte, le Bureau hors du temps : une arène contre le Maître du Temps, avec choix du style de combat, introduction et cinématique de fin.
-- **0.16 :** dix nouveaux boss. L'entrepôt et la chambre froide ont maintenant chacun leurs cinq boss, avec leurs combats et leurs phrases.
-- **0.15 :** cinq nouveaux bonus passifs (Équipement EPI, Rouleau XXL, Formation continue, Batterie longue durée, Esprit d'équipe) et quatre bonus au plus par joueur, trois niveaux de difficulté, classement des meilleures parties.
-- **0.14.2 :** introduction propre à la chambre froide.
-- **0.14.1 :** phrases des boss affichées en haut de l'écran.
-- **0.14 :** troisième carte, la chambre froide : sol verglacé, batteries à recharger, étiquettes géantes qui collent, portiques RFID, rupture de la chaîne du froid et imprimante thermique géante.
-- **0.13.3 :** petits réglages de probabilités.
-- **0.13.2 :** post-it de l'inventaire surprise bien visibles, le Terminal en panne devient un zombie en combinaison avec un gros PDA durci.
-- **0.13.1 :** phrases des boss en grand, dans un bandeau de couleur.
-- **0.13 :** un combat différent pour chaque boss (réunion obligatoire, os à ronger, hologrammes et semaine de quatre jours, final en trois phases), une phrase à l'arrivée de chaque boss et ses derniers mots, Bruno sans sa clé plate.
-- **0.12.2 :** introduction de l'entrepôt refaite, moins de canards en même temps pendant le combat contre Bruno.
-- **0.12.1 :** plan des deux cartes revu, chaises à roulettes en deux groupes de trois, rack qui bloque une allée en tombant, boss avec de nouveaux objets en main, zombies ralentis dans le feu de l'exercice incendie.
-- **0.12 :** entrepôt refait avec des convoyeurs en marche, zombies en tenue de magasinier, transpalette, rack qui tombe et convoyeur fou ; course de chaises à roulettes dans l'open space ; icône du programme.
-- **0.11 :** introduction propre à l'entrepôt, exercice incendie avec un feu qui se referme, pouvoir au maximum de chaque bonus passif, retour au menu avec la touche Échap (vote à plusieurs), réseau ouvert seulement en multijoueur, panne de Wi-Fi de 5 secondes, code-barres et logo « 5S » sur les t-shirts des zombies.
-- **0.10 :** scène d'introduction au lancement, personnage toujours au centre de l'écran en 3D, décor autour des cartes.
-- **0.9.1 :** correction des saccades après une pause et des tremblements, affichage plus léger sur les PC modestes.
-- **0.9 :** tout le jeu passe en figurines 3D : personnages, boss, armes, effets, cartes et accueil. La qualité de l'image s'adapte à l'ordinateur, avec un mode 2D.
-- **0.8 :** six événements surprises pendant la partie.
-- **0.7.1 :** un onglet resté ouvert depuis une ancienne version se met à jour tout seul, métier choisi mieux signalé sur les navigateurs anciens, changement de métier plus visible en fin de partie.
-- **0.7 :** six métiers, un pouvoir ultime par arme, six nouveaux zombies, carte « entrepôt », sons et musique, tableau de fin avec huit titres, écran d'accueil et salle d'attente refaits, vie affichée sous le nom, type de carte affiché (arme, bonus passif ou soin).
-- **0.6 :** menu solo et multijoueur, salle d'attente avec « Prêt », pause en solo, difficulté adaptée au nombre de joueurs.
-- **0.5 :** une minute pour relever un joueur, vies de groupe, niveaux affichés sur les cartes, cadre doré au niveau ultime, donuts limités à une minute, nouveaux détails sur deux boss.
-- **0.4.3 :** le premier boss s'appelle maintenant Bruno COIN-COIN.
-- **0.4.2 :** donut qui soigne, bonnet de Samuel corrigé, barbe et lunettes.
-- **0.4.1 :** une icône pour chaque arme et chaque bonus.
-- **0.4 :** les 15 armes.
-- **0.3.1 :** nom des boss au-dessus de leur tête.
-- **0.3 :** les cinq boss et la victoire.
-- **0.2 :** niveaux d'équipe, améliorations, relever un collègue.
-- **0.1 :** prototype en coopération.
+| `docs/` | Images de cette page |
