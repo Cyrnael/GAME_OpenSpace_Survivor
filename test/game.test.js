@@ -4,7 +4,7 @@ import { serve } from '../src/server.js';
 import { VERSION, WORLD, PLAYER, MAX_PLAYERS, ZOMBIES, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, TEMP, DUCK, GIANT, BONE, COPY, GUARD, GHOST, FIRST_BOSS } from '../src/shared.js';
 import { hasIcon } from '../public/icons.js';
 import { GRYZZLY, rareWave } from '../src/fights.js';
-import { BOSSES, BOSS_EVERY, RARE } from '../src/bosses.js';
+import { BOSSES, ORDER, RARES, BOSS_EVERY, RARE } from '../src/bosses.js';
 import { UPGRADES, UP, MAX_WEAPONS, MAX_PASSIVES } from '../src/upgrades.js';
 import { JOBS } from '../src/jobs.js';
 import { GAPS, DOCKS, LANES, solids, MAPS } from '../src/maps.js';
@@ -49,7 +49,8 @@ test('les zombies contournent les meubles et atteignent un joueur', () => {
     Object.assign(p, { x: f.x + f.w / 2, y: f.y + f.h + PLAYER.r + 1 }); p.up.fill(0);
     g.toSpawn = 0; g.waveLeft = 1e9;
     g.zombies = [{ id: 1, type: 0, x: f.x + f.w / 2, y: Math.max(20, f.y - 90), hp: 20, max: 20, cool: 0 }];
-    for (let i = 0; i < 30 * 15; i++) g.step(1 / 30);
+    let far = () => {}; if (MAPS[m].arena) { const z = g.zombies; g.zombies = []; g.dress(1, 0); g.step(1 / 30); p.up.fill(0); const b = g.boss; g.zombies.push(...z); far = () => { b.next = 1e9; b.x = 1200; b.y = p.y > 800 ? 150 : 1450; }; } // le boss reste à l'écart, sans attaquer
+    for (let i = 0; i < 30 * 15; i++) { far(); g.step(1 / 30); }
     expect(p.stats.taken).toBeGreaterThan(0); // l’imprimante de la chambre froide peut l’avoir soigné depuis
   }
 });
@@ -148,7 +149,7 @@ test('les zombies de l’entreprise arrivent peu à peu et ont chacun leur compo
 test('les deux cartes : tout le sol est accessible, même pour le plus gros boss, et une partie s’y termine', () => {
   for (const [m, { obstacles }] of MAPS.entries()) {
     // Remplissage depuis le centre avec le rayon du plus gros boss, sur une grille de 20.
-    const R = Math.max(...BOSSES.map(b => b.r)), free = (x, y) => x >= R && y >= R && x <= 2400 - R && y <= 1600 - R && !obstacles.some(f => Math.hypot(x - Math.max(f.x, Math.min(x, f.x + f.w)), y - Math.max(f.y, Math.min(y, f.y + f.h))) < R);
+    const R = Math.max(...[...ORDER[m], RARES[m]].map(n => BOSSES[n].r)), free = (x, y) => x >= R && y >= R && x <= 2400 - R && y <= 1600 - R && !obstacles.some(f => Math.hypot(x - Math.max(f.x, Math.min(x, f.x + f.w)), y - Math.max(f.y, Math.min(y, f.y + f.h))) < R);
     const seen = new Set(), queue = [[1200, 620 + 20 * m]]; let all = 0;
     for (let x = 0; x <= 2400; x += 20) for (let y = 0; y <= 1600; y += 20) if (free(x, y)) all++;
     while (queue.length) { const [x, y] = queue.pop(), k = x + ',' + y; if (seen.has(k) || !free(x, y)) continue; seen.add(k); queue.push([x + 20, y], [x - 20, y], [x, y + 20], [x, y - 20]); }

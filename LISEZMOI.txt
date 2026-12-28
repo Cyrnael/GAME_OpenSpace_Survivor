@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.18.1
+OPEN SPACE SURVIVOR : version 0.19.0
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -30,7 +30,7 @@ jeu se met en pause et chacun choisit une amélioration (clic, ou touches 1 à 4
 Il y a 15 armes et 10 bonus passifs. Chacun peut porter 4 armes et 4 bonus :
 essayez d'être complémentaires.
 À son dernier niveau (carte dorée), chaque arme et chaque bonus passif débloque un pouvoir.
-Quatre cartes, décrites plus bas. Dans la chambre
+Cinq cartes, décrites plus bas. Dans la chambre
 froide, le sol glisse et le froid vide ta batterie (barre bleue sous ta vie) :
 à plat, tes armes ralentissent. Recharge-la aux bornes vertes. Les étiquettes au
 sol collent, les portiques révèlent un bonus mais attirent les zombies, et la
@@ -65,11 +65,31 @@ et en équipe, avec la version du jeu. Elles sont gardées sur le PC de l'hôte 
 pas. Chaque PC qui héberge a son propre classement.
 
 CARTES
-Quatre cartes, toutes ouvertes : l'open space, l'entrepôt, la chambre froide et le Bureau
-hors du temps. À plusieurs, elle se choisit dans le lobby et vaut pour tout le monde.
+Cinq cartes : l'open space, l'entrepôt, la chambre froide, la caverne de Gryzzly
+et le Bureau hors du temps. Les quatre premières sont ouvertes dès le départ. Le
+Bureau hors du temps s'ouvre quand Gryzzly est battu dans sa caverne, et reste
+ouvert sur le PC de l'hôte. À plusieurs, la carte se choisit dans le lobby et vaut
+pour tout le monde.
+
+LA CAVERNE DE GRYZZLY
+Une arène sans vagues, avec un seul boss : Gryzzly, réveillé en pleine
+hibernation. Au début, chacun choisit son style, comme au Bureau hors du temps.
+Chaque pouvoir a sa parade :
+- Griffes : passe derrière lui.
+- Charge : il vise le plus loin. Attire-le contre un pilier, il est assommé et
+  prend double dégâts.
+- Rugissement : cache-toi derrière un pilier.
+- Bond : à plusieurs, serrez-vous dans le cercle pour partager le choc. Tout
+  seul, écarte-toi.
+- Miel : il suit celui qui porte le pot. Emmène-le loin des autres, et ne marche
+  pas dans les flaques.
+- Pierres : sors des cercles rouges.
+- Hibernation : deux fois dans le combat, il se rendort. Faites sonner tous les
+  réveils à temps, sinon il reprend de la vie.
 
 LE BUREAU HORS DU TEMPS
-Une arène sans vagues, avec un seul boss : le Maître du Temps. Au début, chacun
+Une arène sans vagues, avec un seul boss : le Maître du Temps. Il faut d'abord
+battre Gryzzly dans sa caverne pour l'ouvrir. Au début, chacun
 choisit son style : Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure » (tes 4
 armes et tes 4 bonus, gardés pour la prochaine fois). Tout commence à
 mi-puissance ; les petits zombies que le boss appelle donnent des niveaux, et

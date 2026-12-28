@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
 import { Game } from '../src/sim.js';
-import { ARENA, DISC, MAPS } from '../src/maps.js';
+import { ARENA, CAVE, DISC, MAPS } from '../src/maps.js';
 import { MASTER, POWERS } from '../src/fights-arene.js';
 import { FIRST_BOSS, BONE, COPY, PLAYER } from '../src/shared.js';
 import { STYLES, CUSTOM, gearOf, half } from '../src/styles.js';
@@ -10,6 +10,10 @@ import { TIP, TASKS } from '../src/fights.js';
 import { BOSSES } from '../src/bosses.js';
 import { Room } from '../src/room.js';
 import { Records } from '../src/records.js';
+import { BEAR } from '../src/fights-caverne.js';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { FINALES, TALES } from '../src/story.js';
 
 const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -100,13 +104,17 @@ test("arène : les six pouvoirs servent tous, le battre gagne la partie", () => 
   p.up[UP.gun] = 6; b.hp = 0; g.step(1 / 30); expect([g.phase, g.won]).toEqual(['over', true]);
 });
 
-test('toutes les cartes sont ouvertes dès la première partie', () => {
-  const room = new Room(false, true, new Records()); room.close(); const m = room.connect(() => {}); room.receive(m, { t: 'join', name: 'A', map: ARENA, v: 1 }); expect(room.game.map).toBe(ARENA);
-  for (const i of MAPS.keys()) { room.receive(m, { t: 'map', map: i }); expect(room.game.map).toBe(i); }
+test("seule l'arène du Maître du Temps est fermée au départ ; finir la caverne de Gryzzly l'ouvre, pour de bon", () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'oss-')), 'classement.json'), records = new Records(file), room = new Room(false, true, records), out = []; room.close();
+  const m = room.connect(s => out.push(JSON.parse(s))); room.receive(m, { t: 'join', name: 'A', map: ARENA, v: 1 }); expect(room.game.map).toBe(0); expect(out.findLast(q => q.t === 'r').arena).toBe(false);
+  for (const i of MAPS.keys()) { room.receive(m, { t: 'map', map: i }); expect(room.game.map).toBe(i === ARENA ? 0 : i); }
+  const beat = (map, type) => { room.receive(m, { t: 'map', map }); room.receive(m, { t: 'ready', on: true }); room.receive(m, { t: 'start' }); const tick = () => { room.last -= 40; room.update(); }; tick(); room.receive(m, { t: 'skip' }); tick(); room.receive(m, { t: 'style', i: 0 }); tick(); expect(room.game.boss.type).toBe(type); room.game.boss.hp = 0; tick(); };
+  beat(CAVE, FIRST_BOSS + BEAR); expect(room.game.won).toBe(true); expect(out.filter(q => q.t === 'arena').length).toBe(1); expect(out.findLast(q => q.t === 'r').arena).toBe(true);
+  expect(new Records(file).arena).toBe(true); room.game.phase = 'over'; room.receive(m, { t: 'map', map: ARENA }); expect(room.game.map).toBe(ARENA);
 });
 
 test('victoire : cinématique pour tous, que chacun peut passer, puis le classement', () => {
-  const out = [], records = new Records(); const room = new Room(false, true, records); room.close(); const ms = [0, 1].map(() => room.connect(s => out.push(JSON.parse(s)))); for (const m of ms) { room.receive(m, { t: 'join', name: 'P' + m.id, map: ARENA, v: 1 }); room.receive(m, { t: 'ready', on: true }); }
+  const out = [], records = new Records(); records.unlock(); const room = new Room(false, true, records); room.close(); const ms = [0, 1].map(() => room.connect(s => out.push(JSON.parse(s)))); for (const m of ms) { room.receive(m, { t: 'join', name: 'P' + m.id, map: ARENA, v: 1 }); room.receive(m, { t: 'ready', on: true }); }
   const tick = () => { room.last -= 40; room.update(); return out.findLast(m => m.t === 's'); };
   room.receive(ms[0], { t: 'start' }); expect(tick().intro).toBeTruthy(); for (const m of ms) room.receive(m, { t: 'skip' }); expect(tick().intro).toBe(undefined);
   for (const [i, m] of ms.entries()) room.receive(m, { t: 'style', i }); tick(); room.game.boss.hp = 0; let s = tick(); expect([s.phase, s.won, !!s.outro]).toEqual(['over', true, true]);

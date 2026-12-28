@@ -3,6 +3,7 @@
 import { THING, DUTY, errand } from '../src/fight-kit.js';
 import { PARCELS } from '../src/fights-depot.js';
 import { SPRITES } from './chiefs2d.js';
+import { honeypot2d } from './cavern2d.js';
 
 const FONT = '"Segoe UI",system-ui,sans-serif', disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fill(); };
 const ring = (g, x, y, r, c, w = 3, dash, off = 0) => { g.save(); g.strokeStyle = c; g.lineWidth = w; if (dash) { g.setLineDash(dash); g.lineDashOffset = off; } g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.stroke(); g.restore(); };
@@ -47,6 +48,7 @@ export function duties({ g, ft, players, me, to, q, arrow, now, flat }) {
   for (const { id, x, y } of players) {
     const row = rows.find(o => o[0] === id); if (!row) continue; const [u, v] = to(x, y, 3.3);
     if (kind === DUTY.order) { const want = row.slice(1); if (!want.length) text('Fait !', u, v, 16, '#6ff0a0'); else { const w = 26 * q, W = want.length * w + 8 * q; box(g, u - W / 2, v - 28 * q, W, 30 * q, 6 * q, '#161b2c'); box(g, u - W / 2 + 2, v - 28 * q + 2, W - 4, 30 * q - 4, 5 * q, '#fff'); want.forEach((c, i) => { const a = u - W / 2 + 4 * q + i * w; box(g, a + 2 * q, v - 23 * q, 21 * q, 19 * q, 3 * q, PARCELS[c]); box(g, a + 10 * q, v - 23 * q, 4 * q, 19 * q, 0, '#ffffff99'); }); } }
+    if (kind === DUTY.honey) { if (flat) { ring(g, x, y, 42, '#ffc52e', 5); honeypot2d(g, u, v - 12, 17); } text(id === me ? 'Tu portes le miel !' : 'Porte le miel', u, v - (flat ? 38 : 12) * q, id === me ? 21 : 15, now % 400 < 200 ? '#ffc52e' : '#fff'); }
     if (kind === DUTY.badge) text('Votre badge !', u, v, id === me ? 21 : 15, now % 400 < 200 ? '#ffe14d' : '#fff');
     if (kind === DUTY.label) { if (flat) { expired2d(g, u, v - 6, 0.8); ring(g, x, y, 135, '#ff3a2088', 3); } text((row[1] / 10).toFixed(1).replace('.', ',') + ' s', u, v - (flat ? 26 : 4) * q, id === me ? 21 : 15, row[1] < 25 ? '#ff7a60' : '#fff'); }
     if (kind === DUTY.frost) { const w = 54 * q, f = row[1] / 100; if (f < 0.04) continue; box(g, u - w / 2 - 2, v - 2, w + 4, 9 * q + 4, 5, '#161b2cd9'); box(g, u - w / 2, v, Math.max(4, w * f), 9 * q, 4, f > 0.75 ? now % 300 < 150 ? '#ffffff' : '#5cc8ff' : '#5cc8ff'); if (id === me && f > 0.5) text('Va te réchauffer !', u, v - 8 * q, 16, '#bfeaff'); }

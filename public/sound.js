@@ -104,6 +104,10 @@ export function createSound(ctx) {
     tick: [0.2, (o, t, n = 0) => { tone(o, t, { type: 'square', f: n ? 1500 : 1150, dur: 0.035, g: 0.14, cut: 5000 }); noise(o, t, { kind: 'highpass', f: 5000, dur: 0.02, g: 0.12 }); }],
     timestop: [1, (o, t) => { tone(o, t, { type: 'sawtooth', f: 520, end: 36, dur: 0.9, g: 0.16, cut: 1400 }); tone(o, t + 0.1, { type: 'sine', f: 98, dur: 1.8, g: 0.24 }); noise(o, t, { f: 2600, end: 140, dur: 0.8, g: 0.16 }); }],
     rewind: [1, (o, t) => { for (let i = 0; i < 9; i++) tone(o, t + i * 0.07, { type: 'triangle', f: 1500 - i * 130, end: 1900 - i * 130, dur: 0.07, g: 0.11 }); noise(o, t, { f: 3200, end: 500, q: 2, dur: 0.7, g: 0.14, attack: 0.2 }); }],
+    // Caverne : rugissement, ronflement, écho du canard
+    roar: [1, (o, t) => { for (const [f, d] of [[92, 0], [69, 0.02], [138, 0.05]]) { tone(o, t + d, { type: 'sawtooth', f, end: f * 1.5, dur: 0.5, g: 0.16, cut: 900, attack: 0.12 }); tone(o, t + 0.3 + d, { type: 'sawtooth', f: f * 1.5, end: f * 0.55, dur: 1.4, g: 0.2, cut: 760, attack: 0.05 }); } noise(o, t, { f: 380, end: 900, q: 0.8, dur: 1.7, g: 0.34, attack: 0.25 }); tone(o, t + 0.2, { type: 'sine', f: 64, end: 34, dur: 1.4, g: 0.4 }); }],
+    snore: [1.4, (o, t) => { for (let i = 0; i < 9; i++) noise(o, t + i * 0.075, { f: 260 + i * 16, q: 4, dur: 0.07, g: 0.2 }); tone(o, t + 0.95, { type: 'sine', f: 760, end: 420, dur: 0.6, g: 0.05, attack: 0.15 }); }],
+    echo: [0.8, (o, t) => { for (let i = 0; i < 4; i++) tone(o, t + i * 0.38, { type: 'sawtooth', f: 400 - i * 12, end: 250 - i * 8, dur: 0.17, g: 0.15 / (i + 1), cut: 1300 - i * 220 }); }],
     beep: [0.5, (o, t) => tone(o, t, { type: 'square', f: 1180, dur: 0.16, g: 0.05, cut: 3000 })],
     burn: [2, (o, t) => { noise(o, t, { f: 1800, q: 0.7, dur: 0.3, g: 0.16 }); noise(o, t + 0.08, { f: 4200, q: 2, dur: 0.1, g: 0.1 }); }],
     event5: [1, (o, t) => { for (let i = 0; i < 5; i++) tone(o, t + i * 0.11, { type: 'sine', f: 240 + i * 45, end: 380 + i * 50, dur: 0.09, g: 0.18 }); tune(o, t + 0.6, [72, 76, 79], 0.12, { g: 0.16 }); }],

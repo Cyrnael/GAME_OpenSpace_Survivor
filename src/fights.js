@@ -8,11 +8,12 @@ import { alone, count, spread, near, clear, thingView } from './fight-kit.js';
 import { DEPOT } from './fights-depot.js';
 import { FROID } from './fights-froid.js';
 import { ARENE } from './fights-arene.js';
+import { CAVERNE } from './fights-caverne.js';
 import { TIP } from './tips.js';
 export { TIP, TIPS } from './tips.js';
 
-// Les boss de l'entrepôt et de la chambre froide : chacun a son combat, dans fights-depot.js et fights-froid.js.
-export const FIGHTS = { ...DEPOT, ...FROID, ...ARENE };
+// Les boss de l'entrepôt et de la chambre froide : chacun a son combat, dans fights-depot.js et fights-froid.js. Les arènes : fights-arene.js et fights-caverne.js.
+export const FIGHTS = { ...DEPOT, ...FROID, ...ARENE, ...CAVERNE };
 const HURT = 2; // dégâts multipliés quand un boss est assommé
 
 export const MEETING = { r: 215, loss: 0.4, time: n => alone(n, 7, 5.5) };
@@ -258,7 +259,7 @@ export function fightView(g) {
   return [tip, Math.max(0, Math.ceil(m?.left ?? f.hours?.left ?? (tip === TIP.nap ? f.nap : f.away ? WEEK.off - f.clock : 0))), m ? [r(m.x), r(m.y), MEETING.r, r(m.left / m.total * 1000) / 1000] : 0, a ? [r(a.x), r(a.y), a.r, r(a.k * 10000) / 10000] : 0, f.n === 3 ? [f.away ? 4 : Math.min(3, (f.clock / WEEK.day) | 0), f.week, f.away ? 1 : 0, r(f.away?.x ?? 0), r(f.away?.y ?? 0)] : 0,
     hours, f.n === YETI ? yetiView(f) : 0];
 }
-// État d'un boss pour son dessin : 5 il dort, 6 bouclier, 7 il ronge, 8 il apparaît, 9 il est furieux, 12 il est assommé, 13 il souffle, 14 il glisse ou charge, 15 il parle à la radio, 16 il aspire, 17 il s'affaire, 18 il arrête le temps, 19 il le remonte.
+// État d'un boss pour son dessin : 5 il dort, 6 bouclier, 7 il ronge, 8 il apparaît, 9 il est furieux, 12 il est assommé, 13 il souffle, 14 il glisse ou charge, 15 il parle à la radio, 16 il aspire, 17 il s'affaire, 18 il arrête le temps, 19 il le remonte, 20 il va rugir.
 export function mood(g, z) {
   const f = g.fight;
   if (z.type === COPY) return g.time > z.ready ? 0 : 8;

@@ -40,7 +40,7 @@ apply();
 export const hear = (name, opt) => sound?.play(name, opt);
 export function silence() { heard = 0; sound?.setMusic('off'); sound?.setMuffled(false); }
 
-const BULLET = ['label', 'plane', 'roll'], RING = ['stamp', 'slam', 'boom', 'pop', 'coin', 'gate', 'ice', 'warp', 'timestop'], FX = { ts: 'gong', tg: 'freeze', th: 'slam', tr: 'rewind', z: 'zap', c: 'film', q: 'qr', h: 'donut', m: 'miss', '+': 'life', x: 'dead', r: 'up', b: 'miss', a: 'slam', j: 'event3', k: 'event5', ho: 'donut', hn: 'miss', ep: 'gate', hu: 'miss', ha: 'slam', cn: 'powerdown', cs: 'stick', cb: 'portal', cg: 'pick', ck: 'qr', cf: 'freeze', cl: 'ice', cw: 'crash', po: 'event3', pg: 'pick', pw: 'miss', pl: 'eventLose', px: 'qr', pb: 'portal', ps: 'event5', pc: 'slam', pe: 'slam', pr: 'pop', fu: 'powerdown', fo: 'gate', qe: 'stick', qs: 'stick' };
+const BULLET = ['label', 'plane', 'roll'], RING = ['stamp', 'slam', 'boom', 'pop', 'coin', 'gate', 'ice', 'warp', 'timestop'], FX = { ts: 'gong', tg: 'freeze', th: 'slam', tr: 'rewind', z: 'zap', c: 'film', q: 'qr', h: 'donut', m: 'miss', '+': 'life', x: 'dead', r: 'up', b: 'miss', a: 'slam', j: 'event3', k: 'event5', ho: 'donut', hn: 'miss', ep: 'gate', hu: 'miss', ha: 'slam', cn: 'powerdown', cs: 'stick', cb: 'portal', cg: 'pick', ck: 'qr', cf: 'freeze', cl: 'ice', cw: 'crash', po: 'event3', pg: 'pick', pw: 'miss', pl: 'eventLose', px: 'qr', pb: 'portal', ps: 'event5', pc: 'slam', pe: 'slam', pr: 'pop', fu: 'powerdown', fo: 'gate', qe: 'stick', qs: 'stick', gr: 'groan', gh: 'slam', gm: 'stick', gc: 'slam', gp: 'gate', gz: 'snore', ga: 'ringing', gw: 'boss' };
 const PLACED = { [DEVICE.printer]: 'print', [DEVICE.gate]: 'gate', [DEVICE.jack]: 'jack', [DEVICE.parcel]: 'drop', [DEVICE.ink]: 'ink' };
 
 // s : dernière image, prev : la précédente, me : numéro du joueur.
@@ -102,12 +102,15 @@ export function listen(s, prev, me) {
   if (s.dice && !prev.dice) sound.play('eventWin');
   if (s.dice) { const n = d => d?.[3].filter(q => q[1]).length ?? 0; if (n(s.dice) > n(prev.dice)) sound.play('dice'); if (s.dice[2] !== null && prev.dice && prev.dice[2] === null) sound.play('ultimate'); }
   const tip = s.ft?.[0], old = prev.ft?.[0]; // chaque combat a ses signaux
-  if (tip !== old) sound.play({ [TIP.chew]: 'creak', [TIP.holo]: 'spin', [TIP.nap]: 'whistle', [TIP.friday]: 'eventLose', [TIP.ghosts]: 'boss', [TIP.area]: 'boss', [TIP.angry]: 'boss', [TIP.radio]: 'portal', [TIP.truck]: 'horn', [TIP.suck]: 'rush', [TIP.inhale]: 'rush', [TIP.exhale]: 'wind', [TIP.hot]: 'whistle', [TIP.search]: 'creak', [TIP.mirror]: 'spin', [TIP.slick]: 'freeze', [TIP.portal]: 'warp', [TIP.hands]: 'gong', [TIP.loop]: 'spin', [TIP.stopped]: 'tick' }[tip] ?? (old === TIP.shield ? 'crash' : 'pick'), { n: 4, vol: 0.7 });
+  if (tip !== old) sound.play({ [TIP.chew]: 'creak', [TIP.holo]: 'spin', [TIP.nap]: 'whistle', [TIP.friday]: 'eventLose', [TIP.ghosts]: 'boss', [TIP.area]: 'boss', [TIP.angry]: 'boss', [TIP.radio]: 'portal', [TIP.truck]: 'horn', [TIP.suck]: 'rush', [TIP.inhale]: 'rush', [TIP.exhale]: 'wind', [TIP.hot]: 'whistle', [TIP.search]: 'creak', [TIP.mirror]: 'spin', [TIP.slick]: 'freeze', [TIP.portal]: 'warp', [TIP.hands]: 'gong', [TIP.loop]: 'spin', [TIP.stopped]: 'tick', [TIP.claws]: 'groan', [TIP.stampede]: 'rush', [TIP.roar]: 'rush', [TIP.stack]: 'event3', [TIP.pounce]: 'event3', [TIP.rocks]: 'creak', [TIP.honey]: 'stick', [TIP.alarm]: 'snore' }[tip] ?? (old === TIP.shield ? 'crash' : 'pick'), { n: 4, vol: 0.7 });
   if (tip === TIP.meeting && s.ft[1] !== prev.ft?.[1] && s.ft[1] < 4) sound.play('beep');
   const task = f => f?.[5] && f[5][2].find(q => q[0] === me)?.[1], due = task(s.ft), had = task(prev.ft); // la saisie de Gryzzly : validée ou refusée
   if (had >= 0 && due !== had) sound.play(due >= 0 ? 'eventLose' : due === -1 || tip !== TIP.angry ? 'pick' : 'eventLose', { n: 6 });
   if (tip === TIP.hours && due >= 0 && s.ft[1] !== prev.ft?.[1] && s.ft[1] < 4) sound.play('beep');
   if ([TIP.stop, TIP.rewind].includes(tip) && s.ft[1] !== prev.ft?.[1]) sound.play('tick', { vol: s.ft[1] < 4 ? 1 : 0.6 });
+  if (old === TIP.roar && tip !== TIP.roar && s.boss) sound.play('roar'); // le cri part à la fin de la préparation
+  if ([TIP.roar, TIP.stack].includes(tip) && s.ft[1] !== prev.ft?.[1] && s.ft[1] < 4) sound.play('beep');
+  if (tip === TIP.alarm) { if (Math.random() < 0.03) sound.play('snore', { vol: 0.8 }); if (s.ft[1] !== prev.ft?.[1]) sound.play('tick', { vol: s.ft[1] < 5 ? 1 : 0.5 }); }
   if (tip === TIP.hands && Math.random() < 0.08) sound.play('tick', { vol: 0.5 });
   if ([TIP.order, TIP.badge].includes(tip) && s.ft[1] !== prev.ft?.[1] && s.ft[1] < 5) sound.play('beep');
   if ([TIP.suck, TIP.inhale].includes(tip)) sound.play('rush', { vol: 0.5 }); if (tip === TIP.exhale) sound.play('wind');

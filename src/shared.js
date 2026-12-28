@@ -38,7 +38,8 @@ export const FIRST_BOSS = ZOMBIES.length;
 for (const b of BOSSES) ZOMBIES.push({ ...b, boss: true, heavy: true, from: Infinity, weight: 0, xp: 0 });
 
 // Au travers des meubles, mais jamais hors d'un sol rond.
-export const through = obstacles => obstacles.disc ? obstacles : [];
+const FLOOR = new Map();
+export const through = ({ disc }) => { if (!disc) return []; if (!FLOOR.has(disc)) FLOOR.set(disc, Object.assign([], { disc })); return FLOOR.get(disc); };
 // Déplace un cercle en le faisant glisser le long des meubles et des murs.
 // obstacles.disc : sol rond, dont on ne sort pas.
 export function moveCircle(o, dx, dy, r, obstacles) {

@@ -15,6 +15,7 @@ import { openDice, stepDice, diceView } from './dice.js';
 import { BELT } from './belts.js';
 import { SPECIAL, openFight, closeFight, stepFight, fightActs, nextAttack, fightView, mood, soak, plant, bump, rareWave, HOURS } from './fights.js';
 import { HELD } from './fight-kit.js';
+import { BEAR, CLAWS } from './fights-caverne.js';
 import { labelBlast, slick } from './fights-froid.js';
 import { EVENT, DRILL, running, refuge, inFire, firstDelay, stepEvents, onGuard, eventView } from './events.js';
 
@@ -120,7 +121,7 @@ export class Game {
 
   reset(p) {
     p.up = new Array(UPGRADES.length).fill(0); p.up[UP[JOBS[p.job].weapon]] = JOBS[p.job].level ?? 1;
-    p.cd = {}; p.again = {}; p.beams = []; p.rush = p.magnet = p.deep = 0; p.fast = p.free = false; p.boost = 1; p.guard = 0; p.second = false; p.jam = false; p.wrap = p.wrapRest = 0; p.gold = null; p.cold = newCold(); p.windy = false; p.held = p.warp = p.swept = 0; p.heldAs = 0; p.frost = 0; p.vx = p.vy = 0; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
+    p.cd = {}; p.again = {}; p.beams = []; p.rush = p.magnet = p.deep = 0; p.fast = p.free = false; p.boost = 1; p.guard = 0; p.second = false; p.jam = false; p.wrap = p.wrapRest = 0; p.gold = null; p.cold = newCold(); p.windy = p.sticky = false; p.held = p.warp = p.swept = 0; p.heldAs = 0; p.frost = 0; p.vx = p.vy = 0; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
     this.place(p);
   }
 
@@ -146,7 +147,7 @@ export class Game {
     if (this.arena) this.styles = { left: this.players.size > 1 ? STYLE_TIME.team : STYLE_TIME.solo, wait: new Set(this.players.keys()) }; else this.nextWave();
   }
 
-  // --- Arène : chacun choisit son style de jeu, puis le Maître du Temps arrive. Pas de vagues.
+  // --- Arène : chacun choisit son style de jeu, puis le boss arrive. Pas de vagues.
   dress(id, style, list) {
     const p = this.players.get(id), gear = p && this.styles?.wait.has(id) && gearOf(style, list); if (!gear) return;
     this.equip(p, gear); this.styles.wait.delete(id);
@@ -318,6 +319,7 @@ export class Game {
 
   bossDown() {
     const b = this.boss, last = b.type === FIRST_BOSS + lastBoss(this.map);
+    if (b.type === FIRST_BOSS + BEAR) this.tamed = true; // l'arène de son maître s'ouvre (room.js)
     if (b.type === FIRST_BOSS + RARE) this.sprint = this.time + HOURS.reward; // plus d'heures à déclarer : toute l'équipe court plus vite
     if (b.type === FIRST_BOSS + YETI && this.cold) { this.cold.spare = this.time + 60; for (const p of this.players.values()) p.cold.bat = 1; } // batteries pleines pendant une minute
     closeFight(this); this.boss = null; this.shots = []; this.zones = []; this.traps = [];
@@ -650,7 +652,7 @@ export class Game {
 
   bite(z, p, gap) {
     const t = ZOMBIES[z.type];
-    if (gap >= t.r * (z.big ?? 1) + PLAYER.r + 4 + p.deep || z.cool > 0 || !p.alive || !t.dmg || (z === this.boss && (this.fight?.nap > 0 || this.fight?.daze > 0))) return;
+    if (gap >= t.r * (z.big ?? 1) + PLAYER.r + 4 + p.deep || z.cool > 0 || !p.alive || !t.dmg || (z === this.boss && (this.fight?.nap > 0 || this.fight?.daze > 0 || this.fight?.sleep))) return;
     z.cool = 0.8;
     this.hurt(p, t.dmg * (t.boss ? 1 : 1 + 0.05 * (this.wave - 1)));
   }
@@ -722,7 +724,7 @@ export class Game {
   }
 }
 
-function speedOf(p) { return PLAYER.speed * (1 + 0.08 * p.up[UP.shoes]) * (JOBS[p.job].speed ?? 1) * (p.fast ? RUSH.speed : 1) * (p.free ? HOURS.speed : 1); }
+function speedOf(p) { return PLAYER.speed * (1 + 0.08 * p.up[UP.shoes]) * (JOBS[p.job].speed ?? 1) * (p.fast ? RUSH.speed : 1) * (p.free ? HOURS.speed : 1) * (p.sticky ? CLAWS.honey.slow : 1); }
 
 // De combien un joueur est enfoncé dans un meuble : les zombies l'atteignent par-dessus, on ne peut pas s'y cacher.
 function depth(p, obstacles) {

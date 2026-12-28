@@ -1,4 +1,4 @@
-// Les cartes. Les trois premières ont la même taille et les mêmes vagues ; l'arène (arena) n'a qu'un boss, sur un cadran rond (DISC).
+// Les cartes. Les trois premières ont la même taille et les mêmes vagues ; les arènes (arena) n'ont qu'un boss, sur un sol rond (DISC).
 // harm : dégâts reçus, un peu réduits dans l'entrepôt où les allées laissent moins de place pour fuir.
 // Les obstacles arrêtent les personnages, mais on tire par-dessus.
 // Allées sans obstacle, pour les chaises à roulettes et le transpalette (traffic.js) : axe suivi, et position sur l'autre axe.
@@ -15,11 +15,14 @@ export const PORTALS = [{ x: 490, y: 470 }, { x: 1910, y: 470 }, { x: 490, y: 11
 export const PROBES = [{ x: 1200, y: 110 }, { x: 1200, y: 1490 }, { x: 110, y: 800 }, { x: 2290, y: 800 }, { x: 150, y: 130 }, { x: 2250, y: 130 }, { x: 150, y: 1470 }, { x: 2250, y: 1470 }];
 // Arène du Maître du Temps : un cadran suspendu dans le vide. On ne peut pas en tomber (moveCircle).
 export const ARENA = 3, DISC = { x: 1200, y: 800, r: 752 };
+// La caverne de Gryzzly : même sol rond, avec quatre piliers de pierre. Ils cachent de son rugissement et l'assomment quand il charge.
+export const CAVE = 4;
 export const MAPS = [
   { key: 'bureau', name: 'Open space', saved: 'le bureau est sauvé', obstacles: office(), lanes: AISLES },
   { key: 'entrepot', name: 'Entrepôt', saved: "l'entrepôt est sauvé", harm: 0.88, obstacles: warehouse(), lanes: LANES },
   { key: 'froid', name: 'Chambre froide', saved: 'la chambre froide est sauvée', harm: 0.88, obstacles: coldRoom(), lanes: [] },
   { key: 'arene', name: 'Le Bureau hors du temps', saved: 'plus personne ne déclare ses heures', arena: true, harm: 1.75, obstacles: Object.assign([], { disc: DISC }), lanes: [] },
+  { key: 'caverne', name: 'La caverne de Gryzzly', saved: "l'hiver peut reprendre", arena: true, harm: 1.75, obstacles: Object.assign(cave(), { disc: DISC }), lanes: [] },
 ];
 export const validMap = n => Number.isInteger(n) && n >= 0 && n < MAPS.length ? n : 0;
 
@@ -34,6 +37,8 @@ function office() {
   list.push({ kind: 'coffee', x: 1675, y: 770, w: 70, h: 60 });
   return list;
 }
+
+function cave() { return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => ({ kind: 'pillar', x: DISC.x + u * 270 - 48, y: DISC.y + v * 270 - 48, w: 96, h: 96 })); }
 
 function warehouse() {
   const list = [], put = (kind, x, y, w, h) => list.push({ kind, x, y, w, h });

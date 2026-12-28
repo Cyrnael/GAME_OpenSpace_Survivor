@@ -1,11 +1,12 @@
 // Équipe simulée qui esquive, ramasse, relève et suit les consignes : sert à mesurer la difficulté, pas à jouer.
-// bun scripts/bots.js <dossier du jeu> <carte 0 à 3> <joueurs> <première partie> <dernière + 1> [options JSON : style (0 à 3, sinon tous), job, hard (0 à 2), noEvents, noRides, noGags ; slow et err : joueurs moins vifs (pas entre deux décisions, part d'erreurs)]
+// bun scripts/bots.js <dossier du jeu> <carte 0 à 4> <joueurs> <première partie> <dernière + 1> [options JSON : style (0 à 3, sinon tous), job, hard (0 à 2), noEvents, noRides, noGags ; slow et err : joueurs moins vifs (pas entre deux décisions, part d'erreurs)]
 const [,,dir,map,n,from,to,opt]=process.argv,O=JSON.parse(opt??'{}');
 const {Game}=await import(dir+'/src/sim.js'),{UPGRADES}=await import(dir+'/src/upgrades.js'),S=await import(dir+'/src/shared.js'),EV=await import(dir+'/src/events.js').catch(()=>({})),MP=await import(dir+'/src/maps.js').catch(()=>null),CO=await import(dir+'/src/cold.js').catch(()=>null);
 const {PLAYER,WORLD,ZOMBIES}=S;
 const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const deaths={};const {sheltered}=await import(dir+'/src/yeti.js').catch(()=>({}));
 const KIT=await import(dir+'/src/fight-kit.js').catch(()=>null),FI=await import(dir+'/src/fights.js');
+const CV=await import(dir+'/src/fights-caverne.js').catch(()=>null);
 const DIRS=[[0,0]];for(let i=0;i<16;i++)DIRS.push([Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
 const sp0=PLAYER.speed;
 function think(g,p,i){
@@ -27,6 +28,16 @@ function think(g,p,i){
     if(!down){if(!goal||!w){goal=B;w=Math.hypot(B.x-p.x,B.y-p.y)>(melee0(p)?70:300)?0.8:0}
       if(F.rewind){const l=g.zombies.filter(z=>z.type===S.BONE&&z.hp>0);if(l.length){goal=l[i%l.length];w=Math.hypot(goal.x-p.x,goal.y-p.y)>(melee0(p)?50:130)?3:0.1}}
       if(F.stop){const l=F.stop.tiles.slice().sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));goal=l[0];w=Math.hypot(goal.x-p.x,goal.y-p.y)>35?6:0.1}}
+  }
+  if(g.fight?.n===18){const F=g.fight,B=g.boss,c=F.cast;if(goal&&w===0.3)w=0; // caverne : piliers, cercle, miel et réveils
+    const behind=q=>{const d=Math.hypot(q.x-B.x,q.y-B.y)||1;return{x:q.x+(q.x-B.x)/d*95,y:q.y+(q.y-B.y)/d*95}},cover=()=>CV.PILLARS.map(behind).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0],go=(q,k,d)=>{goal=q;w=Math.hypot(q.x-p.x,q.y-p.y)>d?k:0.1};
+    if(!down&&(!goal||!w))go(B,0.8,melee0(p)?75:300);
+    if(!O.ignoreFight){
+      if(F.sleep){const l=F.sleep.clocks.filter(q=>!q.c);if(l.length)go(l[i%l.length],3.5,30)}
+      else if(c?.name==='roar')go(cover(),6,18);
+      else if(c?.name==='stampede'&&c.on===p)go(cover(),4,18);
+      else if(c?.name==='pounce'&&!c.solo&&c.on!==p)go(c,5,50);
+      else if(F.carrier?.on===p){const a=Math.atan2(p.y-800,p.x-1200)+(p.id%2?0.5:-0.5);go({x:1200+Math.cos(a)*560,y:800+Math.sin(a)*560},3,10)}}
   }
   const F=g.fight;if(F?.meeting&&!down){const m=F.meeting,q=Math.hypot(p.x-m.x,p.y-m.y);if(q>110){goal=m;w=q/sp0+2>m.left?6:1.5}}
   if(F?.hours){const t=F.hours.who.get(p.id);if(t>=0){goal=F.hours.boxes[t];w=4}}
@@ -54,6 +65,9 @@ function think(g,p,i){
       if(pull){const q=Math.hypot(x-pull[2],y-pull[3]);if(q<pull[4])c+=3*(1-q/pull[4])*f+(q<130?4*f:0)}
       if(gust&&!sheltered(obs,{x,y},Math.atan2(y-gust[3],x-gust[2])))c+=0.9*f;
       if(g.fight?.sweep){const s=g.fight.sweep,a=g.fight.a+(s.warn>0?0:s.dir*0.5*t);for(const [b,len] of [[0,735],[Math.PI,470]]){const u=x-1200,v=y-800,on=u*Math.cos(a+b)+v*Math.sin(a+b),off=(-u*Math.sin(a+b)+v*Math.cos(a+b))*s.dir;if(on>-20&&on<len+20&&off>-45&&off<150)c+=(off<48?7:2*(1-(off-48)/100))*f}}
+      if(g.fight?.n===18&&!O.ignoreFight){const F=g.fight,B=g.boss,q=F.cast,u=x-B.x,v=y-B.y;if(q?.name==='swipe'&&Math.hypot(u,v)<360&&KIT.turnTo(Math.atan2(v,u),B.a)<1.2)c+=6*f;
+        if(q?.name==='stampede'||B.dash>0){const al=u*Math.cos(B.a)+v*Math.sin(B.a),off=Math.abs(-u*Math.sin(B.a)+v*Math.cos(B.a));if(al>-20&&off<90&&!CV.hidden(B,{x,y}))c+=5*f}
+        if(q?.solo&&Math.hypot(x-q.x,y-q.y)<150)c+=6*f;for(const h of F.honey)if(Math.hypot(x-h.x,y-h.y)<h.r+10)c+=1.4*f}
       for(const q of traps)if(Math.hypot(x-q.x,y-q.y)<55)c+=3*f;
       if(C){for(const q of C.labels??[])if(!q.back&&!(p.cold.peel>g.time)&&Math.hypot(x-q.x,y-q.y)<52)c+=2.5*f;if(F?.wind&&!sheltered(obs,{x,y},F.wind.a))c+=0.8*f}
       if(F?.area?.k>0&&EV.inFire(EV.safeArea(F.area.x,F.area.y,F.area.r,Math.min(1,F.area.k+0.04)),x,y))c+=6*f;

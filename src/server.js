@@ -1,7 +1,7 @@
 // Programme de l'hôte : sert la page du jeu et relie les joueurs du réseau local.
 import os from 'node:os';
 import page from '../public/index.html';
-import { Hall } from './room.js';
+import { Hall, arenaOpen } from './room.js';
 import { Records, recordsFile } from './records.js';
 
 const VIRTUAL = /vethernet|virtualbox|vmware|wsl|docker|hyper-v|loopback|tailscale|zerotier|^br-|^veth|vpn|^utun|^tun/i;
@@ -28,6 +28,7 @@ export function serve(port, tries = 10, addresses = lanAddresses, records = new 
           fetch(req, srv) {
             const { pathname } = new URL(req.url);
             if (pathname === '/classement') return Response.json(records.list(), { headers: { 'cache-control': 'no-store' } });
+            if (pathname === '/arene') return Response.json({ open: arenaOpen(records) }, { headers: { 'cache-control': 'no-store' } });
             if (pathname === '/ws' && srv.upgrade(req, { data: {} })) return;
             return new Response('Introuvable', { status: 404 });
           },

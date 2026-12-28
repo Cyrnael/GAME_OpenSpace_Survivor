@@ -6,7 +6,7 @@ const rig = joints => ({ body: new Kit(), legL: new Kit(), legR: new Kit(), armL
 // Le bras est tendu devant : dans ce repère, posé sur la main, le haut est vraiment le haut.
 const held = (f, side, fn, x = 0, z = 0) => f[side].at(x, -0.47, z, fn, [1.42, 0, 0]);
 // Petites lettres en relief, faites de pavés : 3 points de large, 5 de haut.
-const FONT = { A: '25755', C: '61116', D: '35553', E: '71317', É: '71317', I: '72227', L: '11117', M: '57755', N: '35555', O: '25552', P: '35311', Q: '25576', R: '35355', S: '61243', T: '72222', U: '55557', V: '55552', X: '55255', Z: '74217', 0: '75557', 1: '23227', 3: '74647', 4: '55744', '-': '00700', ' ': '00000' };
+const FONT = { G: '61556', A: '25755', C: '61116', D: '35553', E: '71317', É: '71317', I: '72227', L: '11117', M: '57755', N: '35555', O: '25552', P: '35311', Q: '25576', R: '35355', S: '61243', T: '72222', U: '55557', V: '55552', X: '55255', Z: '74217', 0: '75557', 1: '23227', 3: '74647', 4: '55744', '-': '00700', ' ': '00000' };
 export function word(k, text, x, y, z, h, color, o = {}) {
   const u = h / 5, w = (text.length * 4 - 1) * u;
   return k.at(x, y, z, q => [...text].forEach((c, i) => {

@@ -4,7 +4,7 @@
 import { Game } from './sim.js';
 import { MAX_PLAYERS, COLORS, TICK, VERSION } from './shared.js';
 import { validJob } from './jobs.js';
-import { MAPS, validMap } from './maps.js';
+import { MAPS, ARENA, validMap } from './maps.js';
 import { LEVELS, validLevel } from './levels.js';
 import { STATS } from './awards.js';
 import { roll } from './dice.js';
@@ -40,6 +40,9 @@ export class Hall {
 export const CHAT = { long: 160, keep: 50, burst: 8, every: 5000 };
 // Vote pour arrêter une partie à plusieurs : durée, et attente après un refus avant de pouvoir redemander.
 const VOTE = { time: 20, wait: 20 };
+
+// L'arène du Maître du Temps s'ouvre une fois Gryzzly battu dans sa caverne, sur ce PC. Les autres cartes sont toujours ouvertes.
+export const arenaOpen = records => !!records?.arena;
 
 export class Room {
   constructor(solo = false, story = false, records = null) {
@@ -80,7 +83,7 @@ export class Room {
       const name = String(msg.name ?? '').trim().slice(0, 14) || `Employé ${m.id}`;
       this.game.addPlayer(m.id, name, COLORS.findIndex((_, i) => !used.has(i)), validJob(msg.job));
       m.joined = true;
-      if (this.game.players.size === 1) { this.game.map = validMap(msg.map); this.game.hard = validLevel(msg.hard); } // le premier arrivé propose sa carte et sa difficulté
+      if (this.game.players.size === 1) { this.game.map = this.mapFor(msg.map); this.game.hard = validLevel(msg.hard); } // le premier arrivé propose sa carte et sa difficulté
       // Les pages d'avant la 0.7.1 ne savent pas se recharger seules : on affiche la consigne à la place de l'adresse.
       const urls = msg.v ? this.urls : ['Nouvelle version : recharge cette page (touche F5)'];
       m.send(JSON.stringify({ t: 'you', id: m.id, urls, solo: this.solo, v: VERSION }));
@@ -94,7 +97,7 @@ export class Room {
     else if (msg.t === 'roll' && !this.paused) roll(this.game, m.id);
     else if (msg.t === 'ready' && this.game.phase !== 'play') { m.ready = msg.on === true; this.roster(); }
     else if (msg.t === 'job' && this.game.phase !== 'play') { this.game.players.get(m.id).job = validJob(msg.job); this.roster(); }
-    else if (msg.t === 'map' && this.game.phase !== 'play') { this.game.map = validMap(msg.map); this.roster(); }
+    else if (msg.t === 'map' && this.game.phase !== 'play') { this.game.map = this.mapFor(msg.map); this.roster(); }
     else if (msg.t === 'hard' && this.game.phase !== 'play') { this.game.hard = validLevel(msg.hard); this.roster(); }
     else if (msg.t === 'say' && !this.solo && this.game.phase !== 'play') this.say(m, msg.text);
     else if (msg.t === 'start') this.start();
@@ -103,6 +106,8 @@ export class Room {
     else if (msg.t === 'vote') this.cast(m, msg.yes === true);
     else if (msg.t === 'pause' && this.solo) this.paused = msg.on === true && this.game.phase === 'play' && !this.intro;
   }
+
+  mapFor(n) { n = validMap(n); return n === ARENA && !arenaOpen(this.records) ? 0 : n; }
 
   // Un message de la discussion part vers toute la salle. Le nom est gardé avec lui : son auteur peut quitter la partie.
   say(m, text, now = performance.now()) {
@@ -173,7 +178,7 @@ export class Room {
   }
 
   roster() {
-    this.broadcast({ t: 'r', map: this.game.map, hard: this.game.hard, p: [...this.game.players.values()].map(p => [p.id, p.name, p.color, this.members.get(p.id)?.ready ? 1 : 0, p.job]) });
+    this.broadcast({ t: 'r', arena: arenaOpen(this.records), map: this.game.map, hard: this.game.hard, p: [...this.game.players.values()].map(p => [p.id, p.name, p.color, this.members.get(p.id)?.ready ? 1 : 0, p.job]) });
   }
 
   // Fin de partie : le résultat entre au classement, une seule fois.
@@ -202,6 +207,7 @@ export class Room {
     if (stepped) this.count();
     const v = this.vote;
     if (!stepped || !this.game.players.size) return;
+    if (this.game.tamed) { this.game.tamed = false; if (this.records && !this.records.arena) { this.records.unlock(); this.roster(); this.broadcast({ t: 'arena' }); } }
     this.ending(); const film = f => f && !f.over ? [f.from, f.skip.size, this.joined().length, [...f.skip]] : undefined, state = this.game.snapshot();
     this.broadcast({ ...state, n: this.ticks, intro: film(this.intro), outro: film(this.outro), paused: this.paused, vote: v ? [v.by, Math.ceil((v.end - this.ticks) * TICK), [...v.yes], [...v.no], this.joined().length] : undefined });
     this.rank(state);

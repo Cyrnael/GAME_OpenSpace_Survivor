@@ -7,8 +7,10 @@ import { DEVICE } from '../src/devices.js';
 import { UPGRADES, UP, describe, powerOf, isUltimate } from '../src/upgrades.js';
 import { JOBS, AURA, validJob } from '../src/jobs.js';
 import { LEVELS, CDI, validLevel } from '../src/levels.js';
-import { MAPS, ARENA, validMap, GAPS, DOCKS, solids } from '../src/maps.js';
+import { MAPS, ARENA, CAVE, validMap, GAPS, DOCKS, solids } from '../src/maps.js';
 import { MASTER } from '../src/fights-arene.js';
+import { BEAR } from '../src/fights-caverne.js';
+import { pillar2d, cavernGround2d, cavern2d, falling2d, nightcap2d, bearMood2d, cavernTale2d } from './cavern2d.js';
 import { arenaGround2d, arena2d, hourglass2d, dart2d, dayTag, DAY, askCloseUp, arenaTale2d } from './arena2d.js';
 import { openStyles } from './styles.js';
 import { STATS, award } from '../src/awards.js';
@@ -28,8 +30,8 @@ import { HORDE as INVADERS, PORT, CRATE } from '../src/story-depot.js';
 
 const $ = id => document.getElementById(id);
 const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
-let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false, job = 0, map = 0, hard = CDI, ranked = null, setup = false;
-let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [], fx = [], picking = false, film = false; // film : cinématique de victoire à l'écran
+let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false, job = 0, map = 0, hard = CDI, ranked = null, opened = false, setup = false;
+let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [], fx = [], picking = false, arenaOpen = false, film = false; // film : cinématique de victoire à l'écran
 
 // --- Connexion -------------------------------------------------------------
 function connect() {
@@ -63,8 +65,9 @@ function receive(m) {
   // L'hôte a changé de version pendant que cet onglet était ouvert : on recharge, une seule fois par version.
   if (m.t === 'you' && m.v !== VERSION && sessionStorage.getItem('version') !== m.v) { sessionStorage.setItem('version', m.v); return location.reload(); }
   if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lastMove = ''; }
-  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; hard = m.hard; renderLobby(); }
+  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; hard = m.hard; unlock(m.arena); renderLobby(); }
   if (m.t === 'chat') return m.all ? showChat(m.all) : hearChat(m.line);
+  if (m.t === 'arena') { opened = true; unlock(true); renderLobby(); }
   if (m.t === 'rank') { ranked = m; renderLobby(); }
   if (m.t !== 's') return;
   const s = { ...m, map, at: clockAt(m.n, performance.now()), P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d) };
@@ -75,7 +78,7 @@ function receive(m) {
   listen(s, prev, me);
   snaps.push(s);
   if (snaps.length > 30) snaps.shift();
-  if (m.phase !== phase || !prev) { phase = m.phase; setup = false; if (phase === 'play') ranked = null; mine = null; if (phase === 'play') document.activeElement?.blur(); renderLobby(); }
+  if (m.phase !== phase || !prev) { phase = m.phase; setup = false; if (phase === 'play') { ranked = null; opened = false; } mine = null; if (phase === 'play') document.activeElement?.blur(); renderLobby(); }
   const p = s.P.get(me);
   if (p) {
     if (lastHp - p[3] >= 8 && !calm.matches) shake = 1; // seulement pour les gros coups
@@ -84,7 +87,7 @@ function receive(m) {
     mine.sx = p[1]; mine.sy = p[2]; mine.seen = s.at; mine.alive = !!p[4]; mine.speed = p[7];
   }
   if (m.phase !== 'play') met.clear();
-  else if (map !== ARENA) for (const z of m.z) if (ZOMBIES[z[3]].hint && !met.has(z[3])) { met.add(z[3]); announce(`${ZOMBIES[z[3]].name} : ${ZOMBIES[z[3]].hint}`); }
+  else if (!MAPS[map].arena) for (const z of m.z) if (ZOMBIES[z[3]].hint && !met.has(z[3])) { met.add(z[3]); announce(`${ZOMBIES[z[3]].name} : ${ZOMBIES[z[3]].hint}`); }
   if (m.phase === 'play' && m.v && !snaps.at(-2)?.v) announce(map ? 'Attention, un transpalette arrive ! Quitte son allée.' : 'Course de chaises à roulettes ! Mets-toi entre les deux groupes.');
   if (m.phase === 'play' && m.gag && !snaps.at(-2)?.gag) announce(GAGS[m.gag[0]].text);
   picking = !!m.c || !!m.dice || !!m.st;
@@ -172,16 +175,17 @@ function renderLobby() {
   $('result').hidden = !again; $('start-text').textContent = again ? 'Rejouer' : 'Lancer la partie';
   if (phase === 'over' && s) {
     const k = s.p.reduce((n, p) => n + p[6], 0);
-    $('result').textContent = s.won ? `${BOSSES[lastBoss(map)].name} est ${BOSSES[lastBoss(map)].name.startsWith('La ') ? 'battue' : 'battu'} et ${MAPS[map].saved}. En ${clock(s.time)}, ${solo ? 'tu as' : "l'équipe a"} éliminé ${k} zombies.` : `${solo ? 'Tu as' : "L'équipe a"} tenu ${clock(s.time)}, ${map === ARENA ? `et ${BOSSES[MASTER].name} a gardé ${s.boss?.[1] ?? 100}\u00a0% de sa vie` : `jusqu'à la vague ${s.wave} et au niveau ${s.lvl}`}. ${solo ? 'Tu as' : 'Elle a'} éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
+    $('result').textContent = s.won ? `${BOSSES[lastBoss(map)].name} est ${BOSSES[lastBoss(map)].name.startsWith('La ') ? 'battue' : 'battu'} et ${MAPS[map].saved}. En ${clock(s.time)}, ${solo ? 'tu as' : "l'équipe a"} éliminé ${k} zombies.` : `${solo ? 'Tu as' : "L'équipe a"} tenu ${clock(s.time)}, ${MAPS[map].arena ? `et ${BOSSES[lastBoss(map)].name} a gardé ${s.boss?.[1] ?? 100}\u00a0% de sa vie` : `jusqu'à la vague ${s.wave} et au niveau ${s.lvl}`}. ${solo ? 'Tu as' : 'Elle a'} éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
     if (s.won) $('result').prepend(Object.assign(document.createElement('strong'), { id: 'last-word', textContent: `«\u00a0${BOSSES[lastBoss(map)].last}\u00a0»` }));
     $('result').append(` Difficulté : ${LEVELS[hard].name}.`);
+    if (opened) $('result').append(el('b', 'rank new', `Nouvelle carte ouverte : ${MAPS[ARENA].name}. Le maître de Gryzzly ${mode === 'solo' ? "t'y" : 'vous y'} attend.`));
     if (ranked) $('result').append(el('b', ranked.place ? 'rank new' : 'rank', rankText(ranked)));
     if (s.board) scores(s.board);
   }
 }
 // Résultat de la partie face au classement gardé par l'hôte.
 function rankText({ place, best }) {
-  const mineOnly = mode === 'solo', was = best && (best.won ? `victoire en ${clock(best.time)}` : map === ARENA ? `boss entamé à ${best.wave}\u00a0%` : `vague ${best.wave}`) + ` en ${LEVELS.find(l => l.key === best.level)?.name ?? best.level}`;
+  const mineOnly = mode === 'solo', was = best && (best.won ? `victoire en ${clock(best.time)}` : MAPS[map].arena ? `boss entamé à ${best.wave}\u00a0%` : `vague ${best.wave}`) + ` en ${LEVELS.find(l => l.key === best.level)?.name ?? best.level}`;
   if (!place) return best ? `${mineOnly ? 'Ton record' : "Le record de l'équipe"} tient toujours : ${was}.` : '';
   const at = place === 1 ? 'Première place' : `${place}e place`;
   return `${best ? 'Nouveau record !' : 'Entrée au classement !'} ${at} ${mineOnly ? 'en solo' : 'des équipes'} sur cette carte.`;
@@ -244,7 +248,7 @@ function choice(s) {
   choiceKey = key;
   $('choice-title').textContent = mineOffers ? `Niveau ${s.lvl} : choisis ta prime` : 'Choix enregistré';
   $('cards').replaceChildren(...(mineOffers ?? []).map((u, i) => {
-    const b = document.createElement('button'), n = document.createElement('strong'), l = document.createElement('span'), t = document.createElement('span'), lvl = up?.[u] ?? 0, max = UPGRADES[u].max, next = map === ARENA && u !== UP.snack ? max : lvl + 1, last = next === max; // dans l'arène, chaque niveau mène droit au pouvoir ultime
+    const b = document.createElement('button'), n = document.createElement('strong'), l = document.createElement('span'), t = document.createElement('span'), lvl = up?.[u] ?? 0, max = UPGRADES[u].max, next = MAPS[map].arena && u !== UP.snack ? max : lvl + 1, last = next === max; // dans l'arène, chaque niveau mène droit au pouvoir ultime
     n.textContent = UPGRADES[u].name; t.textContent = next > lvl + 1 ? 'Passe directement au niveau maximal.' : describe(UPGRADES[u], next, mode === 'solo');
     l.className = 'lvl'; l.textContent = u === UP.snack ? 'Effet immédiat' : last ? 'Niveau ultime' : lvl ? 'Amélioration' : 'Nouveau';
     b.append(band(u, i + 1), icon(UPGRADES[u].key), l, n, t);
@@ -292,6 +296,7 @@ function ownTip(ft) {
   const [kind, rows] = ft?.[8] || [], left = ft?.[1], mine = rows?.some(r => r[0] === me), name = rows?.length && roster.get(rows[0][0])?.name;
   if (ft?.[0] === TIP.badge && kind === DUTY.badge) return mine ? `Votre badge ! Cours badger à la borne ! ${left} s` : `${name ?? 'Un collègue'} doit badger : dégagez le passage ! ${left} s`;
   if (ft?.[0] === TIP.expired && kind === DUTY.label && !mine) return `${name ?? 'Un collègue'} est périmé : ne restez pas trop près !`;
+  if (ft?.[0] === TIP.honey && kind === DUTY.honey) return mine ? `Tu portes le miel, il te suit ! Emmène-le loin des autres. ${left} s` : `Il suit le miel de ${name ?? 'ton collègue'} : frappez-le, et évitez les flaques !`;
   if (ft?.[0] === TIP.order && kind === DUTY.order && rows.find(r => r[0] === me)?.length === 1) return `Ta commande est prête ! ${left} s`;
   return '';
 }
@@ -367,7 +372,7 @@ function hud(s) {
   const key = JSON.stringify([s.phase, s.wave, s.left, s.lvl, s.xp, roster.size, !!s.boss, s.lives, s.p.map(p => [p[0], p[3], p[6], p[8], p[9], p[10], p[14]])]);
   if (key === hudKey) return;
   hudKey = key;
-  $('wave').textContent = map === ARENA ? MAPS[ARENA].name : s.boss ? `Vague ${s.wave} · battez le boss !` : `Vague ${s.wave} · prochaine dans ${s.left} s`;
+  $('wave').textContent = MAPS[map].arena ? MAPS[map].name : s.boss ? `Vague ${s.wave} · battez le boss !` : `Vague ${s.wave} · prochaine dans ${s.left} s`;
   $('team').replaceChildren(...s.p.map(p => {
     const li = person(p[0]), k = document.createElement('span');
     k.textContent = p[10] === -1 ? 'R.I.P.' : p[10] > 0 ? `à terre ${p[10]} s` : p[6];
@@ -383,7 +388,7 @@ function hud(s) {
     if (!p?.[9][i] || i === UP.snack) return [];
     const li = document.createElement('li'); const full = p[9][i] === u.max; li.append(icon(u.key), `${u.name} ${full ? 'MAX' : `${p[9][i]}/${u.max}`}`); li.classList.toggle('full', full); return [li];
   }));
-  note(s.phase !== 'play' || !p || p[4] ? '' : p[10] === -1 ? map === ARENA ? "Tu n'as pas survécu. Tes collègues peuvent encore gagner pour toi." : "Tu n'as pas survécu. Si l'équipe bat un boss, il a une chance sur deux de donner une vie." : p[8] ? `On te relève… ${p[8]} %` : `Tu es à terre. Un collègue a ${p[10]} s pour te relever, en restant à côté de toi.`);
+  note(s.phase !== 'play' || !p || p[4] ? '' : p[10] === -1 ? MAPS[map].arena ? "Tu n'as pas survécu. Tes collègues peuvent encore gagner pour toi." : "Tu n'as pas survécu. Si l'équipe bat un boss, il a une chance sur deux de donner une vie." : p[8] ? `On te relève… ${p[8]} %` : `Tu es à terre. Un collègue a ${p[10]} s pour te relever, en restant à côté de toi.`);
 }
 // Choix coché mis en avant par une classe : les navigateurs un peu anciens ne connaissent pas :has().
 function mark(id) { for (const r of $(id).querySelectorAll('input')) r.parentElement.classList.toggle('on', r.checked); }
@@ -477,6 +482,7 @@ function paintFloor(obstacles, paintGround) {
   c.strokeStyle = '#3a454b'; c.lineWidth = 16; c.strokeRect(0, 0, WORLD.w, WORLD.h);
   for (const f of obstacles) {
     const { x, y, w, h } = f, cx = x + w / 2, cy = y + h / 2;
+    if (f.kind === 'pillar') { pillar2d(c, cx, cy, w / 2, f.x > 1200 ? 1 : 2); continue; }
     if (f.kind === 'plant') {
       disc(c, cx + 3, cy + 5, 24, '#0003'); disc(c, cx, cy, 18, '#a4583a');
       for (let i = 0; i < 7; i++) disc(c, cx + Math.cos(i * 0.9) * 13, cy + Math.sin(i * 0.9) * 13, 10, i % 2 ? '#3f8f4f' : '#2f7a42');
@@ -529,7 +535,7 @@ function paintFloor(obstacles, paintGround) {
   return floor;
 }
 const GROUND = {
-  froid: frostGround, arene: arenaGround2d,
+  froid: frostGround, arene: arenaGround2d, caverne: cavernGround2d,
   bureau(c) {
     for (let y = 0; y < WORLD.h; y += 80) for (let x = 0; x < WORLD.w; x += 80) { c.fillStyle = (x + y) / 80 % 2 ? '#76858c' : '#707f86'; c.fillRect(x, y, 80, 80); }
     box(c, 1000, 670, 400, 260, 14, '#8a7f6c');
@@ -576,7 +582,7 @@ function setImage(q) {
 function refreshImage() {
   $('gl').hidden = flat;
   for (const [i, c] of [...document.querySelectorAll('.portrait')].entries()) portrait(c, i, '#4f86c6');
-  for (const [i, c] of [...document.querySelectorAll('#maps canvas')].entries()) if (flat) c.getContext('2d').drawImage(floors[i], 0, 0, c.width, c.height); else world.thumb(c, i);
+  for (const [i, c] of [...document.querySelectorAll('#maps canvas')].map(c => [+c.parentElement.querySelector('input').value, c])) if (flat) c.getContext('2d').drawImage(floors[i], 0, 0, c.width, c.height); else world.thumb(c, i);
   if (joined) renderLobby();
 }
 $('image').onchange = () => { localStorage.setItem('image', $('image').value); autoLevel = NaN; localStorage.removeItem('image-auto'); setImage($('image').value); refreshImage(); $('image').blur(); };
@@ -594,7 +600,12 @@ function watchPace(ms) {
   announce('Image allégée pour que le jeu reste fluide.');
 }
 map = validMap(+(localStorage.getItem('carte') ?? 0));
-$('maps').append(...MAPS.map((m, i) => {
+// L'arène du Maître du Temps reste fermée tant que Gryzzly n'a pas été battu dans sa caverne ; l'hôte le dit.
+function unlock(open) {
+  arenaOpen = open; const input = $('maps').querySelector(`input[value="${ARENA}"]`), label = input.parentElement; label.classList.toggle('locked', !open); input.disabled = !open; label.querySelector('span').textContent = open ? MAPS[ARENA].name : 'Bats Gryzzly pour ouvrir';
+  label.title = open ? '' : `${MAPS[ARENA].name} : bats d'abord Gryzzly dans sa caverne.`; if (!open && map === ARENA && !joined) { map = 0; $('maps').querySelector('input').checked = true; mark('maps'); }
+}
+$('maps').append(...[0, 1, 2, CAVE, ARENA].map(i => [MAPS[i], i]).map(([m, i]) => {
   const label = document.createElement('label'), radio = document.createElement('input'), view = document.createElement('canvas'), nm = document.createElement('span');
   Object.assign(radio, { type: 'radio', name: 'map', value: i, checked: i === map });
   radio.onchange = () => { map = i; localStorage.setItem('carte', i); mark('maps'); send({ t: 'map', map }); };
@@ -602,7 +613,8 @@ $('maps').append(...MAPS.map((m, i) => {
   label.append(radio, view, nm);
   return label;
 }));
-mark('maps');
+mark('maps'); unlock(false); map = validMap(+(localStorage.getItem('carte') ?? 0));
+fetch('./arene').then(r => r.json()).then(({ open }) => { if (joined) return; unlock(open); for (const r of $('maps').querySelectorAll('input')) r.checked = +r.value === map; mark('maps'); }).catch(() => {});
 hard = validLevel(+(localStorage.getItem('difficulte') ?? CDI));
 $('levels').append(...LEVELS.map((l, i) => {
   const label = el('label'), radio = document.createElement('input');
@@ -625,7 +637,7 @@ function showTop() {
   $('top-list').firstChild.append(...list.map((r, i) => {
     const li = el('li', r.won ? 'won' : ''), who = el('div', 'names'), more = el('div', 'more');
     who.append(el('strong', '', r.names.join(', ')), el('span', '', `${LEVELS.find(l => l.key === r.level)?.name ?? r.level}, ${r.kills.toLocaleString('fr-FR')} zombies`));
-    more.append(el('strong', '', r.won ? `Victoire en ${clock(r.time)}` : `${topMap === ARENA ? `Boss entamé à ${r.wave}\u00a0%` : `Vague ${r.wave}`}, ${clock(r.time)}`), el('span', '', `Version ${r.version ?? '?'}${r.date ? `, le ${r.date.split('-').reverse().join('/')}` : ''}`));
+    more.append(el('strong', '', r.won ? `Victoire en ${clock(r.time)}` : `${MAPS[topMap].arena ? `Boss entamé à ${r.wave}\u00a0%` : `Vague ${r.wave}`}, ${clock(r.time)}`), el('span', '', `Version ${r.version ?? '?'}${r.date ? `, le ${r.date.split('-').reverse().join('/')}` : ''}`));
     li.append(el('b', 'place', i + 1), who, more); return li;
   }));
 }
@@ -856,6 +868,7 @@ function bone(x, y, a, l) {
 function boss2d(x, y, n, now, right, charging, r = BOSSES[n].r, label = BOSSES[n].name) {
   const f = right ? 1 : -1, bob = Math.sin(now / 180) * 2;
   if (charging) x += (Math.random() - 0.5) * 7;
+  if (n === BEAR) { bear2d(x, y, r, f, bob, charging, true); nightcap2d(g, x, y, r, f, bob); return nameTag(label, x, y - r * 2.5); }
   if (n > YETI) { chief2d(g, n, x, y, r, f, bob, charging); return nameTag(label, x, y - r * 2.9); }
   if (n === YETI) { yeti2d(g, x, y, r, f, bob, charging); return nameTag(label, x, y - r * 2); }
   if (n === RARE) { bear2d(x, y, r, f, bob, charging); return nameTag(label, x, y - r * 2.3); }
@@ -910,7 +923,7 @@ function nameTag(label, x, y) {
 }
 // Gryzzly : ours violet, pointeuse sur le ventre, cravate et feuilles d'heures sur les griffes.
 function sheet2d(w, bad) { box(g, -w / 2, -w * 0.62, w, w * 1.24, 1, '#fff'); box(g, -w / 2, -w * 0.62, w, w * 0.2, 1, '#2f6fd0'); for (let j = 0; j < 4; j++) { box(g, -w * 0.38, w * (-0.3 + j * 0.22), w * 0.2, w * 0.1, 0, '#59646e'); box(g, -w * 0.05, w * (-0.3 + j * 0.22), w * 0.4, w * 0.1, 0, j === bad ? '#d8302a' : '#8fc7a4'); } }
-function bear2d(x, y, r, f, bob, mad) {
+function bear2d(x, y, r, f, bob, mad, bed) { // bed : sans sa cravate, en bonnet de nuit
   const fur = '#a08af5', dark = '#542490', pale = '#f6f3ff';
   g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + r * 1.02, r * 0.95, r * 0.28, 0, 0, 7); g.fill();
   g.save(); g.translate(x, y); g.scale(f, 1);
@@ -920,7 +933,7 @@ function bear2d(x, y, r, f, bob, mad) {
   disc(g, r * 0.06, r * 0.24, r * 0.23, '#20262b'); disc(g, r * 0.06, r * 0.24, r * 0.19, '#fff'); g.strokeStyle = '#20262b'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(r * 0.06, r * 0.24); g.lineTo(-r * 0.05, r * 0.32); g.stroke(); g.strokeStyle = '#d8302a'; g.beginPath(); g.moveTo(r * 0.06, r * 0.24); g.lineTo(r * 0.1, r * 0.09); g.stroke();
   box(g, -r * 0.18, r * 0.53, r * 0.48, r * 0.05, 0, '#20262b'); box(g, -r * 0.08, r * 0.56, r * 0.28, r * 0.24, 1, '#fff4d6'); disc(g, r * 0.34, r * 0.05, r * 0.05, '#ff3b2a');
   for (const [u, a, bad] of [[-0.95, -0.25, 2], [1.02, 0.3, 1]]) { g.fillStyle = dark; g.beginPath(); g.ellipse(u * r * 0.9, r * 0.08 + bob, r * 0.27, r * 0.3, 0, 0, 7); g.fill(); g.save(); g.translate(u * r * 1.1, r * 0.3 + bob); g.rotate(a); sheet2d(r * 0.5, bad); g.restore(); for (const v of [-0.12, 0, 0.12]) box(g, (u * 0.95 + v) * r - 2, r * 0.16 + bob, 4, r * 0.24, 2, '#f0e8d0'); }
-  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-r * 0.4, -r * 0.42); g.lineTo(r * 0.5, -r * 0.42); g.lineTo(r * 0.08, -r * 0.18); g.fill(); g.fillStyle = '#d23b2d'; g.beginPath(); g.moveTo(r * 0.02, -r * 0.34); g.lineTo(r * 0.2, -r * 0.34); g.lineTo(r * 0.24, -r * 0.08); g.lineTo(0, -r * 0.08); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-r * 0.4, -r * 0.42); g.lineTo(r * 0.5, -r * 0.42); g.lineTo(r * 0.08, -r * 0.18); g.fill(); if (!bed) { g.fillStyle = '#d23b2d'; g.beginPath(); g.moveTo(r * 0.02, -r * 0.34); g.lineTo(r * 0.2, -r * 0.34); g.lineTo(r * 0.24, -r * 0.08); g.lineTo(0, -r * 0.08); g.fill(); }
   for (const u of [-0.5, 0.58]) { disc(g, u * r, -r * 1.55, r * 0.25, fur); disc(g, u * r, -r * 1.55, r * 0.14, pale); }
   g.fillStyle = fur; g.beginPath(); g.ellipse(r * 0.04, -r * 1.02, r * 0.74, r * 0.66, 0, 0, 7); g.fill(); g.fillStyle = '#86b854'; g.beginPath(); g.ellipse(-r * 0.34, -r * 1.38, r * 0.2, r * 0.13, -0.4, 0, 7); g.fill();
   box(g, -r * 0.1, -r * 0.78, r * 0.66, r * 0.28, 5, '#4a1614'); for (const u of [-0.03, 0.42]) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(u * r, -r * 0.78); g.lineTo((u + 0.12) * r, -r * 0.78); g.lineTo((u + 0.06) * r, -r * 0.58); g.fill(); }
@@ -959,7 +972,9 @@ function fighter2d([id, , , type, hp, state, n], x, y, now, right, all) {
   g.save(); if (type === GHOST) { disc(g, x, y, R * 1.3, '#6fa0ff55'); g.globalAlpha = 0.6; } if (state === 8) g.globalAlpha = now % 160 < 80 ? 0.35 : 0.8;
   if (state === 6) for (const e of all) if (e[3] === GUARD) { g.strokeStyle = '#a35bff'; g.lineWidth = 5; g.beginPath(); g.moveTo(e[1], e[2]); g.lineTo(x, y - R * 0.3); g.stroke(); }
   if (state === 7) y += Math.sin(now / 60) * 3;
-  if (b === MASTER && n) { chief2d(g, MASTER, x, y, R, f, Math.sin(now / 180) * 2, state === 1); dayTag(g, x, y - R * 3.1, 1, DAY[n - 2], type !== COPY, now); } else if (type === COPY && n) { chief2d(g, 99, x, y, R, f, Math.sin(now / 180) * 2); nameTag(BOSSES[b].name, x, y - R * 2.9); } else boss2d(x, y, b, state === 5 ? 0 : now, right, state === 1 || state === 9, R, type === GHOST ? spirit(n) : b === MASTER ? '' : BOSSES[b].name); g.restore();
+  if (b === BEAR && state === 20) bearMood2d(g, x, y, R, f, state, now);
+  if (b === MASTER && n) { chief2d(g, MASTER, x, y, R, f, Math.sin(now / 180) * 2, state === 1); dayTag(g, x, y - R * 3.1, 1, DAY[n - 2], type !== COPY, now); } else if (type === COPY && n) { chief2d(g, 99, x, y, R, f, Math.sin(now / 180) * 2); nameTag(BOSSES[b].name, x, y - R * 2.9); } else boss2d(x, y, b, state === 5 ? 0 : now, right, state === 1 || state === 9, R, type === GHOST ? spirit(n) : b === MASTER || b === BEAR ? '' : BOSSES[b].name); g.restore();
+  if (b === BEAR && state === 5) bearMood2d(g, x, y, R, f, state, now);
   if (b > YETI && state === 12) { g.textAlign = 'center'; g.font = '800 24px "Segoe UI",system-ui,sans-serif'; g.fillStyle = '#ffe14d'; g.strokeStyle = '#20262b'; g.lineWidth = 4; for (let j = 0; j < 4; j++) { const q = now / 300 + j * 1.57; g.strokeText('★', x + Math.cos(q) * R, y - R * 2.6 + Math.sin(q) * 9); g.fillText('★', x + Math.cos(q) * R, y - R * 2.6 + Math.sin(q) * 9); } }
   if (b > YETI && state === 15) for (let j = 0; j < 3; j++) { const q = (now / 900 + j / 3) % 1; g.globalAlpha = 1 - q; g.strokeStyle = '#ffe98a'; g.lineWidth = 4; g.beginPath(); g.arc(x, y - R, R + q * 120, 0, 7); g.stroke(); }
   g.globalAlpha = 1;
@@ -1063,10 +1078,10 @@ function wrap(x, y, r, held) { // film étirable autour d'un zombie
 }
 // Mots affichés pendant un combat : coup paré, joueur absent à la réunion, cri d'Effrédéric.
 const SHOUT = { ts: ['Arrêt du temps !', 26, '#cfe0ff', 3.6], tg: ['Figé !', 23, '#a9c8ff', 2.7], th: ['Fauché !', 22, '#ff9a8a', 2.7], tr: ['On rembobine !', 26, '#ffcf6a', 3.6], tp: ['Hop !', 21, '#ffc98a', 2.7], ep: ['Protégé !', 21, '#ffc21f', 2.7], b: ['Bouclier !', 16, '#d9b3ff', 2.9], a: ['Absent !', 24, '#ff7a6a', 2], j: ['Un petit point rapide !', 24, '#ffffff', 2.9], k: ['Je suis à 80 %, voyez ça lundi !', 24, '#ffffff', 1.4],
-  cn: ['Batterie à plat !', 20, '#ff9a8a', 2.7], cs: ['Collé !', 20, '#ffe14d', 2.7], cb: ['BIP ! Butin repéré', 21, '#8fe6ff', 3.6], cg: ['', 20, '#ffe14d', 2.7], ck: ['Sonde scannée !', 21, '#6ff0a0', 3], cl: ['Libéré !', 21, '#bff3ff', 2.7], cw: ['SONNÉ ! Frappez !', 27, '#ffe14d', 3.6],
+  cn: ['Batterie à plat !', 20, '#ff9a8a', 2.7], cs: ['Collé !', 20, '#ffe14d', 2.7], cb: ['BIP ! Butin repéré', 21, '#8fe6ff', 3.6], cg: ['', 20, '#ffe14d', 2.7], ck: ['Sonde scannée !', 21, '#6ff0a0', 3], cl: ['Libéré !', 21, '#bff3ff', 2.7], gc: ['Griffes !', 22, '#ff9a8a', 2.7], gh: ['Assourdi !', 24, '#ff9a8a', 2.7], gm: ['Du miel !', 23, '#ffc52e', 3.4], gp: ['Choc partagé !', 23, '#8fd0ff', 3], gz: ['Il se rendort…', 25, '#cfe0ff', 3.6], ga: ['DRIIING !', 25, '#8fffc0', 3], gw: ['Bien reposé !', 25, '#ff9a8a', 3.6], cw: ['SONNÉ ! Frappez !', 27, '#ffe14d', 3.6],
   po: ['Votre commande !', 25, '#c6f135', 3.6], pg: ['Colis pris !', 20, '#6ff0a0', 2.7], pw: ['Mauvais colis !', 21, '#ff7a6a', 2.7], pl: ['Commande en retard !', 22, '#ff7a6a', 2.7], px: ['Scanné !', 23, '#6ff0a0', 3], pb: ['Votre badge !', 25, '#ffe14d', 2.9], ps: ['REPÉRÉ !', 27, '#ffe14d', 2.9], pc: ['Pas de badge !', 24, '#ff7a6a', 2.9], pe: ['Avalé !', 26, '#ff7a6a', 3.4], pr: ['Recraché !', 23, '#6ff0a0', 2.9],
   fu: ['Débranché !', 23, '#7fd0ff', 2.6], fo: ['Rebranché !', 23, '#ffb070', 2.6], qe: ['PÉRIMÉ !', 25, '#ff7a6a', 3.6], qs: ['Recollée !', 23, '#6ff0a0', 3], ho: ['Validé !', 21, '#6ff0a0', 2.7], hn: ['Saisie refusée !', 25, '#ff7a6a', 2.7], hu: ['Heures manquantes !', 21, '#ff7a6a', 2.7], ha: ['SEMAINE INCOMPLÈTE !', 27, '#ff7a6a', 2.9] };
-const LASTS = { ts: 2, tg: 1.4, th: 1.1, tr: 2, tp: 0.8, cn: 1.6, cs: 0.9, cb: 1.8, cg: 1.4, ck: 1.2, cl: 1.1, cw: 1.8, ep: 1.2, po: 1.6, pg: 1, pw: 1.1, pl: 1.6, px: 1.2, pb: 1.4, ps: 1.2, pc: 1.6, pe: 1.3, pr: 1.2, fu: 1.3, fo: 1.3, qe: 1.4, qs: 1.2 }, LOOT = ['Un donut !', 'Des post-it !', 'Batteries pleines !']; // durée d'affichage, et contenu des bonus du portique
+const LASTS = { gc: 0.8, gh: 1.4, gm: 1.4, gp: 1.4, gz: 2, ga: 1.2, gw: 2, ts: 2, tg: 1.4, th: 1.1, tr: 2, tp: 0.8, cn: 1.6, cs: 0.9, cb: 1.8, cg: 1.4, ck: 1.2, cl: 1.1, cw: 1.8, ep: 1.2, po: 1.6, pg: 1, pw: 1.1, pl: 1.6, px: 1.2, pb: 1.4, ps: 1.2, pc: 1.6, pe: 1.3, pr: 1.2, fu: 1.3, fo: 1.3, qe: 1.4, qs: 1.2 }, LOOT = ['Un donut !', 'Des post-it !', 'Batteries pleines !']; // durée d'affichage, et contenu des bonus du portique
 const shout = f => f[0] === 'cg' ? SHOUT.cg.with(0, LOOT[f[3]]) : SHOUT[f[0]];
 function effects(dt) {
   fx = fx.filter(q => (q.life -= dt) > 0);
@@ -1256,7 +1271,7 @@ function frame(now) {
   if (b.ft?.[4]?.[2]) { const [, , , x, y] = b.ft[4]; box(g, x + 12, y - 14, 16, 20, 7, '#fff'); box(g, x + 15, y - 10, 9, 12, 4, '#7d8894'); box(g, x - 17, y - 20, 34, 36, 5, '#fff'); box(g, x - 17, y - 4, 34, 8, 0, '#e8872a'); box(g, x - 14, y - 20, 28, 6, 2, '#5a3420'); }
   if (b.ft?.[2]) meeting2d(b.ft[2], now);
   if (b.ft?.[5]) desks2d(b.ft[5], now);
-  if (b.ft?.[7]) { const list = thingsNow(a, b, k); if (map === ARENA) arena2d(g, list, now); else duels2d(g, list, now); }
+  if (b.ft?.[7]) { const list = thingsNow(a, b, k); if (map === ARENA) arena2d(g, list, now); else if (map === CAVE) { cavern2d(g, list, now); duels2d(g, list, now); } else duels2d(g, list, now); }
   if (ev) eventGround(ev, now);
   const wind = b.ft?.[6]?.[1], area = { x: -ox, y: -oy, w: vw, h: vh }; melted = b.ft?.[6]?.[0] ?? 0;
   if (b.cd) { coldGround2d(g, b.cd, now, wind); list0.push(...coldThings2d(g, b.cd, now, (x, y, type) => common2d(x, y, 20, type, 0, type !== 1))); }
@@ -1270,6 +1285,7 @@ function frame(now) {
     g.fillStyle = '#ff3b3033'; g.beginPath(); g.arc(q[1], q[2], q[3], 0, 7); g.fill();
     g.fillStyle = '#ff3b3055'; g.beginPath(); g.arc(q[1], q[2], q[3] * f, 0, 7); g.fill();
     g.strokeStyle = '#ff3b30'; g.lineWidth = 3; g.beginPath(); g.arc(q[1], q[2], q[3], 0, 7); g.stroke();
+    if (map === CAVE) list0.push([WORLD.h * 2, () => falling2d(g, q)]);
   }
   for (const e of b.z) if (e[3] === DEADZONE) { // sans réseau : les armes ralentissent dans ce cercle
     const [x, y] = lerpMap(a.Z, [0, e], k, e[0]), r = ZOMBIES[DEADZONE].jam;
@@ -1453,7 +1469,8 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt }) {
   for (const h of heads) {
     const chief = h.type >= FIRST_BOSS ? h.type - FIRST_BOSS : h.type === COPY ? h.n > 1 ? MASTER : h.n ? 16 : 3 : h.type === GHOST ? h.n : -1, boss = chief >= 0, [x, y] = to(h.x, h.y, (boss ? chief > YETI ? 2.8 : 2.55 : h.type === BONE ? 1.7 : h.type === DUCK || h.type === GIANT ? 1.12 : 2.2) * h.size);
     if (chief === MASTER && h.n) { dayTag(g, x, y - 26 * q, q, DAY[h.n - 2], h.type !== COPY, now); continue; }
-    if (chief === MASTER) continue; // seul dans son arène : son nom est déjà au-dessus de sa vie
+    if (chief === BEAR && h.state === 5) zzz((t, m, n, size) => text(t, m, n, size * 1.3, '#cfe0ff', 800), x, y - 6 * q, now);
+    if (chief === MASTER || chief === BEAR) continue; // seul dans son arène : son nom est déjà au-dessus de sa vie
     if (boss) { text(h.type === GHOST ? spirit(chief) : BOSSES[chief].name, x, y - 6, h.type === GHOST ? 16 : 19, h.type === GHOST ? '#bcd2ff' : '#ffe14d', 800); if (h.type === GHOST) bar(x, y, u * 1.5, 4 * q, h.hp / 100, '#8fb0ff'); if (h.state === 5) zzz((t, m, n, size) => text(t, m, n, size * 1.3, '#cfe0ff', 800), x, y - 26 * q, now); continue; }
     if (h.type === FIVES) text(FIVE_S[h.n], x, y - 8 * q, 13, '#fff');
     if (h.hp < 100) bar(x, y, u * 0.8 * h.size, 3.5 * q, h.hp / 100, '#ff6b57');
@@ -1502,12 +1519,12 @@ function frameTale(story, t, W, H, dpr) {
   while (cue < cues.length && t >= cues[cue][0]) { if (t - cues[cue][0] < 0.6) hear(cues[cue][1], { n: 0 }); cue++; }
   const crew = [...roster.values()].map(r => ({ job: r.job, color: r.color, name: r.name })), team = [...crew, ...EXTRAS.slice(0, Math.max(0, 4 - crew.length)).map(([job, color]) => ({ job, color }))];
   $('gl').hidden = flat;
-  const { state, heads } = flat ? { depot: depot2d, cold: cold2d, meeting: tale2d, arena: arenaFlat, freedom: arenaFlat }[key](t, W, H, team, story) : world.intro({ W, H, dpr, t, team, tale: story }), q = clamp(W / 1100, 0.72, 1.25), font = (n, w = 600) => { g.font = `${w} ${Math.round(n * q)}px "Segoe UI",system-ui,sans-serif`; };
+  const { state, heads } = flat ? { depot: depot2d, cold: cold2d, meeting: tale2d, arena: arenaFlat, freedom: arenaFlat, cave: caveFlat }[key](t, W, H, team, story) : world.intro({ W, H, dpr, t, team, tale: story }), q = clamp(W / 1100, 0.72, 1.25), font = (n, w = 600) => { g.font = `${w} ${Math.round(n * q)}px "Segoe UI",system-ui,sans-serif`; };
   if (state.screen) pdaCloseUp(g, state.screen, W, H);
   if (state.ask) askCloseUp(g, state.ask, W, H);
   g.textAlign = 'center';
   if (state.line) { // bulle de dialogue, gardée dans l'écran
-    const { who, text } = state.line, name = speaker(who, t, team[0].name), [hx, hy] = heads[who] ?? [W / 2, H], loud = text.startsWith('COIN');
+    const { who, text } = state.line, name = speaker(who, t, team[0].name), [hx, hy] = heads[who] ?? [W / 2, H], loud = /^(COIN|GRR)/.test(text);
     font(loud ? 40 : 21, loud ? 800 : 600); const lines = wrapText(text, Math.min(430 * q, W - 60)), lh = (loud ? 46 : 28) * q, w = Math.max(...lines.map(l => g.measureText(l).width), 120 * q) + 40 * q, h = lines.length * lh + 44 * q;
     const x = clamp(hx, w / 2 + 12, W - w / 2 - 12), y = clamp(hy - h - 18 * q, H * 0.06 + 14, H - h - 120), tip = clamp(hx, x - w / 2 + 24, x + w / 2 - 24);
     g.fillStyle = '#fffdf6'; g.strokeStyle = '#161b2c'; g.lineWidth = 4 * q; g.beginPath(); g.roundRect(x - w / 2, y, w, h, 16 * q); g.stroke();
@@ -1521,6 +1538,7 @@ function frameTale(story, t, W, H, dpr) {
   const said = words || (state.line ? [speaker(state.line.who, t, team[0].name), state.line.text].filter(Boolean).join(' : ') : ''); if (said && $('tale-text').textContent !== said) $('tale-text').textContent = said;
 }
 const arenaFlat = (t, W, H, team, story) => arenaTale2d(g, story, t, W, H, team, { employee2d, boss2d, chief2d, duck, bear: RARE, master: MASTER });
+const caveFlat = (t, W, H, team, story) => cavernTale2d(g, story, t, W, H, team, { employee2d, boss2d, duck, bear: BEAR });
 const cold2d = (t, W, H, team) => coldTale2d(g, t, W, H, team, { person2d, employee2d, common2d, duck });
 // Introduction de l'entrepôt en 2D : l'intérieur, puis la cour vue de face avec la porte du quai.
 function depot2d(t, W, H, team) {

@@ -25,7 +25,7 @@ const floor = (g, list) => Object.defineProperty(g, 'obstacles', { value: list }
 const put = (o, x, y) => { o.x = x; o.y = y; };
 
 test('chaque carte a ses cinq boss, sans doublon, tous avec leurs phrases', () => {
-  expect(new Set(ORDER.flat()).size).toBe(16);
+  expect(new Set(ORDER.flat()).size).toBe(17);
   for (const n of ORDER.flat()) { expect(BOSSES[n].name.length).toBeGreaterThan(3); expect(ZOMBIES[FIRST_BOSS + n].boss).toBeTruthy(); }
   expect(TIPS.length).toBe(Object.keys(TIP).length);
   for (const map of [1, 2]) for (const rank of [0, FINAL]) {

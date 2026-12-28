@@ -212,6 +212,7 @@ export function boss(n) {
   if (n === 5) return grizzly();
   if (n === 6) return yeti();
   if (n === 17) return timeMaster();
+  if (n === 18) return grizzly({ bed: true });
   if (n > 6) return chief(n);
   const f = figure({ zombie: true, torn: false, body: ['#e0ac18', '#31508f', '#66733f', '#357b88', '#332a45'][n], skin: ['#9cc06f', '#a9c79a', '#c2c79c', '#93c3b4', '#a99bc4'][n], hair: ['#5a4a2a', '#22262e', '#4a3a2c', '#e6e6e6', null][n], pants: '#2b2e3a' }), b = f.body;
   const quack = (k, x, y, z, s) => k.at(x, y, z, d => { const c = '#ffd21f'; d.ball(0.36, c, 0, 0.3, 0, { scale: [0.95, 0.78, 1.2] }).ball(0.24, c, 0, 0.66, 0.24).cone(0.1, 0.22, '#ff8a1f', 0, 0.62, 0.53, { rot: [1.57, 0, 0] }); for (const u of [-1, 1]) d.ball(0.04, '#20242c', u * 0.11, 0.73, 0.43); }, undefined, s);
@@ -330,7 +331,8 @@ function yeti() {
   return f;
 }
 // Le grizzly des feuilles de temps : un ours zombie, une pointeuse sur le ventre et des feuilles d'heures plein les griffes.
-function grizzly() {
+// bed : tiré de son hibernation, en bonnet de nuit et sans sa cravate, que le Maître du Temps a gardée. shut : paupières fermées, il dort.
+export function grizzly({ bed = false, shut = false } = {}) {
   const f = { body: new Kit(), legL: new Kit(), legR: new Kit(), armL: new Kit(), armR: new Kit(), joints: { body: [0, 0, 0], legL: [-0.27, 0.46, 0], legR: [0.27, 0.46, 0], armL: [-0.56, 1.28, 0.02], armR: [0.56, 1.28, 0.02] } }, b = f.body;
   const fur = '#9c86ff', dark = '#542490', pale = '#f6f3ff', sick = '#86b854', claw = '#f0e8d0';
   for (const k of [f.legL, f.legR]) { k.pill(0.23, 0.14, fur, 0, -0.14, 0).ball(0.24, dark, 0, -0.36, 0.09, { scale: [1, 0.5, 1.35] }); for (let i = -1; i < 2; i++) k.cone(0.045, 0.15, claw, i * 0.12, -0.4, 0.42, { rot: [1.45, 0, 0] }); }
@@ -353,22 +355,27 @@ function grizzly() {
   }, [-0.06, 0, 0]);
   // Col blanc et cravate desserrée.
   b.tube(0.43, 0.47, 0.11, '#f3f5f7', 0, 1.43, 0.05, { scale: [1, 1, 0.88] }); for (const s of [-1, 1]) b.box(0.2, 0.13, 0.05, '#ffffff', s * 0.12, 1.39, 0.44, { rot: [-0.25, s * 0.3, s * 0.5] });
-  b.at(0.02, 1.36, 0.49, k => k.soft(0.15, 0.12, 0.08, '#b8242c', 0, 0, 0, 0.03).soft(0.17, 0.3, 0.05, '#d23b2d', 0.02, -0.18, 0.045, 0.02).box(0.17, 0.035, 0.055, '#f3c14a', 0.02, -0.13, 0.05).box(0.17, 0.035, 0.055, '#f3c14a', 0.02, -0.22, 0.05), [-0.18, 0, 0.1]);
+  if (!bed) b.at(0.02, 1.36, 0.49, k => k.soft(0.15, 0.12, 0.08, '#b8242c', 0, 0, 0, 0.03).soft(0.17, 0.3, 0.05, '#d23b2d', 0.02, -0.18, 0.045, 0.02).box(0.17, 0.035, 0.055, '#f3c14a', 0.02, -0.13, 0.05).box(0.17, 0.035, 0.055, '#f3c14a', 0.02, -0.22, 0.05), [-0.18, 0, 0.1]);
   b.at(0, 1.78, 0.12, h => {
     h.ball(0.45, fur, 0, 0, 0, { scale: [1.08, 0.94, 0.98] });
     for (const s of [-1, 1]) {
       h.ball(0.16, fur, s * 0.35, 0.35, -0.03).ball(0.1, pale, s * 0.35, 0.36, 0.09, { scale: [1, 1, 0.6] }).ball(0.17, fur, s * 0.36, -0.13, 0.12);
+      if (shut) { h.ball(0.12, dark, s * 0.17, 0.09, 0.375, { scale: [1, 0.85, 1] }).box(0.2, 0.026, 0.05, '#2a1050', s * 0.17, 0.045, 0.49, { rot: [0, 0, s * -0.12] }); continue; }
       h.ball(0.12, '#2f3d26', s * 0.17, 0.09, 0.355).ball(0.087, '#ffe03a', s * 0.17, 0.09, 0.41, { glow: true }).ball(0.034, '#8a1c10', s * 0.16, 0.085, 0.49).box(0.26, 0.07, 0.1, dark, s * 0.18, 0.205, 0.41, { rot: [0, 0, s * 0.38] });
+    }
+    if (bed) { // bonnet rayé, posé entre les oreilles, pompon qui retombe
+      h.dome(0.35, '#3f63c9', 0, 0.2, -0.04, 1.35).tube(0.35, 0.35, 0.11, '#eef1ff', 0, 0.24, -0.03).tube(0.12, 0.26, 0.34, '#3f63c9', 0.08, 0.6, -0.05, { rot: [0, 0, -0.5] }).tube(0.215, 0.235, 0.07, '#eef1ff', 0.055, 0.555, -0.05, { rot: [0, 0, -0.5] });
+      h.ball(0.125, '#3f63c9', 0.17, 0.76, -0.05).cone(0.125, 0.42, '#3f63c9', 0.36, 0.68, -0.03, { rot: [0, 0, -1.95] }).ball(0.12, '#ffffff', 0.56, 0.58, -0.02);
     }
     h.ball(0.25, pale, 0, -0.1, 0.38, { scale: [1.05, 0.72, 1] }).ball(0.095, '#1c1512', 0, 0.02, 0.61, { scale: [1.25, 0.8, 0.8] });
     h.soft(0.36, 0.15, 0.24, '#4a1614', 0, -0.265, 0.4, 0.05).soft(0.34, 0.08, 0.26, pale, 0, -0.36, 0.38, 0.03).soft(0.15, 0.04, 0.14, '#d8646a', 0, -0.3, 0.45, 0.02); // gueule ouverte
     for (const s of [-1, 1]) h.cone(0.036, 0.12, claw, s * 0.125, -0.24, 0.53, { rot: [Math.PI, 0, 0] }).cone(0.03, 0.09, claw, s * 0.09, -0.3, 0.52); h.box(0.045, 0.05, 0.03, claw, 0.03, -0.215, 0.545);
-    h.ball(0.12, sick, 0.27, 0.27, 0.22, { scale: [1, 0.7, 0.8] }).at(-0.2, 0.33, 0.24, c => c.box(0.2, 0.025, 0.02, '#c9a08c').box(0.02, 0.09, 0.022, '#c9a08c', -0.05).box(0.02, 0.09, 0.022, '#c9a08c', 0.05), [-0.7, 0, 0.5]);
+    if (!bed) h.ball(0.12, sick, 0.27, 0.27, 0.22, { scale: [1, 0.7, 0.8] }).at(-0.2, 0.33, 0.24, c => c.box(0.2, 0.025, 0.02, '#c9a08c').box(0.02, 0.09, 0.022, '#c9a08c', -0.05).box(0.02, 0.09, 0.022, '#c9a08c', 0.05), [-0.7, 0, 0.5]);
   }, [0, 0, 0.09]);
   return f;
 }
 // Feuille d'heures : en-tête bleu, une ligne par jour, quelques cases remplies et une en rouge.
-function sheet(p) {
+export function sheet(p) {
   p.box(0.62, 0.76, 0.02, '#ffffff').box(0.62, 0.12, 0.026, '#2f6fd0', 0, 0.32, 0);
   for (let i = 0; i < 5; i++) { p.box(0.55, 0.012, 0.026, '#aab4bd', 0, 0.2 - i * 0.12, 0); p.box(0.12, 0.05, 0.026, '#59646e', -0.2, 0.14 - i * 0.12, 0); p.box(0.1 + i % 3 * 0.06, 0.05, 0.026, i === 3 ? '#d8302a' : '#8fc7a4', 0.08, 0.14 - i * 0.12, 0); }
 }

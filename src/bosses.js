@@ -4,9 +4,9 @@ export const BOSS_EVERY = 3;
 // Chaque carte a ses cinq boss (ORDER, dans l'ordre des cartes) ; FINAL : rang du dernier.
 // En plus, des boss hors série surgissent rarement, chacun sur sa carte (RARES ; 0 : aucun).
 export const FINAL = 4, RARE = 5, YETI = 6;
-export const ORDER = [[0, 1, 2, 3, 4], [7, 8, 9, 10, 11], [12, 13, 14, 15, 16], [17]]; // l'arène n'en a qu'un
+export const ORDER = [[0, 1, 2, 3, 4], [7, 8, 9, 10, 11], [12, 13, 14, 15, 16], [17], [18]]; // les arènes n'en ont qu'un
 export const lastBoss = map => ORDER[map].at(-1);
-export const RARES = [RARE, 0, YETI, 0];
+export const RARES = [RARE, 0, YETI, 0, 0];
 export const BOSSES = [
   { name: 'Bruno COIN-COIN', title: 'Responsable Technique', line: 'Qui a touché à mes canards ?', last: 'Je suis… canné.',
     r: 36, speed: 72, hp: 360, dmg: 14, color: '#e8b820', shot: 0, attacks: [['fan', 2], ['ducks', 2.6], ['fan', 2]] },
@@ -52,4 +52,10 @@ export const BOSSES = [
     phases: [[['call', 2.2], ['fan', 1.8], ['portals', 4], ['ring', 2.2], ['hands', 3], ['call', 2.4], ['jump', 1.6], ['fan', 1.6], ['justify', 2]],
       [['call', 2], ['stop', 1.6], ['fan', 1.8], ['portals', 3.4], ['jump', 1.6], ['ring', 1.8], ['call', 2.2], ['hands', 2.6], ['justify', 2], ['fan', 1.6]],
       [['loop', 1.6], ['call', 2], ['ring', 1.6], ['stop', 1.6], ['jump', 1.6], ['fan', 1.4], ['hands', 2.4], ['call', 2], ['portals', 3], ['justify', 2]]] },
+  // --- Caverne (fights-caverne.js) : Gryzzly n'était pas mort, il hibernait
+  { name: 'Gryzzly', title: 'Réveillé en pleine hibernation', line: 'Qui a osé me réveiller avant la fin du mois ?!', last: 'Bon… je valide… vos heures… Bonne nuit.',
+    r: 52, speed: 82, hp: 20000, dmg: 17, color: '#9c86ff', shot: 6, attacks: [],
+    phases: [[['burrow', 2], ['swipe', 1.6], ['stampede', 2], ['fan', 1.8], ['roar', 1.8], ['swipe', 1.4], ['burrow', 2], ['pounce', 1.8], ['stampede', 2.2]],
+      [['burrow', 1.8], ['honey', 7.5], ['swipe', 1.3], ['roar', 1.6], ['stampede', 1.8], ['rocks', 1.8], ['burrow', 1.8], ['pounce', 1.6], ['swipe', 1.3], ['stampede', 2]],
+      [['burrow', 1.6], ['roar', 1.6], ['swipe', 1.1], ['stampede', 1.6], ['honey', 7.5], ['pounce', 1.4], ['burrow', 1.6], ['swipe', 1.1], ['stampede', 1.6], ['ring', 1.6]]] },
 ];

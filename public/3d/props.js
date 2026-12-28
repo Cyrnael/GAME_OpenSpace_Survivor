@@ -3,6 +3,7 @@ import { Kit } from './kit.js';
 import { mug, COLD_TAG } from './people.js';
 import { word, bars, fish, expired } from './chiefs.js';
 import { portal as gate, dart } from './master.js';
+import { DEN } from './den.js';
 
 const quack = (k, s = 1) => k.at(0, 0, 0, d => { const c = '#ffd21f'; d.ball(0.36, c, 0, 0.3, 0, { scale: [0.95, 0.78, 1.2] }).ball(0.24, c, 0, 0.66, 0.24).cone(0.1, 0.22, '#ff8a1f', 0, 0.62, 0.53, { rot: [1.57, 0, 0] }); for (const u of [-1, 1]) d.ball(0.04, '#20242c', u * 0.11, 0.73, 0.43); }, undefined, s);
 const carton = (k, w, h, d) => k.box(w, h, d, '#b98549', 0, h / 2, 0).box(0.12, h + 0.01, d + 0.01, '#e8cf9c', 0, h / 2, 0).box(w * 0.28, h * 0.32, 0.02, '#ffffff', w * 0.27, h * 0.4, d / 2 + 0.005);
@@ -21,6 +22,7 @@ function heater(k, on) {
   if (!on) k.box(0.2, 0.14, 0.14, '#20262b', -1.1, 0.08, 0.6).box(0.03, 0.03, 0.14, '#c3ccd1', -1.05, 0.08, 0.72).box(0.03, 0.03, 0.14, '#c3ccd1', -1.15, 0.08, 0.72);
 }
 export const PROPS = {
+  ...DEN,
   // --- Combats de boss de l'entrepôt et de la chambre froide
   order: k => k.box(0.95, 0.68, 0.8, '#ffffff', 0, 0.34, 0).box(0.14, 0.69, 0.81, '#d8d2c4', 0, 0.34, 0).box(0.3, 0.22, 0.03, '#f7f7f7', 0.27, 0.32, 0.4),
   panel: k => { k.soft(1.7, 1.15, 0.1, '#ffffff', 0, 0, 0, 0.04); bars(k, 0, 0.06, 0.065, 1.3, 0.72); bars(k, 0, 0.06, -0.065, 1.3, 0.72, [0, Math.PI, 0]); },

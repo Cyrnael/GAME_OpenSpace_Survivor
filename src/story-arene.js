@@ -6,7 +6,7 @@ import { ease, clamp, follow, shot } from './story-kit.js';
 const mix = (a, b, k) => a + (b - a) * k, part = (t, from, to) => ease(clamp((t - from) / (to - from)));
 const said = (lines, t) => lines.find(l => t >= l.from && t < l.to), cut = (t, at) => clamp(1 - Math.abs(t - at) / 0.22);
 const jolt = (t, u, d = 0.5) => t > u && t < u + d ? 1 - (t - u) / d : 0;
-const MASTER = BOSSES.length - 1;
+const MASTER = 17;
 export const speaker = (who, t, name) => ({ bear: BOSSES[RARE].name, clock: 'La pointeuse', master: BOSSES[MASTER].name, screen: 'Le logiciel', duck: 'Le canard', mate: 'Un collègue', team: name })[who];
 
 // --- Introduction : Gryzzly tombe, sa pointeuse sonne, un portail avale l'équipe, et son maître les attend.

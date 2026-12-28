@@ -8,7 +8,7 @@
 
 ## Jouer
 
-**[Télécharger la version Windows (v0.18.1)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.18.1.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
+**[Télécharger la version Windows (v0.19.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.0.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
 
 Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En multijoueur, les autres ouvrent dans leur navigateur l'adresse affichée, sans rien installer. La partie se lance quand tout le monde a coché « Prêt », et on peut aussi la rejoindre en cours. Le détail est dans [LISEZMOI.txt](LISEZMOI.txt).
 
@@ -21,8 +21,8 @@ Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En mu
 - **Entraide :** restez à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
 - **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
 - **Métiers :** choisissez parmi logistique, technicien SAV, support chef de projet, commercial, chef de projet et manager. Chacun a son pouvoir et son arme de départ.
-- **Cartes :** l'open space ; l'entrepôt, avec ses racks, ses quais, sa salle SAV et ses convoyeurs, sur lesquels on peut marcher ; la chambre froide, où le sol glisse et où le froid vide les batteries ; le Bureau hors du temps, une arène contre un seul boss.
-- **Arène :** pas de vagues. Choisissez un style de combat (Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure »), puis affrontez le Maître du Temps, Grand Sorcier des Feuilles d'Heures.
+- **Cartes :** l'open space ; l'entrepôt, avec ses racks, ses quais, sa salle SAV et ses convoyeurs, sur lesquels on peut marcher ; la chambre froide, où le sol glisse et où le froid vide les batteries ; la caverne de Gryzzly et le Bureau hors du temps, deux arènes contre un seul boss.
+- **Arènes :** pas de vagues. Choisissez un style de combat (Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure »), puis affrontez Gryzzly, réveillé en pleine hibernation : chacun de ses pouvoirs a sa parade. Le battre ouvre l'arène du Maître du Temps, Grand Sorcier des Feuilles d'Heures.
 - **Gare aux passages :** course de chaises à roulettes au bureau, transpalette, convoyeur qui s'emballe et racks qui tombent à l'entrepôt.
 - **Zombies :** neuf sortes, dont la Palette vivante, la Zone blanche et les 5S, qui arrivent au fil des vagues.
 - **Événements surprises :** panne de Wi-Fi, coupure de courant, inventaire surprise, livraison express, exercice incendie et pause café.
@@ -54,15 +54,15 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `src/weapons.js` | Les 15 armes |
 | `src/upgrades.js` | Noms, textes et niveaux des armes et des bonus |
 | `src/bosses.js` | Les boss de chaque carte |
-| `src/fights.js`, `src/fights-depot.js`, `src/fights-froid.js`, `src/fights-arene.js` | Leurs combats : open space, entrepôt, chambre froide, arène |
-| `src/styles.js` | Les quatre styles de départ de l'arène |
+| `src/fights.js`, `src/fights-depot.js`, `src/fights-froid.js`, `src/fights-caverne.js`, `src/fights-arene.js` | Leurs combats : open space, entrepôt, chambre froide, caverne, arène |
+| `src/styles.js` | Les quatre styles de départ des arènes |
 | `src/jobs.js` | Les six métiers |
-| `src/maps.js` | Les quatre cartes |
+| `src/maps.js` | Les cinq cartes |
 | `src/cold.js` | Règles de la chambre froide |
 | `src/events.js` | Les six événements surprises |
 | `src/traffic.js`, `src/belts.js`, `src/gags.js` | Ce qui bouge dans le décor : passages, convoyeurs, incidents |
 | `scripts/icon.js`, `assets/icon.ico` | L'icône du `.exe` |
-| `src/story.js`, `src/story-depot.js`, `src/story-cold.js`, `src/story-arene.js` | Déroulé des introductions, une par carte |
+| `src/story.js`, `src/story-depot.js`, `src/story-cold.js`, `src/story-caverne.js`, `src/story-arene.js` | Déroulé des introductions, une par carte |
 | `src/levels.js` | Niveaux de difficulté |
 | `src/records.js` | Classement et son fichier |
 | `src/awards.js` | Bilan de fin de partie et titres |
@@ -75,6 +75,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.19 :** cinquième carte, la caverne de Gryzzly : une arène où chaque pouvoir du boss a sa parade, avec sa scène d'introduction. Le Bureau hors du temps s'ouvre une fois Gryzzly battu dans sa caverne.
 - **0.18.1 :** toutes les cartes sont ouvertes dès le départ, y compris le Bureau hors du temps.
 - **0.18 :** discussion entre joueurs dans la salle d'attente et sur le tableau de fin.
 - **0.17 :** quatrième carte, le Bureau hors du temps : une arène contre le Maître du Temps, avec choix du style de combat, introduction et cinématique de fin.

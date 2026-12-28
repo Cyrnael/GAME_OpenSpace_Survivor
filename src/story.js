@@ -5,6 +5,7 @@ import { ease, clamp, follow, shot } from './story-kit.js';
 import * as depot from './story-depot.js';
 import * as cold from './story-cold.js';
 import * as arena from './story-arene.js';
+import * as cave from './story-caverne.js';
 
 const INTRO = 21.5;
 const BITE = 11.6, TURN = 13.4, BURST = 15.2, GONE = 18.2;
@@ -52,6 +53,7 @@ export const TALES = [
   { key: 'depot', time: depot.TIME, scene: depot.scene, speaker: depot.speaker, cues: depot.CUES, words: "L'entrepôt est envahi. Survivez !" },
   { key: 'cold', time: cold.TIME, scene: cold.scene, speaker: cold.speaker, cues: cold.CUES, words: 'La chambre froide se réveille. Survivez !' },
   { key: 'arena', time: arena.TIME, scene: arena.scene, speaker: arena.speaker, cues: arena.CUES, words: 'Le Bureau hors du temps vous attend. Pointez !' },
+  { key: 'cave', time: cave.TIME, scene: cave.scene, speaker: cave.speaker, cues: cave.CUES, words: 'Gryzzly est réveillé, et de mauvaise humeur. Bonne chance !' },
 ];
-// Cinématiques de victoire, par numéro de carte. Seule l'arène en a une.
+// Cinématiques de victoire, par numéro de carte. Seule l'arène du Maître du Temps en a une.
 export const FINALES = { 3: { key: 'freedom', time: arena.END_TIME, scene: arena.finale, speaker: arena.speaker, cues: arena.END_CUES, words: 'Déconnexion réussie. Bon week-end !' } };

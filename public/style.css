@@ -251,7 +251,7 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 @media(max-width:760px){#dice h2{font-size:23px}#dice-rows li{width:104px;padding:8px 4px}.d20{width:70px}.d20 b{font-size:23px;padding-top:5px}}
 @media(max-width:760px){#dice-rows em{font-size:12px}}
 /* Quatre cartes sur une seule ligne, avec leur image en grand. */
-#maps{grid-template-columns:repeat(4,1fr)}:is(#picks,#job-slot) #maps label{flex-direction:column;justify-content:flex-start;gap:5px;padding:6px 6px 8px;text-align:center;font-size:16px}
+#maps{grid-template-columns:repeat(5,1fr)}:is(#picks,#job-slot) #maps label{flex-direction:column;justify-content:flex-start;gap:5px;padding:6px 6px 8px;text-align:center;font-size:16px}
 :is(#picks,#job-slot) #maps canvas{width:100%;height:auto;aspect-ratio:2.5;object-fit:cover}
 @media(max-width:480px){:is(#picks,#job-slot) #maps label{font-size:13px;padding:4px 4px 6px}}
 /* Difficulté : trois choix courts sur une ligne. */
@@ -278,7 +278,9 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 #top .place{font-size:24px;font-weight:900;text-align:center;color:#8f8c7e}#top li:first-child .place{color:#b07a00}#top .none{padding:26px 6px;font-size:16px;color:#23292e;text-align:center;border-block:1px solid #d6d2c2}
 @media(max-width:600px){#top{padding:16px 14px}#top-pick button{padding:7px 10px;font-size:14px}#top li{grid-template-columns:28px 1fr}#top .more{grid-column:2;text-align:left}}
 @media(max-height:480px){#boss{top:48px;font-size:13px;width:min(520px,56vw)}#boss .bar{height:7px;margin-top:1px}#boss-tip{font-size:13px;margin-top:4px;padding:3px 12px}#level{display:none}}
-/* Arène : choix du style au début du combat. */
+/* Arène : carte fermée, et choix du style au début du combat. */
+#maps .locked{cursor:not-allowed;background:#eceade;color:#5c6167}#maps .locked canvas{filter:grayscale(1) brightness(.45)}
+#maps .locked::after{content:"";position:absolute;left:calc(50% - 13px);top:calc(50% - 28px);width:26px;height:20px;border-radius:4px;background:#ffd54f;box-shadow:0 -9px 0 -4px #ffd54f}
 @media(max-width:700px){#maps{grid-template-columns:repeat(2,1fr)}}
 #styles{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:20px 20px 64px;overflow:auto;color:#fff;text-align:center;background:radial-gradient(circle at 50% 40%,#3b2a78f0,#12103af7 70%)}
 #styles h2{margin:0;font-size:clamp(28px,4vw,46px);font-weight:900;line-height:1;letter-spacing:-.02em}#styles p{margin:0;font-size:17px}#styles-left{color:#ffd98a;font-weight:700}
