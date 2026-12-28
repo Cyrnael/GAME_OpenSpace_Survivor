@@ -318,7 +318,6 @@ export class Game {
 
   bossDown() {
     const b = this.boss, last = b.type === FIRST_BOSS + lastBoss(this.map);
-    if (b.type === FIRST_BOSS + RARE) this.tamed = true; // l'arène de son maître s'ouvre (room.js)
     if (b.type === FIRST_BOSS + RARE) this.sprint = this.time + HOURS.reward; // plus d'heures à déclarer : toute l'équipe court plus vite
     if (b.type === FIRST_BOSS + YETI && this.cold) { this.cold.spare = this.time + 60; for (const p of this.players.values()) p.cold.bat = 1; } // batteries pleines pendant une minute
     closeFight(this); this.boss = null; this.shots = []; this.zones = []; this.traps = [];

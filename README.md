@@ -8,7 +8,7 @@
 
 ## Jouer
 
-**[Télécharger la version Windows (v0.18)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.18.0.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
+**[Télécharger la version Windows (v0.18.1)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.18.1.zip)**, ou voir la [page de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement).
 
 Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En multijoueur, les autres ouvrent dans leur navigateur l'adresse affichée, sans rien installer. La partie se lance quand tout le monde a coché « Prêt », et on peut aussi la rejoindre en cours. Le détail est dans [LISEZMOI.txt](LISEZMOI.txt).
 
@@ -22,7 +22,7 @@ Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En mu
 - **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
 - **Métiers :** choisissez parmi logistique, technicien SAV, support chef de projet, commercial, chef de projet et manager. Chacun a son pouvoir et son arme de départ.
 - **Cartes :** l'open space ; l'entrepôt, avec ses racks, ses quais, sa salle SAV et ses convoyeurs, sur lesquels on peut marcher ; la chambre froide, où le sol glisse et où le froid vide les batteries ; le Bureau hors du temps, une arène contre un seul boss.
-- **Arène :** fermée au départ, à vous de trouver comment l'ouvrir. Pas de vagues. Choisissez un style de combat (Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure »), puis affrontez le Maître du Temps, Grand Sorcier des Feuilles d'Heures.
+- **Arène :** pas de vagues. Choisissez un style de combat (Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure »), puis affrontez le Maître du Temps, Grand Sorcier des Feuilles d'Heures.
 - **Gare aux passages :** course de chaises à roulettes au bureau, transpalette, convoyeur qui s'emballe et racks qui tombent à l'entrepôt.
 - **Zombies :** neuf sortes, dont la Palette vivante, la Zone blanche et les 5S, qui arrivent au fil des vagues.
 - **Événements surprises :** panne de Wi-Fi, coupure de courant, inventaire surprise, livraison express, exercice incendie et pause café.
@@ -75,6 +75,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.18.1 :** toutes les cartes sont ouvertes dès le départ, y compris le Bureau hors du temps.
 - **0.18 :** discussion entre joueurs dans la salle d'attente et sur le tableau de fin.
 - **0.17 :** quatrième carte, le Bureau hors du temps : une arène contre le Maître du Temps, avec choix du style de combat, introduction et cinématique de fin.
 - **0.16 :** dix nouveaux boss. L'entrepôt et la chambre froide ont maintenant chacun leurs cinq boss, avec leurs combats et leurs phrases.

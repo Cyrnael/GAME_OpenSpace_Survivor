@@ -21,11 +21,11 @@ const valid = r => r && typeof r === 'object' && typeof r.map === 'string' && ty
 const teamOf = r => JSON.stringify([r.map, r.names.map(n => n.toLowerCase()).sort()]);
 
 export class Records {
-  constructor(file = null) { this.file = file; this.arena = false; this.games = this.read(); } // sans fichier, le classement ne vit que le temps du programme
+  constructor(file = null) { this.file = file; this.games = this.read(); } // sans fichier, le classement ne vit que le temps du programme
 
   read() {
     if (!this.file || !existsSync(this.file)) return this.games ?? [];
-    try { const { games, arene } = JSON.parse(readFileSync(this.file, 'utf8')); this.arena ||= arene === true; if (Array.isArray(games)) return games.filter(valid); } catch { /* fichier abîmé */ }
+    try { const { games } = JSON.parse(readFileSync(this.file, 'utf8')); if (Array.isArray(games)) return games.filter(valid); } catch { /* fichier abîmé */ }
     // On met le fichier illisible de côté plutôt que de l'écraser.
     try { renameSync(this.file, this.file + '.abime'); } catch { /* il sera remplacé */ }
     return this.games ?? [];
@@ -35,13 +35,10 @@ export class Records {
     if (!this.file) return;
     try {
       mkdirSync(dirname(this.file), { recursive: true });
-      writeFileSync(this.file + '.tmp', JSON.stringify({ games: this.games, arene: this.arena }, null, 1));
+      writeFileSync(this.file + '.tmp', JSON.stringify({ games: this.games }, null, 1));
       renameSync(this.file + '.tmp', this.file); // remplacement d'un coup : une coupure ne laisse pas un fichier à moitié écrit
     } catch (e) { console.error("  Le classement n'a pas pu être enregistré :", e.message); }
   }
-
-  // Gryzzly est battu : l'arène de son maître reste ouverte sur ce PC.
-  unlock() { if (this.arena) return; this.games = this.read(); this.arena = true; this.write(); }
 
   // Meilleures parties d'une carte, en solo ou en équipe. Chaque équipe n'y figure qu'une fois.
   top(map, solo) { return this.games.filter(r => r.map === map && (r.names.length === 1) === solo).sort(compare).slice(0, TOP); }

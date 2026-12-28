@@ -29,7 +29,7 @@ import { HORDE as INVADERS, PORT, CRATE } from '../src/story-depot.js';
 const $ = id => document.getElementById(id);
 const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
 let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false, job = 0, map = 0, hard = CDI, ranked = null, setup = false;
-let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [], fx = [], picking = false, arenaOpen = false, film = false; // film : cinématique de victoire à l'écran
+let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [], fx = [], picking = false, film = false; // film : cinématique de victoire à l'écran
 
 // --- Connexion -------------------------------------------------------------
 function connect() {
@@ -63,9 +63,8 @@ function receive(m) {
   // L'hôte a changé de version pendant que cet onglet était ouvert : on recharge, une seule fois par version.
   if (m.t === 'you' && m.v !== VERSION && sessionStorage.getItem('version') !== m.v) { sessionStorage.setItem('version', m.v); return location.reload(); }
   if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lastMove = ''; }
-  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; hard = m.hard; unlock(m.arena); renderLobby(); }
+  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; hard = m.hard; renderLobby(); }
   if (m.t === 'chat') return m.all ? showChat(m.all) : hearChat(m.line);
-  if (m.t === 'arena') { unlock(true); announce(`Nouvelle carte ouverte : ${MAPS[ARENA].name}. Quelqu'un vous y attend…`); }
   if (m.t === 'rank') { ranked = m; renderLobby(); }
   if (m.t !== 's') return;
   const s = { ...m, map, at: clockAt(m.n, performance.now()), P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d) };
@@ -595,11 +594,6 @@ function watchPace(ms) {
   announce('Image allégée pour que le jeu reste fluide.');
 }
 map = validMap(+(localStorage.getItem('carte') ?? 0));
-// L'arène reste fermée tant que personne n'a battu celui qu'elle venge ; l'hôte le dit.
-function unlock(open) {
-  arenaOpen = open; const label = $('maps').children[ARENA]; label.classList.toggle('locked', !open); label.querySelector('input').disabled = !open; label.querySelector('span').textContent = open ? MAPS[ARENA].name : 'Arène fermée';
-  label.title = open ? '' : "Son maître attend… qu'on touche à son ours."; if (!open && map === ARENA && !joined) { map = 0; $('maps').querySelector('input').checked = true; mark('maps'); }
-}
 $('maps').append(...MAPS.map((m, i) => {
   const label = document.createElement('label'), radio = document.createElement('input'), view = document.createElement('canvas'), nm = document.createElement('span');
   Object.assign(radio, { type: 'radio', name: 'map', value: i, checked: i === map });
@@ -608,8 +602,7 @@ $('maps').append(...MAPS.map((m, i) => {
   label.append(radio, view, nm);
   return label;
 }));
-mark('maps'); unlock(false); map = validMap(+(localStorage.getItem('carte') ?? 0));
-fetch('./arene').then(r => r.json()).then(({ open }) => { if (joined) return; unlock(open); for (const r of $('maps').querySelectorAll('input')) r.checked = +r.value === map; mark('maps'); }).catch(() => {});
+mark('maps');
 hard = validLevel(+(localStorage.getItem('difficulte') ?? CDI));
 $('levels').append(...LEVELS.map((l, i) => {
   const label = el('label'), radio = document.createElement('input');

@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.18.0
+OPEN SPACE SURVIVOR : version 0.18.1
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -65,11 +65,10 @@ et en équipe, avec la version du jeu. Elles sont gardées sur le PC de l'hôte 
 pas. Chaque PC qui héberge a son propre classement.
 
 CARTES
-Quatre cartes au choix : l'open space, l'entrepôt, la chambre froide et le Bureau
+Quatre cartes, toutes ouvertes : l'open space, l'entrepôt, la chambre froide et le Bureau
 hors du temps. À plusieurs, elle se choisit dans le lobby et vaut pour tout le monde.
 
 LE BUREAU HORS DU TEMPS
-Fermée au départ : quelque chose l'ouvrira, à vous de trouver quoi.
 Une arène sans vagues, avec un seul boss : le Maître du Temps. Au début, chacun
 choisit son style : Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure » (tes 4
 armes et tes 4 bonus, gardés pour la prochaine fois). Tout commence à
