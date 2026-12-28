@@ -7,6 +7,7 @@ const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.i
 const deaths={};const {sheltered}=await import(dir+'/src/yeti.js').catch(()=>({}));
 const KIT=await import(dir+'/src/fight-kit.js').catch(()=>null),FI=await import(dir+'/src/fights.js');
 const CV=await import(dir+'/src/fights-caverne.js').catch(()=>null);
+const TR=await import(dir+'/src/traffic.js').catch(()=>({}));
 const DIRS=[[0,0]];for(let i=0;i<16;i++)DIRS.push([Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
 const sp0=PLAYER.speed;
 function think(g,p,i){
@@ -72,7 +73,8 @@ function think(g,p,i){
       if(C){for(const q of C.labels??[])if(!q.back&&!(p.cold.peel>g.time)&&Math.hypot(x-q.x,y-q.y)<52)c+=2.5*f;if(F?.wind&&!sheltered(obs,{x,y},F.wind.a))c+=0.8*f}
       if(F?.area?.k>0&&EV.inFire(EV.safeArea(F.area.x,F.area.y,F.area.r,Math.min(1,F.area.k+0.04)),x,y))c+=6*f;
       if(k===E.drill&&e.k>0&&EV.safeArea&&EV.inFire(EV.safeArea(e.x,e.y,e.r,Math.min(1,e.k+0.05*t)),x,y))c+=6*f;
-      const R=g.ride;if(R&&R.state<2){const a=R.lane.axis==='x'?y:x,al=R.lane.axis==='x'?x:y;if((al-R.u)*R.dir>-30&&Math.abs(a-R.lane.at)<(g.map?70:210)&&!(g.map===0&&Math.abs(a-R.lane.at)<45))c+=(1+Math.min(3,Math.abs(a-R.lane.at)<30?3:2))*f}
+      const R=g.ride;if(R&&R.state<2&&TR.groups){const ax=R.lane.axis,a=ax==='x'?y:x,al=ax==='x'?x:y;for(const G of TR.groups(g.map,ax,R.lane.at)){const o=Math.abs(a-G.at);if((al-TR.spotOf(G,ax,R.u))*R.dir*G.way>-30&&o<G.side+16)c+=(2+2*(1-o/(G.side+16)))*f}}
+      else if(R&&R.state<2){const a=R.lane.axis==='x'?y:x,al=R.lane.axis==='x'?x:y;if((al-R.u)*R.dir>-30&&Math.abs(a-R.lane.at)<(g.map?70:210)&&!(g.map===0&&Math.abs(a-R.lane.at)<45))c+=(1+Math.min(3,Math.abs(a-R.lane.at)<30?3:2))*f}
       const G=g.gag;if(G&&(G.kind===3||G.kind===4||G.kind===0||G.kind===5)&&Math.hypot(x-G.x,y-G.y)<Math.max(G.r||0,110))c+=3*f;
       for(const m of mates){const q=Math.hypot(x-m.x,y-m.y);if(q<90&&!down&&k!==E.drill)c+=0.35*(1-q/90)*f;else if(q>520)c+=0.15*f}
     }
