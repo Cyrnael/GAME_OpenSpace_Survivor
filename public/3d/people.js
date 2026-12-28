@@ -332,31 +332,34 @@ function yeti() {
 }
 // Le grizzly des feuilles de temps : un ours zombie, une pointeuse sur le ventre et des feuilles d'heures plein les griffes.
 // bed : tiré de son hibernation, en bonnet de nuit et sans sa cravate, que le Maître du Temps a gardée. shut : paupières fermées, il dort.
-export function grizzly({ bed = false, shut = false } = {}) {
-  const f = { body: new Kit(), legL: new Kit(), legR: new Kit(), armL: new Kit(), armR: new Kit(), joints: { body: [0, 0, 0], legL: [-0.27, 0.46, 0], legR: [0.27, 0.46, 0], armL: [-0.56, 1.28, 0.02], armR: [0.56, 1.28, 0.02] } }, b = f.body;
+// lying : endormi sur le flanc, le ventre vers l'avant et la tête à gauche ; tout tient alors dans une seule pièce.
+export function grizzly({ bed = false, shut = false, lying = false } = {}) {
+  const f = { body: new Kit(), legL: new Kit(), legR: new Kit(), armL: new Kit(), armR: new Kit(), joints: { body: [0, 0, 0], legL: [-0.27, 0.46, 0], legR: [0.27, 0.46, 0], armL: [-0.56, 1.28, 0.02], armR: [0.56, 1.28, 0.02] } };
   const fur = '#9c86ff', dark = '#542490', pale = '#f6f3ff', sick = '#86b854', claw = '#f0e8d0';
-  for (const k of [f.legL, f.legR]) { k.pill(0.23, 0.14, fur, 0, -0.14, 0).ball(0.24, dark, 0, -0.36, 0.09, { scale: [1, 0.5, 1.35] }); for (let i = -1; i < 2; i++) k.cone(0.045, 0.15, claw, i * 0.12, -0.4, 0.42, { rot: [1.45, 0, 0] }); }
+  const leg = k => { k.pill(0.23, 0.14, fur, 0, -0.14, 0).ball(0.24, dark, 0, -0.36, 0.09, { scale: [1, 0.5, 1.35] }); for (let i = -1; i < 2; i++) k.cone(0.045, 0.15, claw, i * 0.12, -0.4, 0.42, { rot: [1.45, 0, 0] }); if (lying) { k.ball(0.12, pale, 0, -0.45, 0.06, { scale: [1.1, 0.35, 1.1] }); for (let i = -1; i < 2; i++) k.ball(0.05, pale, i * 0.12, -0.45, 0.27, { scale: [1, 0.5, 1] }); } }; // coussinets visibles quand il dort
   // Bras épais ; une feuille d'heures empalée sur les griffes de chaque patte.
-  for (const [k, s] of [[f.armL, -1], [f.armR, 1]]) {
+  const arm = (k, s) => {
     k.pill(0.2, 0.42, fur, 0, -0.27, 0).ball(0.235, dark, 0, -0.62, 0.02).ball(0.13, sick, s * 0.13, -0.24, 0.1, { scale: [0.7, 1.1, 0.7] });
     for (let i = -1; i < 2; i++) k.cone(0.05, 0.27, claw, i * 0.12, -0.88, 0.09, { rot: [Math.PI - 0.15, 0, i * -0.12] });
-    k.at(s * 0.2, -0.93, 0.06, p => sheet(p), [1.42, s * 0.12, -s * 0.3], 0.62); k.at(s * 0.02, -0.9, -0.02, p => sheet(p), [1.5, 0, s * 0.25], 0.55);
-  }
-  b.pill(0.56, 0.42, fur, 0, 0.94, 0, { scale: [1.05, 1, 0.86] }).ball(0.5, pale, 0, 0.8, 0.17, { scale: [0.86, 1.05, 0.78] }).ball(0.14, dark, 0, 0.62, -0.5).ball(0.17, sick, 0.42, 1.12, 0.26, { scale: [0.9, 1.1, 0.5] }).ball(0.12, sick, -0.46, 0.7, 0.2, { scale: [0.8, 1, 0.6] });
-  for (let i = 0; i < 9; i++) b.cone(0.1, 0.26, dark, Math.sin(i * 2.4) * 0.28, 1.5 - i * 0.11, -0.42, { rot: [-1.1, 0, Math.sin(i * 2.4) * 0.4] }); // échine hérissée
-  // Pointeuse : cadran, fente et carte de pointage à moitié avalée, voyant rouge.
-  b.at(0, 0.71, 0.53, k => {
-    k.soft(0.62, 0.6, 0.2, '#59646e', 0, 0, 0, 0.05).soft(0.54, 0.52, 0.06, '#c9d2d8', 0, 0, 0.09, 0.03);
-    k.tube(0.17, 0.17, 0.04, '#20262b', 0, 0.075, 0.125, { rot: [1.57, 0, 0] }).tube(0.147, 0.147, 0.05, '#ffffff', 0, 0.075, 0.13, { rot: [1.57, 0, 0] });
-    for (let i = 0; i < 12; i++) k.at(0, 0.075, 0.158, h => h.box(i % 3 ? 0.01 : 0.018, i % 3 ? 0.02 : 0.034, 0.01, '#20262b', 0, 0.118, 0), [0, 0, i * Math.PI / 6]);
-    k.at(0, 0.075, 0.165, h => h.box(0.022, 0.085, 0.01, '#20262b', 0, 0.035, 0), [0, 0, 2.2]).at(0, 0.075, 0.17, h => h.box(0.014, 0.11, 0.01, '#d8302a', 0, 0.05, 0), [0, 0, 0.35]);
-    k.box(0.32, 0.035, 0.03, '#20262b', 0, -0.15, 0.12).at(0.01, -0.235, 0.17, c => { c.box(0.22, 0.2, 0.015, '#fff4d6'); for (let i = 0; i < 3; i++) c.box(0.16, 0.018, 0.02, i ? '#7d8894' : '#d8302a', 0, 0.045 - i * 0.05, 0); }, [-0.3, 0, 0.07]);
-    k.ball(0.03, '#ff3b2a', 0.2, 0.2, 0.125, { glow: true }).ball(0.03, '#3a4248', -0.2, 0.2, 0.125);
-  }, [-0.06, 0, 0]);
-  // Col blanc et cravate desserrée.
-  b.tube(0.43, 0.47, 0.11, '#f3f5f7', 0, 1.43, 0.05, { scale: [1, 1, 0.88] }); for (const s of [-1, 1]) b.box(0.2, 0.13, 0.05, '#ffffff', s * 0.12, 1.39, 0.44, { rot: [-0.25, s * 0.3, s * 0.5] });
-  if (!bed) b.at(0.02, 1.36, 0.49, k => k.soft(0.15, 0.12, 0.08, '#b8242c', 0, 0, 0, 0.03).soft(0.17, 0.3, 0.05, '#d23b2d', 0.02, -0.18, 0.045, 0.02).box(0.17, 0.035, 0.055, '#f3c14a', 0.02, -0.13, 0.05).box(0.17, 0.035, 0.055, '#f3c14a', 0.02, -0.22, 0.05), [-0.18, 0, 0.1]);
-  b.at(0, 1.78, 0.12, h => {
+    if (!lying) k.at(s * 0.2, -0.93, 0.06, p => sheet(p), [1.42, s * 0.12, -s * 0.3], 0.62).at(s * 0.02, -0.9, -0.02, p => sheet(p), [1.5, 0, s * 0.25], 0.55);
+  };
+  const torso = b => {
+    b.pill(0.56, 0.42, fur, 0, 0.94, 0, { scale: [1.05, 1, 0.86] }).ball(0.5, pale, 0, 0.8, 0.17, { scale: [0.86, 1.05, 0.78] }).ball(0.14, dark, 0, 0.62, -0.5).ball(0.17, sick, 0.42, 1.12, 0.26, { scale: [0.9, 1.1, 0.5] }).ball(0.12, sick, -0.46, 0.7, 0.2, { scale: [0.8, 1, 0.6] });
+    for (let i = 0; i < 9; i++) b.cone(0.1, 0.26, dark, Math.sin(i * 2.4) * 0.28, 1.5 - i * 0.11, -0.42, { rot: [-1.1, 0, Math.sin(i * 2.4) * 0.4] }); // échine hérissée
+    // Pointeuse : cadran, fente et carte de pointage à moitié avalée, voyant rouge.
+    b.at(0, 0.71, 0.53, k => {
+      k.soft(0.62, 0.6, 0.2, '#59646e', 0, 0, 0, 0.05).soft(0.54, 0.52, 0.06, '#c9d2d8', 0, 0, 0.09, 0.03);
+      k.tube(0.17, 0.17, 0.04, '#20262b', 0, 0.075, 0.125, { rot: [1.57, 0, 0] }).tube(0.147, 0.147, 0.05, '#ffffff', 0, 0.075, 0.13, { rot: [1.57, 0, 0] });
+      for (let i = 0; i < 12; i++) k.at(0, 0.075, 0.158, h => h.box(i % 3 ? 0.01 : 0.018, i % 3 ? 0.02 : 0.034, 0.01, '#20262b', 0, 0.118, 0), [0, 0, i * Math.PI / 6]);
+      k.at(0, 0.075, 0.165, h => h.box(0.022, 0.085, 0.01, '#20262b', 0, 0.035, 0), [0, 0, 2.2]).at(0, 0.075, 0.17, h => h.box(0.014, 0.11, 0.01, '#d8302a', 0, 0.05, 0), [0, 0, 0.35]);
+      k.box(0.32, 0.035, 0.03, '#20262b', 0, -0.15, 0.12).at(0.01, -0.235, 0.17, c => { c.box(0.22, 0.2, 0.015, '#fff4d6'); for (let i = 0; i < 3; i++) c.box(0.16, 0.018, 0.02, i ? '#7d8894' : '#d8302a', 0, 0.045 - i * 0.05, 0); }, [-0.3, 0, 0.07]);
+      k.ball(0.03, '#ff3b2a', 0.2, 0.2, 0.125, { glow: true }).ball(0.03, '#3a4248', -0.2, 0.2, 0.125);
+    }, [-0.06, 0, 0]);
+    // Col blanc et cravate desserrée.
+    b.tube(0.43, 0.47, 0.11, '#f3f5f7', 0, 1.43, 0.05, { scale: [1, 1, 0.88] }); for (const s of [-1, 1]) b.box(0.2, 0.13, 0.05, '#ffffff', s * 0.12, 1.39, 0.44, { rot: [-0.25, s * 0.3, s * 0.5] });
+    if (!bed) b.at(0.02, 1.36, 0.49, k => k.soft(0.15, 0.12, 0.08, '#b8242c', 0, 0, 0, 0.03).soft(0.17, 0.3, 0.05, '#d23b2d', 0.02, -0.18, 0.045, 0.02).box(0.17, 0.035, 0.055, '#f3c14a', 0.02, -0.13, 0.05).box(0.17, 0.035, 0.055, '#f3c14a', 0.02, -0.22, 0.05), [-0.18, 0, 0.1]);
+  };
+  const head = h => {
     h.ball(0.45, fur, 0, 0, 0, { scale: [1.08, 0.94, 0.98] });
     for (const s of [-1, 1]) {
       h.ball(0.16, fur, s * 0.35, 0.35, -0.03).ball(0.1, pale, s * 0.35, 0.36, 0.09, { scale: [1, 1, 0.6] }).ball(0.17, fur, s * 0.36, -0.13, 0.12);
@@ -371,9 +374,20 @@ export function grizzly({ bed = false, shut = false } = {}) {
     h.soft(0.36, 0.15, 0.24, '#4a1614', 0, -0.265, 0.4, 0.05).soft(0.34, 0.08, 0.26, pale, 0, -0.36, 0.38, 0.03).soft(0.15, 0.04, 0.14, '#d8646a', 0, -0.3, 0.45, 0.02); // gueule ouverte
     for (const s of [-1, 1]) h.cone(0.036, 0.12, claw, s * 0.125, -0.24, 0.53, { rot: [Math.PI, 0, 0] }).cone(0.03, 0.09, claw, s * 0.09, -0.3, 0.52); h.box(0.045, 0.05, 0.03, claw, 0.03, -0.215, 0.545);
     if (!bed) h.ball(0.12, sick, 0.27, 0.27, 0.22, { scale: [1, 0.7, 0.8] }).at(-0.2, 0.33, 0.24, c => c.box(0.2, 0.025, 0.02, '#c9a08c').box(0.02, 0.09, 0.022, '#c9a08c', -0.05).box(0.02, 0.09, 0.022, '#c9a08c', 0.05), [-0.7, 0, 0.5]);
-  }, [0, 0, 0.09]);
+  };
+  if (lying) {
+    f.body.at(1.0, 0.62, 0, q => {
+      torso(q); q.at(-0.08, 1.7, 0.16, head, [0.12, 0, -1.18]);
+      q.at(-0.4, 1.36, 0.12, k => arm(k, -1), [-1.6, 0, 0.1]).at(0.46, 1.22, 0.24, k => arm(k, 1), [-0.75, 0, -0.55]); // une patte sur la pointeuse, l'autre sous le menton
+      q.at(-0.3, 0.42, 0.1, leg, [-1.25, 0, 0.12]).at(0.3, 0.36, 0.1, leg, [-0.85, 0, -0.05]);
+    }, [0, 0, 1.5]);
+    return { body: f.body, joints: f.joints };
+  }
+  torso(f.body); f.body.at(0, 1.78, 0.12, head, [0, 0, 0.09]); leg(f.legL); leg(f.legR); arm(f.armL, -1); arm(f.armR, 1);
   return f;
 }
+// Le même, endormi en entier sur son lit de feuilles. open : il vient d'ouvrir les yeux.
+export const sleeper = (open = false) => grizzly({ bed: true, shut: !open, lying: true });
 // Feuille d'heures : en-tête bleu, une ligne par jour, quelques cases remplies et une en rouge.
 export function sheet(p) {
   p.box(0.62, 0.76, 0.02, '#ffffff').box(0.62, 0.12, 0.026, '#2f6fd0', 0, 0.32, 0);

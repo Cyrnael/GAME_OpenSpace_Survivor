@@ -4,9 +4,9 @@
 
 Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un jeu coopératif façon *Vampire Survivors*, de 1 à 8 joueurs : tes armes attaquent toutes seules, à toi de bouger, de choisir tes améliorations et de relever ceux qui tombent.
 
-[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.1.zip)
+[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.2.zip)
 
-**[Télécharger la version Windows (v0.19.1)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.1.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
+**[Télécharger la version Windows (v0.19.2)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.2.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
 
 **Un seul PC lance le jeu. Les autres le rejoignent dans leur navigateur, sur le même réseau, sans rien installer.**
 
@@ -57,7 +57,7 @@ Neuf sortes de zombies arrivent au fil des vagues, et un boss toutes les trois v
 
 ## Jouer
 
-1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.1.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
+1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.2.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
 2. Double-clique sur **OpenSpaceSurvivor.exe**. Il n'est pas signé, donc Windows peut afficher un avertissement : **Informations complémentaires**, puis **Exécuter quand même**.
 3. Choisis **Jouer en solo** ou **Multijoueur**. À plusieurs, donne à tes collègues l'adresse affichée : ils l'ouvrent dans leur navigateur.
 
@@ -100,6 +100,7 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 <details>
 <summary><b>Toutes les versions</b></summary>
 
+- **0.19.2 :** Gryzzly endormi redessiné : couché en entier sur son lit de feuilles, dans l'introduction et pendant le combat.
 - **0.19.1 :** course de chaises renforcée dans l'open space : deux ou trois par partie, des chaises dans presque toutes les allées, en travers puis de haut en bas, et moins d'endroits où s'abriter.
 - **0.19 :** cinquième carte, la caverne de Gryzzly : une arène où chaque pouvoir du boss a sa parade, avec sa scène d'introduction. Le Bureau hors du temps s'ouvre une fois Gryzzly battu dans sa caverne.
 - **0.18.1 :** toutes les cartes sont ouvertes dès le départ, y compris le Bureau hors du temps.

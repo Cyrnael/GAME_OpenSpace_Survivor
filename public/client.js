@@ -10,7 +10,7 @@ import { LEVELS, CDI, validLevel } from '../src/levels.js';
 import { MAPS, ARENA, CAVE, validMap, GAPS, DOCKS, solids } from '../src/maps.js';
 import { MASTER } from '../src/fights-arene.js';
 import { BEAR } from '../src/fights-caverne.js';
-import { pillar2d, cavernGround2d, cavern2d, falling2d, nightcap2d, bearMood2d, cavernTale2d } from './cavern2d.js';
+import { pillar2d, cavernGround2d, cavern2d, falling2d, nightcap2d, bearMood2d, sleeper2d, cavernTale2d } from './cavern2d.js';
 import { arenaGround2d, arena2d, hourglass2d, dart2d, dayTag, DAY, askCloseUp, arenaTale2d } from './arena2d.js';
 import { openStyles } from './styles.js';
 import { STATS, award } from '../src/awards.js';
@@ -973,9 +973,9 @@ function fighter2d([id, , , type, hp, state, n], x, y, now, right, all) {
   g.save(); if (type === GHOST) { disc(g, x, y, R * 1.3, '#6fa0ff55'); g.globalAlpha = 0.6; } if (state === 8) g.globalAlpha = now % 160 < 80 ? 0.35 : 0.8;
   if (state === 6) for (const e of all) if (e[3] === GUARD) { g.strokeStyle = '#a35bff'; g.lineWidth = 5; g.beginPath(); g.moveTo(e[1], e[2]); g.lineTo(x, y - R * 0.3); g.stroke(); }
   if (state === 7) y += Math.sin(now / 60) * 3;
-  if (b === BEAR && state === 20) bearMood2d(g, x, y, R, f, state, now);
-  if (b === MASTER && n) { chief2d(g, MASTER, x, y, R, f, Math.sin(now / 180) * 2, state === 1); dayTag(g, x, y - R * 3.1, 1, DAY[n - 2], type !== COPY, now); } else if (type === COPY && n) { chief2d(g, 99, x, y, R, f, Math.sin(now / 180) * 2); nameTag(BOSSES[b].name, x, y - R * 2.9); } else boss2d(x, y, b, state === 5 ? 0 : now, right, state === 1 || state === 9, R, type === GHOST ? spirit(n) : b === MASTER || b === BEAR ? '' : BOSSES[b].name); g.restore();
-  if (b === BEAR && state === 5) bearMood2d(g, x, y, R, f, state, now);
+  if (b === BEAR && state === 20) bearMood2d(g, x, y, R, state, now);
+  if (b === BEAR && state === 5) { for (let j = 0; j < 26; j++) { const a = j * 2.4, d = Math.sqrt(j / 26) * R * 2.2; g.save(); g.translate(x + Math.cos(a) * d, y + R * 0.5 + Math.sin(a) * d * 0.5); g.rotate(j); box(g, -13, -16, 26, 32, 2, j % 3 ? '#f6f3ff' : '#d9cfee'); box(g, -9, -9, 18, 3, 0, '#a08af5'); g.restore(); } sleeper2d(g, x, y, R, Math.sin(now / 700)); }
+  else if (b === MASTER && n) { chief2d(g, MASTER, x, y, R, f, Math.sin(now / 180) * 2, state === 1); dayTag(g, x, y - R * 3.1, 1, DAY[n - 2], type !== COPY, now); } else if (type === COPY && n) { chief2d(g, 99, x, y, R, f, Math.sin(now / 180) * 2); nameTag(BOSSES[b].name, x, y - R * 2.9); } else boss2d(x, y, b, state === 5 ? 0 : now, right, state === 1 || state === 9, R, type === GHOST ? spirit(n) : b === MASTER || b === BEAR ? '' : BOSSES[b].name); g.restore();
   if (b > YETI && state === 12) { g.textAlign = 'center'; g.font = '800 24px "Segoe UI",system-ui,sans-serif'; g.fillStyle = '#ffe14d'; g.strokeStyle = '#20262b'; g.lineWidth = 4; for (let j = 0; j < 4; j++) { const q = now / 300 + j * 1.57; g.strokeText('★', x + Math.cos(q) * R, y - R * 2.6 + Math.sin(q) * 9); g.fillText('★', x + Math.cos(q) * R, y - R * 2.6 + Math.sin(q) * 9); } }
   if (b > YETI && state === 15) for (let j = 0; j < 3; j++) { const q = (now / 900 + j / 3) % 1; g.globalAlpha = 1 - q; g.strokeStyle = '#ffe98a'; g.lineWidth = 4; g.beginPath(); g.arc(x, y - R, R + q * 120, 0, 7); g.stroke(); }
   g.globalAlpha = 1;

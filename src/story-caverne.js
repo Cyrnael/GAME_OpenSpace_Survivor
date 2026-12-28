@@ -23,15 +23,16 @@ export const speaker = (who, t, name) => ({ bear: BOSSES[18].name, duck: 'Le can
 const AROUND = [[2.5, 1.5], [3.9, 2.4], [-2.9, 2.6], [5, 1], [-4.3, 1.6], [0.9, 4], [5.6, 2.9], [-1.4, 4.2]];
 const FLEE = [[3.6, 3.4], [5, 3.6], [-3.6, 4], [6.2, 2.4], [-5, 3], [1.2, 5.2], [6.6, 3.8], [-1.6, 5.4]];
 const SHOTS = [[0, 11.6, 1.6, -9.6, 13, 0.34], [NEST, 10.6, 1.4, -8.6, 11.5, 0.34], [NEST, 0, 2.3, 0, 12.5, 0.3], [TIP, 0, 2.2, 0, 11, 0.28], [TIP, 1.6, 1.2, 0.6, 15, 0.42], [PULL - 1.6, 1.4, 1.3, 0.8, 11, 0.36], [PULL + 0.4, 1.6, 1.4, 0.8, 8.8, 0.3], [BIRD, 1.8, 1.4, 0.8, 8.6, 0.3],
-  [BIRD, 3.6, 0.9, 3, 12, 0.36], [COIN - 0.5, 2, 0.8, 4.4, 8, 0.28], [COIN - 0.1, 1.4, 0.7, 5.4, 4.6, 0.18], [EYES - 0.4, 1.4, 0.7, 5.4, 5, 0.18], [EYES - 0.4, 0, 2.3, 0.2, 5.4, 0.12], [ROAR - 0.2, 0, 2.4, 0.2, 4.6, 0.1], [ROAR, 0, 2.6, 0, 13, 0.24], [FALL, 0, 2.4, 0, 14.5, 0.28],
+  [BIRD, 3.6, 0.9, 3, 12, 0.36], [COIN - 0.5, 2, 0.8, 4.4, 8, 0.28], [COIN - 0.1, 1.4, 0.7, 5.4, 4.6, 0.18], [EYES - 0.4, 1.4, 0.7, 5.4, 5, 0.18], [EYES - 0.4, -1.5, 1.5, 0.4, 7.4, 0.16], [ROAR - 0.2, -1.7, 1.5, 0.4, 6, 0.14], [ROAR, 0, 2.6, 0, 13, 0.24], [FALL, 0, 2.4, 0, 14.5, 0.28],
   [FALL, 12, 1.7, -10.6, 13, 0.32], [SHUT + 0.8, 12, 1.5, -10.6, 12, 0.32], [SHUT + 0.8, 0, 1.6, 1, 19, 0.44], [TIME, 0, 1.6, 1, 22, 0.5]];
 
 export function scene(t) {
-  const awake = t >= EYES, up = part(t, ROAR - 0.25, ROAR + 0.25), pull = part(t, PULL, PULL + 0.7), snore = Math.sin(t * 2.1);
+  const awake = t >= EYES, up = part(t, ROAR, ROAR + 0.4), pull = part(t, PULL, PULL + 0.7), snore = Math.sin(t * 2.1);
   const bird = follow([[BIRD, 11, 6.4], [COIN - 0.6, 1.5, 5.4], [ROAR, 1.5, 5.4], [ROAR + 1.4, 9, 7.4]], t, COIN - 0.6 < t && t < ROAR ? 0.15 : 1.5), scare = t > ROAR ? 1 : 0;
   return {
     cam: shot(SHOTS, t), burst: null, shake: Math.max(t > ROAR && t < FALL ? 0.9 * (1 - part(t, FALL - 0.6, FALL)) : 0, jolt(t, FALL + 0.35), jolt(t, FALL + 0.75) * 0.8),
-    bear: { x: 0, y: -0.95 * (1 - up), z: 0, yaw: 0.12 * (1 - up), size: 2.1, shut: !awake, sleep: !awake, lie: awake ? -0.16 * up : 0.2 + 0.07 * snore, tilt: awake ? 0 : 0.05 * Math.sin(t * 1.05), arms: up > 0.5 ? 'up' : { l: -0.35, r: -0.35, wide: 0.35 }, roar: t > ROAR && t < FALL ? (t - ROAR) / (FALL - ROAR) : null },
+    // Couché en entier sur le flanc jusqu'au rugissement, puis debout d'un bond.
+    bear: { x: 0, y: t < ROAR ? 0.12 : 0.42 * up + 0.8 * Math.sin(up * Math.PI), z: 0, yaw: 0, size: t < ROAR ? 2 + 0.03 * snore : 2.1, lying: t < ROAR, shut: !awake, sleep: !awake, lie: t < ROAR ? 0 : -0.16 * up, tilt: 0, arms: 'up', roar: t > ROAR && t < FALL ? (t - ROAR) / (FALL - ROAR) : null },
     glow: awake && t < ROAR ? part(t, EYES, EYES + 0.4) : 0,
     crew: i => {
       const [x, z] = AROUND[i], [u, v] = FLEE[i], lag = i * 0.28;

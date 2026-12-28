@@ -4,7 +4,7 @@ import { Kit } from './kit.js';
 import { U, asKit, paint } from './decor.js';
 import { word } from './chiefs.js';
 import { rock, spike, crystal, DEN, STONE } from './den.js';
-import { employee, duck, grizzly } from './people.js';
+import { employee, duck, sleeper } from './people.js';
 import { WORLD } from '../../src/shared.js';
 import { DISC } from '../../src/maps.js';
 import { THING, DUTY } from '../../src/fight-kit.js';
@@ -94,7 +94,7 @@ export function cavernStage({ item, mark, beam, puff, light, chevron, U }) {
   const falling = ([id, x, y, r, left], now) => { if (left < 0.75) item('stalactite').at(x / U, 1.1 + 15 * (left / 0.75) ** 1.4, y / U, 0, id, 0, 1.25); mark('disc', x, y, r * 0.55 * Math.max(0, 1 - left / 1.4), '#140a20', 0.45, 0.06); if (left > 0.6) puff(x + Math.sin(now / 90 + id) * 14, 3.4 - (now / 500 + id) % 1 * 3.2, y, 0.06, '#c0aecb'); };
   function duties(duty, team, now) { if (duty?.[0] !== DUTY.honey) return; for (const [id] of duty[1]) { const o = team.find(q => q.p[0] === id); if (!o) continue; item('honeypot').at(o.x / U, 2.3 + Math.sin(now / 220) * 0.08, o.y / U, 0, now / 700, Math.sin(now / 160) * 0.15, 1.2); mark('thick', o.x, o.y, 44, '#ffc52e', 0.95, 0.05); const q = (now / 500) % 1; puff(o.x, 2.2 * (1 - q), o.y + 6, 0.09, '#ffc52e'); } }
   function mood(x, y, state, size, r, now) {
-    if (state === 5) { item('nest').at(x / U, 0, y / U, 0, 0.4, 0, 1.45); mark('disc', x, y, r * 2, '#5b78ff', 0.3 + 0.1 * Math.sin(now / 400), 0.05); light(0, x, y, '#7f8cff', 25); }
+    if (state === 5) { item('nest').at(x / U, 0, y / U, 0, 0.4, 0, 2.5); mark('disc', x, y, r * 3.6, '#5b78ff', 0.3 + 0.1 * Math.sin(now / 400), 0.05); light(0, x, y, '#7f8cff', 25); }
     if (state === 20) { light(0, x, y, '#ff7a30', 45); for (let j = 0; j < 4; j++) { const q = 1 - (now / 700 + j / 4) % 1; mark('ring', x, y, r + q * 260, '#ff8a3c', 0.9 * (1 - q), 0.06); } for (let j = 0; j < 14; j++) { const q = 1 - (now / 600 + j * 0.618) % 1, a = j * 2.4; puff(x + Math.cos(a) * (r + q * 170), 0.4 + (1 - q) * size * 1.7, y + Math.sin(a) * (r + q * 170), 0.13 * q, j % 2 ? '#ffffff' : '#ffc9a0'); } }
   }
   return { things, falling, duties, mood, tint: col };
@@ -103,9 +103,9 @@ export function cavernStage({ item, mark, beam, puff, light, chevron, U }) {
 // --- Introduction ------------------------------------------------------------
 export function cavernTale(o, t, team, map, { crowd, chief, item, mark, puff, beam, light, head, FAR, U }) {
   map.visible = true; map.position.set(FAR - HUB.x, 0, -HUB.z); const X = x => (FAR + x) * U, heads = {}, b = o.bear, S = b.size, { plug, shut } = map.userData; shut.visible = o.shut;
-  item('nest').at(FAR, 0, 0, 0, 0.4, 0, 1.9); (b.shut ? crowd('gryzzly-dort', () => grizzly({ bed: true, shut: true }), 1) : chief(BEAR)).put(FAR + b.x + Math.sin(t * 60) * 0.05 * (b.roar === null ? 0 : 1), b.y, b.z, b.yaw, S, { lie: b.lie, tilt: b.tilt, arms: b.arms }); heads.bear = head(b.x, b.y + 2.75 * S, b.z);
+  item('nest').at(FAR, 0, 0, 0, 0.4, 0, 1.9); (b.lying ? crowd(b.shut ? 'gryzzly-dort' : 'gryzzly-guette', () => sleeper(!b.shut), 1) : chief(BEAR)).put(FAR + b.x + Math.sin(t * 60) * 0.05 * (b.roar === null ? 0 : 1), b.y, b.z, b.yaw, S, { lie: b.lie, tilt: b.tilt, arms: b.arms }); heads.bear = b.lying ? head(b.x - 0.8 * S, b.y + 1.5 * S, b.z) : head(b.x, b.y + 2.75 * S, b.z);
   if (b.sleep) { mark('disc', X(0), 0, 90, '#5b78ff', 0.25, 0.05); for (let j = 0; j < 3; j++) { const q = (t / 2.6 + j / 3) % 1; puff(X(0.9 + q * 1.3), b.y + 1.75 * S + q * 1.6, 0.7 * U, 0.14 * Math.sin(q * Math.PI), '#cfe0ff'); } }
-  if (o.glow > 0) { light(0, X(0), 1.8 * U, '#ffe03a', 9 * o.glow); }
+  if (o.glow > 0) { light(0, X(-1.8), 1.9 * U, '#ffe03a', 6 * o.glow); }
   if (b.roar !== null) { light(0, X(0), 1 * U, '#ff8a3c', 70); for (let j = 0; j < 5; j++) { const q = (b.roar * 3 + j / 5) % 1; mark('ring', X(0), 0, 60 + q * 420, '#ffcf9a', 1 - q, 0.1); } for (let j = 0; j < 30; j++) { const q = (b.roar * 2 + j * 0.618) % 1, a = j * 2.4; item('leaflet').at(FAR + Math.cos(a) * (1 + q * 7), 0.6 + q * (1 - q) * 9, Math.sin(a) * (1 + q * 5), a + q * 7, a, q * 5, 1); }
     for (let j = 0; j < 5; j++) { const q = (b.roar * 1.7 + j * 0.37) % 1, x = Math.sin(j * 5) * 8, z = -5 + j * 2.2; item('stalactite').at(FAR + x, 1 + 11 * (1 - q) ** 1.3, z, 0, j, 0, 0.9); mark('disc', X(x), z * U, 45 * q, '#140a20', 0.5, 0.06); } }
   team.forEach(({ job, color }, i) => {
