@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="76" viewBox="0 0 380 76" role="img" aria-label="Télécharger pour Windows, gratuit">
+  <rect x="2" y="2" width="376" height="72" rx="16" fill="#ffd84a" stroke="#20262b" stroke-width="3"/>
+  <g fill="none" stroke="#20262b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M42 18v26M30 34l12 12 12-12"/>
+    <path d="M22 48v9h40v-9"/>
+  </g>
+  <g font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#20262b">
+    <text x="84" y="37" textLength="272" lengthAdjust="spacingAndGlyphs" font-size="23" font-weight="700">Télécharger pour Windows</text>
+    <text x="84" y="59" font-size="16">Gratuit, sans installation</text>
+  </g>
+</svg>
