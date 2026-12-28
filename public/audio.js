@@ -34,7 +34,7 @@ $('mute').onclick = e => { e.currentTarget.blur(); toggle('mute'); };
 $('music').onclick = e => { e.currentTarget.blur(); toggle('music'); };
 $('volume').oninput = e => { prefs.volume = +e.target.value; prefs.mute = false; apply(); };
 $('volume').onchange = e => { e.target.blur(); sound?.play('pick'); };
-addEventListener('keydown', e => { if (e.key.toLowerCase() === 'm' && !e.repeat && !e.ctrlKey && !e.metaKey && e.target.id !== 'name') toggle('mute'); });
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'm' && !e.repeat && !e.ctrlKey && !e.metaKey && !['name', 'chat-text'].includes(e.target.id)) toggle('mute'); });
 apply();
 
 export const hear = (name, opt) => sound?.play(name, opt);

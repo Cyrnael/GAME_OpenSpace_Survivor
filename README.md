@@ -15,6 +15,7 @@ Lancez le programme, puis choisissez **Jouer en solo** ou **Multijoueur**. En mu
 - **Déplacement :** ZQSD ou flèches. Les armes attaquent toutes seules. Échap ouvre le menu : pause en solo, vote de l'équipe pour quitter à plusieurs.
 - **Niveaux :** ramassez les post-it, puis choisissez une amélioration parmi trois.
 - **Pouvoirs ultimes :** au dernier niveau, chaque arme et chaque bonus passif débloque un pouvoir spécial. Chacun peut porter 4 armes et 4 bonus passifs.
+- **Discussion :** à plusieurs, écrivez-vous dans la salle d'attente et sur le tableau de fin.
 - **Difficulté :** Stagiaire, CDI ou Heures sup non payées.
 - **Classement :** les meilleures parties de chaque carte, en solo et en équipe, gardées sur le PC de l'hôte même quand le jeu est mis à jour.
 - **Entraide :** restez à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
@@ -74,6 +75,7 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 
 ## Versions
 
+- **0.18 :** discussion entre joueurs dans la salle d'attente et sur le tableau de fin.
 - **0.17 :** quatrième carte, le Bureau hors du temps : une arène contre le Maître du Temps, avec choix du style de combat, introduction et cinématique de fin.
 - **0.16 :** dix nouveaux boss. L'entrepôt et la chambre froide ont maintenant chacun leurs cinq boss, avec leurs combats et leurs phrases.
 - **0.15 :** cinq nouveaux bonus passifs (Équipement EPI, Rouleau XXL, Formation continue, Batterie longue durée, Esprit d'équipe) et quatre bonus au plus par joueur, trois niveaux de difficulté, classement des meilleures parties.

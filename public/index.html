@@ -70,6 +70,11 @@
       </div>
       <div id="job-slot"></div>
     </div>
+    <section id="chat" aria-labelledby="chat-title">
+      <h2 id="chat-title">Discussion</h2>
+      <ol id="chat-log" role="log" tabindex="0" aria-labelledby="chat-title"></ol>
+      <form id="chat-form"><input id="chat-text" maxlength="160" autocomplete="off" placeholder="Écris à l'équipe" aria-label="Ton message"><button aria-label="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4l18 8-18 8 3-8z"/></svg></button></form>
+    </section>
     <div id="go">
       <label id="ready-box"><input type="checkbox" id="ready"> <span id="ready-text"></span></label>
       <button id="start"><strong id="start-text"></strong><span id="waiting" role="status"></span></button>

@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.17.0
+OPEN SPACE SURVIVOR : version 0.18.0-essai
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -9,6 +9,8 @@ POUR L'HÔTE (Windows 64 bits)
    question à ce moment-là, autorise l'accès au réseau privé.
    En multijoueur, donne à tes collègues l'adresse affichée. Quand tout le monde
    a coché « Prêt », n'importe qui peut lancer la partie.
+   En attendant, une discussion permet de s'écrire dans la salle d'attente et
+   sur le tableau de fin.
 5. Garde la fenêtre noire ouverte pendant la partie.
 
 POUR LES AUTRES

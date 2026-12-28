@@ -36,6 +36,8 @@ export class Hall {
   }
 }
 
+// Discussion de la salle d'attente : longueur d'un message, messages gardés pour les suivants, et rythme maximal par joueur.
+export const CHAT = { long: 160, keep: 50, burst: 8, every: 5000 };
 // Vote pour arrêter une partie à plusieurs : durée, et attente après un refus avant de pouvoir redemander.
 const VOTE = { time: 20, wait: 20 };
 // Une version d'essai ouvre l'arène tout de suite ; sinon il faut avoir battu Gryzzly une fois sur ce PC.
@@ -60,17 +62,18 @@ export class Room {
     this.outro = null; // cinématique de victoire, sur les cartes qui en ont une
     this.vote = null; // retour au menu à plusieurs : { by, end, yes, no }
     this.voteAt = 0;
+    this.chat = []; // discussion : [numéro du joueur, nom, couleur, texte]
     this.ticks = 0; // horloge du jeu, envoyée aux joueurs pour un affichage régulier
     this.timer = setInterval(() => this.update(), 1000 / 60);
   }
 
   close() { clearInterval(this.timer); }
 
-  connect(send) { const m = { id: this.nextId++, send, joined: false, ready: false }; this.members.set(m.id, m); return m; }
+  connect(send) { const m = { id: this.nextId++, send, joined: false, ready: false, said: [] }; this.members.set(m.id, m); return m; }
 
   disconnect(m) {
     this.members.delete(m.id); this.intro?.skip.delete(m.id); this.outro?.skip.delete(m.id); this.vote?.yes.delete(m.id); this.vote?.no.delete(m.id);
-    if (m.joined) { this.game.removePlayer(m.id); this.roster(); }
+    if (m.joined) { this.game.removePlayer(m.id); if (!this.game.players.size) this.chat = []; this.roster(); }
   }
 
   receive(m, msg) {
@@ -84,6 +87,7 @@ export class Room {
       // Les pages d'avant la 0.7.1 ne savent pas se recharger seules : on affiche la consigne à la place de l'adresse.
       const urls = msg.v ? this.urls : ['Nouvelle version : recharge cette page (touche F5)'];
       m.send(JSON.stringify({ t: 'you', id: m.id, urls, solo: this.solo, v: VERSION }));
+      if (!this.solo) m.send(JSON.stringify({ t: 'chat', all: this.chat }));
       if (this.solo) this.start();
       this.roster();
     } else if (!m.joined) return;
@@ -95,6 +99,7 @@ export class Room {
     else if (msg.t === 'job' && this.game.phase !== 'play') { this.game.players.get(m.id).job = validJob(msg.job); this.roster(); }
     else if (msg.t === 'map' && this.game.phase !== 'play') { this.game.map = this.mapFor(msg.map); this.roster(); }
     else if (msg.t === 'hard' && this.game.phase !== 'play') { this.game.hard = validLevel(msg.hard); this.roster(); }
+    else if (msg.t === 'say' && !this.solo && this.game.phase !== 'play') this.say(m, msg.text);
     else if (msg.t === 'start') this.start();
     else if (msg.t === 'skip') (this.intro ?? this.outro)?.skip.add(m.id);
     else if (msg.t === 'leave') this.askLeave(m);
@@ -103,6 +108,17 @@ export class Room {
   }
 
   mapFor(n) { n = validMap(n); return n === ARENA && !arenaOpen(this.records) ? 0 : n; }
+
+  // Un message de la discussion part vers toute la salle. Le nom est gardé avec lui : son auteur peut quitter la partie.
+  say(m, text, now = performance.now()) {
+    text = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, CHAT.long);
+    m.said = m.said.filter(t => now - t < CHAT.every);
+    if (!text || m.said.length >= CHAT.burst) return;
+    m.said.push(now);
+    const p = this.game.players.get(m.id), line = [m.id, p.name, p.color, text];
+    this.chat = [...this.chat, line].slice(-CHAT.keep);
+    this.broadcast({ t: 'chat', line });
+  }
 
   // En multijoueur, tout le monde doit avoir coché « Prêt ».
   start() {
@@ -141,7 +157,7 @@ export class Room {
 
   // Tout le monde rentre au menu ; la salle redevient libre pour une nouvelle partie.
   disband() {
-    this.vote = null; this.broadcast({ t: 'menu' });
+    this.vote = null; this.chat = []; this.broadcast({ t: 'menu' });
     for (const m of this.joined()) { m.joined = m.ready = false; this.game.removePlayer(m.id); }
   }
 

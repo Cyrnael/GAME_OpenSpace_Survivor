@@ -51,7 +51,7 @@ function goHome(message = '') {
   hard = validLevel(+(localStorage.getItem('difficulte') ?? CDI)); ranked = null;
   joined = false; phase = 'lobby'; snaps = []; mine = null; roster = new Map(); picking = false; paused = false;
   rings = []; fx = []; parts = [];
-  film = false; for (const id of ['pause', 'choice', 'styles', 'news', 'tale', 'vote', 'burn', 'dice']) $(id).hidden = true;
+  film = false; showChat([]); $('chat-text').value = ''; for (const id of ['pause', 'choice', 'styles', 'news', 'tale', 'vote', 'burn', 'dice']) $(id).hidden = true;
   silence(); renderLobby(); note(message); $('name').focus();
 }
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
@@ -64,6 +64,7 @@ function receive(m) {
   if (m.t === 'you' && m.v !== VERSION && sessionStorage.getItem('version') !== m.v) { sessionStorage.setItem('version', m.v); return location.reload(); }
   if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lastMove = ''; }
   if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; hard = m.hard; unlock(m.arena); renderLobby(); }
+  if (m.t === 'chat') return m.all ? showChat(m.all) : hearChat(m.line);
   if (m.t === 'arena') { unlock(true); announce(`Nouvelle carte ouverte : ${MAPS[ARENA].name}. Quelqu'un vous y attend…`); }
   if (m.t === 'rank') { ranked = m; renderLobby(); }
   if (m.t !== 's') return;
@@ -123,7 +124,7 @@ function tale(s) {
   if ($('skip').textContent !== text) $('skip').textContent = text; $('skip').disabled = mineDone;
 }
 $('skip').onclick = e => { e.target.blur(); send({ t: 'skip' }); };
-addEventListener('keydown', e => { if (!$('tale').hidden && !e.repeat && ['Escape', 'Space', 'Enter'].includes(e.code)) { e.preventDefault(); send({ t: 'skip' }); } });
+addEventListener('keydown', e => { if (!$('tale').hidden && !e.repeat && performance.now() - typedAt > 1500 && ['Escape', 'Space', 'Enter'].includes(e.code)) { e.preventDefault(); send({ t: 'skip' }); } });
 // Heure d'un état du jeu, d'après l'horloge de l'hôte. Les messages arrivent par à-coups : s'y fier ferait trembler l'image.
 let lag = null;
 function clockAt(n, now) {
@@ -147,6 +148,7 @@ function renderLobby() {
   $('panel').hidden = (phase === 'play' || film) && joined; $('hud').hidden = !joined || phase !== 'play';
   const solo = mode === 'solo', all = [...roster.values()], waited = all.filter(r => !r.ready).map(r => r.name), again = phase === 'over';
   $('heading').textContent = !joined ? 'Open Space Survivor' : !again ? "Salle d'attente" : snaps.at(-1)?.won ? 'Victoire !' : 'Fin de partie';
+  $('chat').hidden = solo; $('panel').classList.toggle('talk', joined && !solo);
   $('team-room').hidden = $('ready-box').hidden = solo;
   $('board').hidden = !again || setup; $('room').hidden = again && !setup;
   $('swap').hidden = !again; $('swap').textContent = setup ? 'Revoir le tableau' : 'Changer les réglages';
@@ -414,6 +416,31 @@ $('join').onsubmit = e => {
 };
 $('ready').onchange = e => { e.target.blur(); send({ t: 'ready', on: e.target.checked }); };
 $('start').onclick = e => { e.target.blur(); send({ t: 'start' }); };
+// --- Discussion de la salle d'attente ---------------------------------------
+let typedAt = -1e9, lowest = true; // dernière frappe ; derniers messages à l'écran, ou relecture plus haut
+const chatLog = $('chat-log'), toLast = () => { lowest = true; chatLog.scrollTop = chatLog.scrollHeight; };
+chatLog.onscroll = () => { if (chatLog.clientHeight) lowest = chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 40; };
+new ResizeObserver(() => { if (lowest) toLast(); }).observe(chatLog); // retour d'une partie, ou fenêtre agrandie
+function chatLine([, who, color, text]) {
+  const li = el('li'), dot = el('span', 'dot'); dot.style.background = COLORS[color];
+  li.append(dot, el('b', '', who), ' ', el('span', 'said', text));
+  return li;
+}
+function showChat(lines) {
+  chatLog.replaceChildren(...lines.map(chatLine)); toLast();
+}
+function hearChat(line) {
+  const follow = lowest || line[0] === me;
+  chatLog.append(chatLine(line)); while (chatLog.children.length > 50) chatLog.firstChild.remove();
+  if (follow) toLast();
+  if (line[0] !== me && !$('panel').hidden) hear('pick', { vol: 0.6 });
+}
+$('chat-text').onkeydown = () => { typedAt = performance.now(); };
+$('chat-form').onsubmit = e => {
+  e.preventDefault();
+  const text = $('chat-text').value.trim();
+  if (text && ws?.readyState === 1) { send({ t: 'say', text }); $('chat-text').value = ''; }
+};
 $('swap').onclick = () => { setup = !setup; renderLobby(); };
 $('leave').onclick = () => goHome();
 $('quit').onclick = () => { if (mode === 'solo') return goHome(); send({ t: 'leave' }); menu(false); };
