@@ -1,9 +1,8 @@
 // Les cartes. Les trois premières ont la même taille et les mêmes vagues ; les arènes (arena) n'ont qu'un boss, sur un sol rond (DISC).
 // harm : dégâts reçus, un peu réduits dans l'entrepôt où les allées laissent moins de place pour fuir.
 // Les obstacles arrêtent les personnages, mais on tire par-dessus.
-// Allées sans obstacle, pour les chaises à roulettes et le transpalette (traffic.js) : axe suivi, et position sur l'autre axe.
-// Au bureau, un large couloir fait le tour de la salle : la rangée de chaises y passe de front, espace compris.
-const AISLES = [{ axis: 'x', at: 190 }, { axis: 'x', at: 1410 }, { axis: 'y', at: 195 }, { axis: 'y', at: 2205 }];
+export const OFFICE = 0;
+// Allées sans obstacle, pour le transpalette (traffic.js) : axe suivi, et position sur l'autre axe. Celles des chaises à roulettes sont dans traffic.js.
 export const LANES = [{ axis: 'x', at: 112 }, { axis: 'x', at: 875 }, { axis: 'y', at: 64 }, { axis: 'y', at: 780 }, { axis: 'y', at: 1280 }];
 // Quais de l'entrepôt, sur le mur du bas : jamais sur le passage d'un convoyeur ni du transpalette.
 export const DOCKS = [290, 560, 1030, 1460];
@@ -18,7 +17,7 @@ export const ARENA = 3, DISC = { x: 1200, y: 800, r: 752 };
 // La caverne de Gryzzly : même sol rond, avec quatre piliers de pierre. Ils cachent de son rugissement et l'assomment quand il charge.
 export const CAVE = 4;
 export const MAPS = [
-  { key: 'bureau', name: 'Open space', saved: 'le bureau est sauvé', obstacles: office(), lanes: AISLES },
+  { key: 'bureau', name: 'Open space', saved: 'le bureau est sauvé', obstacles: office(), lanes: [] },
   { key: 'entrepot', name: 'Entrepôt', saved: "l'entrepôt est sauvé", harm: 0.88, obstacles: warehouse(), lanes: LANES },
   { key: 'froid', name: 'Chambre froide', saved: 'la chambre froide est sauvée', harm: 0.88, obstacles: coldRoom(), lanes: [] },
   { key: 'arene', name: 'Le Bureau hors du temps', saved: 'plus personne ne déclare ses heures', arena: true, harm: 1.75, obstacles: Object.assign([], { disc: DISC }), lanes: [] },

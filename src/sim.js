@@ -81,7 +81,7 @@ export class Game {
     this.wave = 0; this.rareAt = 0; this.sprint = 0; this.hush = 0; this.waveLeft = 0; this.toSpawn = 0; this.spawnIn = 0; this.spawnGap = 1;
     this.time = 0; this.flowIn = 0;
     this.event = null; this.eventIn = firstDelay(); this.eventBag = [];
-    this.ride = null; this.rides = planRides(this.random); this.gag = null; this.gags = planGags(this.random); this.belt = { off: 0, speed: BELT.speed }; this.dice = null; this.fallen = []; this.shut = null; this.cold = null;
+    this.ride = null; this.rides = planRides(this.random, this.map); this.gag = null; this.gags = planGags(this.random); this.belt = { off: 0, speed: BELT.speed }; this.dice = null; this.fallen = []; this.shut = null; this.cold = null;
   }
 
   get obstacles() { return solids(this.map, this.fallen); }

@@ -10,7 +10,7 @@ import { DEVICE } from '../../src/devices.js';
 import { UP, isUltimate } from '../../src/upgrades.js';
 import { JOBS, AURA } from '../../src/jobs.js';
 import { MAPS, GAPS, ARENA, CAVE } from '../../src/maps.js';
-import { RIDE, RIDES } from '../../src/traffic.js';
+import { RIDE, groups, spotOf } from '../../src/traffic.js';
 import { GAG, GAGS, LORRY } from '../../src/gags.js';
 import { BELT, TRACKS, slats, crates } from '../../src/belts.js';
 import { EVENT, SIGHT, safeArea, inFire } from '../../src/events.js';
@@ -36,7 +36,7 @@ import { HORDE, DUCK_SIZE, MAN_SIZE } from '../../src/story-depot.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
 // Nombre maximal d'exemplaires affichés de chaque objet.
-const CAPS = { alarm: 5, alarmOn: 5, stalactite: 60, boulder: 12, burrow: 6, nest: 1, honeypot: 1, lamp: 8, leaflet: 40, chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 3, page: 170, slat: 260, freight: 260, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90, shot5: 90, shot6: 90, shot7: 90, cup: 1, shard: 110, sticker: 14, portal: 4, portalOff: 4, probe: 8, battery: 10, star: 16, order: 40, panel: 3, badger: 1, heater: 5, heaterOff: 5, chest: 1, tape: 16, expired: 4, shot8: 90, shot9: 60, shot10: 60, shot11: 60, shot12: 90, shot13: 60, shot14: 90, gate0: 6, gate1: 6, gate2: 6, gateZombie: 6, gateBoss: 3, tie: 1, plug: 1 };
+const CAPS = { alarm: 5, alarmOn: 5, stalactite: 60, boulder: 12, burrow: 6, nest: 1, honeypot: 1, lamp: 8, leaflet: 40, chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 30, page: 170, slat: 260, freight: 260, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90, shot5: 90, shot6: 90, shot7: 90, cup: 1, shard: 110, sticker: 14, portal: 4, portalOff: 4, probe: 8, battery: 10, star: 16, order: 40, panel: 3, badger: 1, heater: 5, heaterOff: 5, chest: 1, tape: 16, expired: 4, shot8: 90, shot9: 60, shot10: 60, shot11: 60, shot12: 90, shot13: 60, shot14: 90, gate0: 6, gate1: 6, gate2: 6, gateZombie: 6, gateBoss: 3, tie: 1, plug: 1 };
 // Axes de l'image des ombres, vue depuis le soleil.
 const sunX = new T.Vector3(0, 1, 0).cross(SUN).normalize(), sunY = SUN.clone().normalize().cross(sunX);
 const NIGHT = 0.6; // part de lumière qui reste pendant la coupure de courant
@@ -208,7 +208,7 @@ export function createWorld(canvas, ground) {
     for (const b of crates(off)) if (seen(b.x, b.y)) item('freight').at(b.x / U, 0.02 + (mad ? Math.abs(Math.sin(now / 45 + b.k)) * 0.12 : 0), b.y / U, 0, Math.atan2(b.dx, b.dy) + (mad ? Math.sin(now / 60 + b.k) * 0.15 : 0), 0, 0.92 + (b.k & 1) * 0.12);
   }
   // Assis sur une chaise lancée ?
-  const seated = (s, x, y) => { if (s.map !== 0 || s.ride?.[4] !== RIDE.go) return false; const [axis, lane, u] = s.ride; return Math.abs((axis ? y : x) - u) < 9 && RIDES[0].seats.some(q => Math.abs((axis ? x : y) - lane - q) < 6); };
+  const seated = (s, x, y) => { if (s.map !== 0 || s.ride?.[4] !== RIDE.go) return false; const [axis, , u] = s.ride, along = axis ? 'y' : 'x'; return groups(0, along).some(q => Math.abs((axis ? y : x) - spotOf(q, along, u)) < 9 && q.seats.some(v => Math.abs((axis ? x : y) - v) < 6)); };
   function zombies(s, view) {
     const { b, a, k, now, dt, at } = s, heads = [];
     for (const e of b.z) {
@@ -335,11 +335,13 @@ export function createWorld(canvas, ground) {
     }
     if (s.map === 1) item('spool').at(1622 / U, 0.05, 997 / U, 0, s.gag?.[0] === GAG.wrapper ? now / (s.gag[4] ? 70 : 200) : 0.6, 0, 1);
     if (s.ride) { // l'allée clignote, puis les chaises ou le transpalette passent
-      const [axis, lane, u, dir, state] = s.ride, chairs = s.map === 0, size = axis ? WORLD.h : WORLD.w, x = axis ? lane : u, y = axis ? u : lane, yaw = axis ? (dir > 0 ? 0 : Math.PI) : dir * Math.PI / 2;
-      if (state < RIDE.stop) for (let d = 60; d < size; d += 120) { const o = state ? 0.35 : 0.35 + 0.35 * Math.sin(now / 110 - d / 160), q = dir > 0 ? d : size - d; if (state && (q - u) * dir < 0) continue; for (const v of RIDES[s.map].rows) mark(chevron, axis ? lane + v : q, axis ? q : lane + v, chairs ? 46 : 34, chairs ? '#3fd0ff' : '#ffb21a', o, 0.04, yaw); }
-      if (chairs) RIDES[0].seats.forEach((seat, j) => { // elles tremblent, filent, puis tournoient contre le mur
-        const spin = state === RIDE.stop ? now / 160 + j : state === RIDE.go ? Math.sin(now / 90 + j * 2) * 0.12 : Math.sin(now / 35 + j) * 0.1; item('seat').at((axis ? x + seat : x) / U, 0, (axis ? y : y + seat) / U, 0, yaw + Math.PI + spin, 0, 1.1, col.set(['#ff6b57', '#ffd23f', '#3fd0ff'][j % 3]));
-        if (state === RIDE.go) for (let n = 1; n < 4; n++) puff(x + (axis ? seat : -dir * (n * 26 + 14)), 0.18, y + (axis ? -dir * (n * 26 + 14) : seat), 0.2 - n * 0.04, '#d9e2ea'); });
+      const [axis, lane, u, dir, state] = s.ride, chairs = s.map === 0, along = axis ? 'y' : 'x', size = axis ? WORLD.h : WORLD.w, x = axis ? lane : u, y = axis ? u : lane, turned = to => axis ? (to > 0 ? 0 : Math.PI) : to * Math.PI / 2, yaw = turned(dir);
+      const { view } = s, near = (x, y) => Math.abs(x - view.x) < view.vw * 0.75 + 80 && y > view.y - view.vh * 1.05 - 80 && y < view.y + view.vh * 0.8 + 80;
+      if (state < RIDE.stop) for (const group of groups(s.map, along, lane)) for (let d = 60, to = dir * group.way; d < size; d += chairs ? 160 : 120) { const o = state ? 0.35 : 0.35 + 0.35 * Math.sin(now / 110 - d / 160), q = to > 0 ? d : size - d, cx = axis ? group.at : q, cy = axis ? q : group.at; if (state && (q - spotOf(group, along, u)) * to < 0 || !near(cx, cy)) continue; mark(chevron, cx, cy, chairs ? Math.min(46, group.side) : 34, chairs ? '#3fd0ff' : '#ffb21a', o, 0.04, turned(to)); }
+      if (chairs) for (const group of groups(0, along)) group.seats.forEach((seat, j) => { // elles tremblent, filent, puis tournoient contre le mur
+        const to = dir * group.way, run = spotOf(group, along, u), x = axis ? seat : run, y = axis ? run : seat; if (!near(x, y)) return;
+        const spin = state === RIDE.stop ? now / 160 + j : state === RIDE.go ? Math.sin(now / 90 + j * 2) * 0.12 : Math.sin(now / 35 + j) * 0.1; item('seat').at(x / U, 0, y / U, 0, turned(to) + Math.PI + spin, 0, 1.1, col.set(['#ff6b57', '#ffd23f', '#3fd0ff'][j % 3]));
+        if (state === RIDE.go) for (let n = 1; n < 4; n++) puff(x - (axis ? 0 : to * (n * 26 + 14)), 0.18, y - (axis ? to * (n * 26 + 14) : 0), 0.2 - n * 0.04, '#d9e2ea'); });
       else { item('truck').at(x / U, state === RIDE.go ? Math.abs(Math.sin(now / 45)) * 0.03 : 0, y / U, 0, yaw, 0, 1); if (state < RIDE.back) { mark('disc', x, y, 78, '#ff3a20', 0.18 + 0.14 * Math.sin(now / 90), 0.05, 0, null, true); light(1, x, y, '#ff3a20', 30 + 25 * Math.sin(now / 90)); } }
     }
     if (s.gag) {

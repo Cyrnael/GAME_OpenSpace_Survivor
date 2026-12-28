@@ -77,8 +77,8 @@ export function listen(s, prev, me) {
   if (s.z.length && Math.random() < 0.02) { const z = s.z[Math.random() * s.z.length | 0]; at(z[3] === DUCK || z[3] === GIANT ? 'quack' : 'groan', z[1], z[2]); }
   if (s.ev && !prev.ev) sound.play('event' + s.ev[0]);
   if (s.v) { // chaises à roulettes ou transpalette
-    const [axis, lane, u, , state] = s.v, x = axis ? lane : u, y = axis ? u : lane, truck = s.map === 1;
-    if (!prev.v) sound.play('horn', { vol: truck ? 0.8 : 0.5 });
+    const [axis, lane, u, , state] = s.v, truck = s.map === 1, x = truck ? (axis ? lane : u) : p[1], y = truck ? (axis ? u : lane) : p[2]; // les chaises passent partout : on les entend où qu'on soit
+    if (!prev.v || prev.v[0] !== axis) sound.play('horn', { vol: truck ? 0.8 : 0.5 });
     else if (state === 1 && prev.v[4] === 0) at(truck ? 'truck' : 'wheels', x, y);
     else if (state === 2 && prev.v[4] === 1) at('crash', x, y);
     else if (state === 3 && Math.random() < 0.05) at('beep', x, y, 0.7);

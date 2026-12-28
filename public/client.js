@@ -14,7 +14,7 @@ import { pillar2d, cavernGround2d, cavern2d, falling2d, nightcap2d, bearMood2d, 
 import { arenaGround2d, arena2d, hourglass2d, dart2d, dayTag, DAY, askCloseUp, arenaTale2d } from './arena2d.js';
 import { openStyles } from './styles.js';
 import { STATS, award } from '../src/awards.js';
-import { RIDE, RIDES } from '../src/traffic.js';
+import { RIDE, RIDES, groups, spotOf } from '../src/traffic.js';
 import { GAG, GAGS, LORRY, lorryBox } from '../src/gags.js';
 import { BELT, TRACKS, slats, crates, carry } from '../src/belts.js';
 import { EVENT, EVENTS, SIGHT, safeArea, inFire } from '../src/events.js';
@@ -88,7 +88,8 @@ function receive(m) {
   }
   if (m.phase !== 'play') met.clear();
   else if (!MAPS[map].arena) for (const z of m.z) if (ZOMBIES[z[3]].hint && !met.has(z[3])) { met.add(z[3]); announce(`${ZOMBIES[z[3]].name} : ${ZOMBIES[z[3]].hint}`); }
-  if (m.phase === 'play' && m.v && !snaps.at(-2)?.v) announce(map ? 'Attention, un transpalette arrive ! Quitte son allée.' : 'Course de chaises à roulettes ! Mets-toi entre les deux groupes.');
+  if (m.phase === 'play' && m.v && !snaps.at(-2)?.v) announce(map ? 'Attention, un transpalette arrive ! Quitte son allée.' : 'Course de chaises à roulettes ! Sors des allées fléchées.');
+  else if (m.phase === 'play' && m.v && snaps.at(-2).v[0] !== m.v[0]) announce(m.v[0] ? 'Les chaises repassent, de haut en bas !' : 'Les chaises repassent, en travers de la salle !');
   if (m.phase === 'play' && m.gag && !snaps.at(-2)?.gag) announce(GAGS[m.gag[0]].text);
   picking = !!m.c || !!m.dice || !!m.st;
   if (film !== !!m.outro) { film = !!m.outro; if (!film && m.won) hear('win'); renderLobby(); }
@@ -687,17 +688,17 @@ function common2d(x, y, r, type, walk, right) {
 }
 // Ce qui traverse la salle (chaises ou transpalette) et son allée qui clignote.
 function ride2d([axis, lane, u, dir, state], now) {
-  const size = axis ? WORLD.h : WORLD.w, chairs = map === 0; g.save(); g.beginPath(); g.rect(0, 0, WORLD.w, WORLD.h); g.clip();
-  g.translate(axis ? lane : 0, axis ? 0 : lane); if (axis) g.transform(0, 1, 1, 0, 0, 0); // l'allée suit maintenant l'axe horizontal
-  if (state < RIDE.stop) for (let d = 60; d < size; d += 90) { const q = dir > 0 ? d : size - d; if (state && (q - u) * dir < 0) continue; g.globalAlpha = state ? 0.35 : 0.4 + 0.35 * Math.sin(now / 110 - d / 120); g.strokeStyle = chairs ? '#1f9fd6' : '#ffb21a'; g.lineWidth = 11; for (const v of RIDES[map].rows) { g.beginPath(); g.moveTo(q - 12 * dir, v - 28); g.lineTo(q + 12 * dir, v); g.lineTo(q - 12 * dir, v + 28); g.stroke(); } }
-  g.globalAlpha = 1; g.translate(u, 0);
-  if (chairs) RIDES[0].seats.forEach((seat, j) => {
-    g.save(); g.translate(0, seat); g.scale(dir, 1); g.rotate(state === RIDE.stop ? now / 160 + j : Math.sin(now / (state ? 90 : 35) + j) * 0.1);
+  const size = axis ? WORLD.h : WORLD.w, chairs = map === 0, along = axis ? 'y' : 'x'; g.save(); g.beginPath(); g.rect(0, 0, WORLD.w, WORLD.h); g.clip();
+  if (axis) g.transform(0, 1, 1, 0, 0, 0); // l'allée suit maintenant l'axe horizontal
+  if (state < RIDE.stop) for (const group of groups(map, along, lane)) for (let d = 60; d < size; d += 90) { const v = group.at, to = dir * group.way, q = to > 0 ? d : size - d; if (state && (q - spotOf(group, along, u)) * to < 0) continue; g.globalAlpha = state ? 0.35 : 0.4 + 0.35 * Math.sin(now / 110 - d / 120); g.strokeStyle = chairs ? '#1f9fd6' : '#ffb21a'; g.lineWidth = 11; g.beginPath(); g.moveTo(q - 12 * to, v - 28); g.lineTo(q + 12 * to, v); g.lineTo(q - 12 * to, v + 28); g.stroke(); }
+  g.globalAlpha = 1;
+  if (chairs) for (const group of groups(map, along, lane)) group.seats.forEach((seat, j) => {
+    g.save(); g.translate(spotOf(group, along, u), seat); g.scale(dir * group.way, 1); g.rotate(state === RIDE.stop ? now / 160 + j : Math.sin(now / (state ? 90 : 35) + j) * 0.1);
     if (state === RIDE.go) for (let n = -1; n < 2; n++) box(g, -54, n * 11 - 1, 26, 2, 1, '#8fa3ad');
     box(g, -17, -16, 36, 36, 9, '#0003'); box(g, -16, -17, 34, 34, 8, ['#e8584a', '#f2c21f', '#2fa8dc'][j % 3]); box(g, -21, -17, 9, 34, 4, '#39434a'); box(g, -8, -20, 20, 5, 2, '#20262b'); box(g, -8, 15, 20, 5, 2, '#20262b'); g.restore();
   });
   else {
-    g.scale(dir, 1); const { half: h, side: w } = RIDES[1];
+    g.translate(u, lane); g.scale(dir, 1); const { half: h, side: w } = RIDES[1];
     box(g, -h + 3, -w + 5, h * 2, w * 2, 6, '#0004'); box(g, -6, -w, h + 6, w * 2, 2, '#c69a62'); for (const [v, l, y, z, k] of [[-2, 30, -w + 2, 32, '#b98549'], [30, 30, -w + 2, 32, '#c99a5e'], [-2, 34, 2, 30, '#c99a5e'], [34, 26, 2, 30, '#b98549']]) { box(g, v, y, l, z, 2, k); box(g, v + l / 2 - 2, y, 4, z, 0, '#e2c48d'); }
     box(g, -h, -w + 3, 52, w * 2 - 6, 7, '#ffc917'); for (let i = 0; i < 5; i++) for (const y of [-w + 3, w - 10]) box(g, -h + 4 + i * 10, y, 5, 7, 0, '#20262b'); box(g, -h + 12, -16, 26, 32, 4, '#20262b'); disc(g, -h + 25, 0, 8 + Math.sin(now / 90) * 2, '#ff2a1a');
   }
