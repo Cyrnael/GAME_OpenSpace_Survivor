@@ -6,23 +6,29 @@ import { Kit } from './kit.js';
 import { paint, asKit, U } from './decor.js';
 import { WORLD } from '../../src/shared.js';
 import { MAPS, SERVERS, CABLES } from '../../src/maps.js';
+import { matter, ground as shade, contact } from './look.js';
 import { WIRE } from '../../src/servers.js';
 
 const W = WORLD.w / U, H = WORLD.h / U, TOP = 4.3, RACK = 2.9; // hauteurs : plafond, baie
 const FONT = '"Segoe UI",system-ui,sans-serif';
 const hash = (a, b = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5; return v - Math.floor(v); };
 
-// Façade d'une baie : des tiroirs de serveurs, sans leurs voyants. Une image couvre 0,8 × 2,9 unités, répétée le long du rang.
-const front = () => paint(256, 928, g => {
+// Façade d'une baie : des tiroirs de serveurs, sans leurs voyants. Une image couvre deux baies, 1,6 × 2,9 unités, répétée le long du rang.
+const front = () => paint(1024, 1856, g => { g.scale(2, 2); for (const n of [0, 1]) { g.save(); g.translate(n * 256, 0); drawer(g, n * 57); g.restore(); } });
+const drawer = (g, more) => {
   g.fillStyle = '#10141c'; g.fillRect(0, 0, 256, 928); g.fillStyle = '#2b3342'; g.fillRect(0, 0, 14, 928); g.fillRect(242, 0, 14, 928);
-  for (let y = 26, i = 0; y < 880; i++) {
+  for (let y = 26, i = more; y < 880; i++) {
     const h = [30, 30, 62, 30, 46][Math.floor(hash(i, 3) * 5)], tone = ['#343d4d', '#2a3240', '#3d4758', '#262d3a'][Math.floor(hash(i, 7) * 4)];
     g.fillStyle = tone; g.fillRect(20, y, 216, h - 5); g.fillStyle = '#ffffff18'; g.fillRect(20, y, 216, 2);
     g.fillStyle = '#0a0d13'; if (hash(i, 1) > 0.35) for (let x = 100; x < 220; x += 8) g.fillRect(x, y + 7, 4, h - 19); else for (let x = 92; x < 220; x += 34) { g.fillRect(x, y + 5, 30, h - 15); }
     if (hash(i, 9) > 0.7) { g.fillStyle = '#ffffff'; g.fillRect(56, y + 7, 30, 13); g.fillStyle = '#14181b'; for (let x = 59; x < 83; x += 3) g.fillRect(x, y + 9, 1 + hash(x, i) * 1.6, 9); }
+    // Vis, voyant éteint et poignées des tiroirs.
+    g.fillStyle = '#8c98ab'; for (const x of [24, 230]) { g.beginPath(); g.arc(x, y + h / 2 - 2, 1.7, 0, 7); g.fill(); } g.fillStyle = '#ffffff10'; g.fillRect(20, y + h - 8, 216, 1);
     y += h;
   }
-});
+  // Cordons de couleur qui pendent d'un tiroir à l'autre.
+  g.lineCap = 'round'; for (let i = 0; i < (more ? 13 : 7); i++) { const x = 100 + hash(i + more, 31) * 118, y = 60 + hash(i + more, 33) * 690, d = 40 + hash(i + more, 35) * 120, x2 = x + (hash(i + more, 37) - 0.5) * 70, sag = 16 + hash(i + more, 39) * 34; for (const [o, c, w] of [[1.5, '#00000070', 4], [0, ['#2c7be0', '#f0a51e', '#30b56a', '#c9d3e0', '#a765d8'][i % 5], 2.8]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x, y + o); g.bezierCurveTo(x + sag, y + d * 0.3 + o, x2 + sag, y + d * 0.8 + o, x2, y + d + o); g.stroke(); } g.fillStyle = '#e7edf5'; g.fillRect(x - 3, y - 3, 6, 6); g.fillRect(x2 - 3, y + d - 3, 6, 6); }
+};
 const floorTile = () => paint(512, 512, g => {
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
     const x = i * 128, y = j * 128, holes = (i + j * 2) % 5 === 1; g.fillStyle = ['#5d6777', '#626c7c', '#586272'][Math.floor(hash(i, j) * 3)]; g.fillRect(x, y, 128, 128);
@@ -68,10 +74,10 @@ export function buildServers() {
   }, [0, turn, 0]);
   wall.at(W / 2, 0, H, q => { q.box(2.7, 2.9, 0.1, '#323b49', 0, 1.45, 0.02); for (const s of [-1, 1]) q.box(1.22, 2.7, 0.08, '#b8c2cf', s * 0.63, 1.35, 0.06).box(0.5, 0.08, 0.1, '#d8302a', s * 0.4, 1.1, 0.13); }, [0, Math.PI, 0]);
 
-  const paintwork = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 }), shine = new T.MeshBasicMaterial({ vertexColors: true });
-  const add = (geo, mat, cast, into = group) => { if (!geo) return; const m = new T.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = mat !== shine; into.add(m); return m; };
+  const paintwork = matter(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 })), shine = new T.MeshBasicMaterial({ vertexColors: true });
+  const add = (geo, mat, cast, into = group) => { if (!geo) return; if (mat === paintwork && into === group) shade(geo, 0.7, 0.5); const m = new T.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = mat !== shine; into.add(m); return m; };
   add(k.build(), paintwork, true); add(k.build('glow'), shine, false); add(wall.build(), paintwork, false);
-  const racks = mergeGeometries(faces), skin = front(); skin.wrapS = skin.wrapT = T.RepeatWrapping; skin.repeat.set(1 / 0.8, 1 / RACK);
+  const racks = mergeGeometries(faces), skin = front(); skin.wrapS = skin.wrapT = T.RepeatWrapping; skin.repeat.set(1 / 1.6, 1 / RACK);
   add(racks, new T.MeshStandardMaterial({ map: skin, roughness: 0.42, metalness: 0.15 }), false);
   // Voyants : dessinés par la carte graphique, chacun à son rythme. on : part encore allumée (les batteries en gardent quelques-uns en rouge).
   const lamps = new T.ShaderMaterial({
@@ -89,7 +95,7 @@ export function buildServers() {
         gl_FragColor = vec4(tint * halo * beat * 1.5 * exp(-far * 0.045), 1.0); }`,
   });
   add(racks, lamps, false).receiveShadow = false;
-  const flat = (geo, map, y, roughness, into = group) => { const m = new T.Mesh(geo, new T.MeshStandardMaterial({ map, roughness })); m.position.set(W / 2, y, H / 2); m.receiveShadow = true; into.add(m); };
+  const flat = (geo, map, y, roughness, into = group) => { const m = new T.Mesh(geo, matter(new T.MeshStandardMaterial({ map, roughness }), 'concrete', paint(1500, 1000, g => contact(g, obstacles, 0.625, 0.75)))); m.position.set(W / 2, y, H / 2); m.receiveShadow = true; into.add(m); };
   flat(new T.PlaneGeometry(W, H).rotateX(-Math.PI / 2), floorTile(), 0, 0.42);
   // Plafond, retiré pour la vignette du menu. Ses dalles lumineuses s'éteignent avec le courant.
   const roof = new T.Group(); group.add(roof); const slabs = new T.MeshStandardMaterial({ map: ceiling(), roughness: 0.9, emissive: '#4a586f' }), lid = new T.Mesh(new T.PlaneGeometry(W, H).rotateX(Math.PI / 2), slabs); slabs.emissiveMap = slabs.map; lid.position.set(W / 2, TOP, H / 2); roof.add(lid); add(high.build(), paintwork, false, roof);

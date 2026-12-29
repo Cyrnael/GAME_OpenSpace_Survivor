@@ -3,6 +3,7 @@ import * as T from 'three';
 import { Kit } from './kit.js';
 import { needle, leaf, hourglass, GOLD, DARK, INK, PAPER } from './master.js';
 import { word } from './chiefs.js';
+import { matter } from './look.js';
 import { WORLD } from '../../src/shared.js';
 import { POWERS } from '../../src/fights-arene.js';
 import { U, MAKE, asKit, paint } from './decor.js';
@@ -33,6 +34,9 @@ const face = () => paint(2048, 2048, g => {
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#30245f'; g.font = '700 150px Georgia,"DejaVu Serif",serif';
   ROMAN.forEach((t, i) => { g.save(); g.rotate(i * TAU / 12); g.translate(0, -0.843 * R); if (i > 3 && i < 9) g.rotate(Math.PI); g.scale(0.86, 1); g.fillText(t, 0, 8); g.restore(); });
   ring(0.5, 5, '#e2ab3c99'); ring(0.485, 2, '#e2ab3c99');
+  // Gravures : arabesques dorées entre les compteurs, fines rayures d'usure.
+  for (let i = 0; i < 24; i++) { g.save(); g.rotate(i * TAU / 24); g.strokeStyle = '#e2ab3c5c'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -0.535 * R); g.bezierCurveTo(70, -0.58 * R, 74, -0.68 * R, 0, -0.725 * R); g.bezierCurveTo(-74, -0.68 * R, -70, -0.58 * R, 0, -0.535 * R); g.stroke(); g.fillStyle = '#e2ab3c70'; g.beginPath(); g.arc(0, -0.63 * R, 7, 0, TAU); g.fill(); g.restore(); }
+  for (let i = 0; i < 90; i++) { const a = i * 2.4, r = Math.sqrt((i * 0.618) % 1) * 0.95 * R, b = i * 1.7; g.strokeStyle = i % 2 ? '#ffffff1c' : '#04141f2e'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(Math.cos(a) * r, Math.sin(a) * r); g.lineTo(Math.cos(a) * r + Math.cos(b) * (20 + i % 5 * 14), Math.sin(a) * r + Math.sin(b) * (20 + i % 5 * 14)); g.stroke(); }
   // Trois petits compteurs, comme sur un chronomètre.
   for (const [a, name, k, col] of [[0.5, 'RÉUNION', 0.7, '#3b82f6'], [0.5 + 1 / 3, 'PAUSE', 0.08, '#35c08a'], [0.5 + 2 / 3, 'HEURES SUP', 0.93, '#ff5a4a']]) {
     g.save(); g.translate(Math.sin(a * TAU) * 0.5 * R, -Math.cos(a * TAU) * 0.5 * R); g.fillStyle = '#2b2262'; g.strokeStyle = GOLD; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, 172, 0, TAU); g.fill(); g.stroke();
@@ -53,8 +57,8 @@ const abyss = () => paint(2048, 2048, g => {
 // Renvoie le décor ; tick(secondes, aiguilles) fait tourner les rouages et les objets en orbite. aiguilles : leur angle dans le jeu et leur hauteur.
 export function buildArena() {
   const group = new T.Group(), hub = new T.Group(), R = DIAL.r, moving = []; group.add(hub); hub.position.set(DIAL.x, 0, DIAL.z);
-  const piece = (fn, into = hub) => { const k = new Kit(), g = new T.Group(); fn(k); g.add(...asKit(k)); into.add(g); return g; };
-  const floor = new T.Mesh(new T.RingGeometry(R * 0.2, R, 120, 1).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: face(), roughness: 0.42, metalness: 0.05 })); floor.receiveShadow = true; hub.add(floor);
+  const piece = (fn, into = hub) => { const k = new Kit(), g = new T.Group(); fn(k); g.add(...asKit(k, 'smooth')); into.add(g); return g; };
+  const floor = new T.Mesh(new T.RingGeometry(R * 0.2, R, 120, 1).rotateX(-Math.PI / 2), matter(new T.MeshStandardMaterial({ map: face(), roughness: 0.42, metalness: 0.05 }), 'concrete')); floor.receiveShadow = true; hub.add(floor);
   const glass = new T.Mesh(new T.CircleGeometry(R * 0.2, 64).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#a9d8ff', transparent: true, opacity: 0.16, roughness: 0.08, depthWrite: false })); glass.position.y = 0.01; hub.add(glass);
   const metal = new T.MeshStandardMaterial({ color: GOLD, roughness: 0.32, metalness: 0.55 }), solid = (geo, m, y = 0, flat) => { const q = new T.Mesh(geo, m); if (flat) q.rotation.x = Math.PI / 2; q.position.y = y; q.castShadow = q.receiveShadow = true; hub.add(q); return q; };
   solid(new T.TorusGeometry(R + 0.2, 0.42, 12, 140), metal, 0.05, true); solid(new T.TorusGeometry(R * 0.2, 0.16, 8, 80), metal, 0.02, true);

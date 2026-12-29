@@ -5,6 +5,7 @@ import { U, asKit, paint } from './decor.js';
 import { word } from './chiefs.js';
 import { rock, spike, crystal, DEN, STONE } from './den.js';
 import { employee, duck, sleeper } from './people.js';
+import { matter } from './look.js';
 import { WORLD } from '../../src/shared.js';
 import { DISC } from '../../src/maps.js';
 import { THING, DUTY } from '../../src/fight-kit.js';
@@ -26,6 +27,10 @@ const ground = () => paint(2048, 2048, g => {
   // Traces de griffes et lueur des cristaux au pied de la paroi.
   for (const [a, r, t] of [[2.2, 0.62, 0.5], [4.4, 0.74, 1.9], [0.35, 0.7, 2.6]]) { g.save(); g.translate(Math.cos(a) * r * R * S, Math.sin(a) * r * R * S); g.rotate(t); g.strokeStyle = '#2f2440b0'; for (let j = -1; j < 3; j++) { g.lineWidth = 7; g.beginPath(); g.moveTo(-55, j * 19); g.quadraticCurveTo(0, j * 19 - 14, 58, j * 19 + 5); g.stroke(); } g.restore(); }
   for (let i = 0; i < 15; i++) { const a = i * TAU / 15 + 0.2, q = g.createRadialGradient(0, 0, 0, 0, 0, 130); q.addColorStop(0, ['#b98cff66', '#6fe3ff55', '#ffb95a55'][i % 3]); q.addColorStop(1, '#0000'); g.save(); g.translate(Math.cos(a) * R * S * 0.985, Math.sin(a) * R * S * 0.985); g.fillStyle = q; g.fillRect(-130, -130, 260, 260); g.restore(); }
+  // Mousse, flaques sombres et cailloux au pied des parois, ombre sous les piliers.
+  for (let i = 0; i < 64; i++) { const a = rnd() * TAU, r = (0.8 + rnd() * 0.2) * R * S, w = 20 + rnd() * 46, x = Math.cos(a) * r, y = Math.sin(a) * r, q = g.createRadialGradient(x, y, 0, x, y, w); q.addColorStop(0, '#4d665264'); q.addColorStop(1, '#4d665200'); g.fillStyle = q; g.fillRect(x - w, y - w, w * 2, w * 2); for (let j = 0; j < 60; j++) { const d = Math.sqrt(rnd()) * w, b = rnd() * TAU; g.fillStyle = ['#5f7a6480', '#86a07870', '#3f574880'][j % 3]; g.beginPath(); g.arc(x + Math.cos(b) * d, y + Math.sin(b) * d * 0.8, 1.2 + rnd() * 3.4, 0, TAU); g.fill(); } }
+  for (let i = 0; i < 130; i++) { const a = rnd() * TAU, r = (0.35 + rnd() * 0.65) * R * S, x = Math.cos(a) * r, y = Math.sin(a) * r, w = 3 + rnd() * 7; g.fillStyle = '#1d152a70'; g.beginPath(); g.ellipse(x + 2, y + w * 0.5, w * 1.15, w * 0.7, 0, 0, TAU); g.fill(); g.fillStyle = ['#8d7f9c', '#a99bb8', '#75678a'][i % 3]; g.beginPath(); g.ellipse(x, y, w, w * 0.72, rnd() * 3, 0, TAU); g.fill(); g.fillStyle = '#e6dcf030'; g.beginPath(); g.ellipse(x - w * 0.25, y - w * 0.25, w * 0.45, w * 0.25, 0, 0, TAU); g.fill(); }
+  for (const p of PILLARS) { const x = (p.x / U - HUB.x) * S, y = (p.y / U - HUB.z) * S, q = g.createRadialGradient(x, y, 40, x, y, 118); q.addColorStop(0, '#0d0818cc'); q.addColorStop(1, '#0d081800'); g.fillStyle = q; g.fillRect(x - 120, y - 120, 240, 240); }
   const day = g.createRadialGradient(0, 0, 0, 0, 0, 210); day.addColorStop(0, '#ffe9b48c'); day.addColorStop(1, '#ffe9b400'); g.save(); g.translate(Math.cos(GATE) * R * S * 0.92, Math.sin(GATE) * R * S * 0.92); g.fillStyle = day; g.fillRect(-210, -210, 420, 420); g.restore();
 });
 
@@ -41,7 +46,7 @@ export const PLUG = [[-1.3, 0.2, 1.05], [1.2, 0.1, 1.1], [0, 0.6, 1.2], [-0.6, -
 
 export function buildCavern() {
   seed = 3; const group = new T.Group(), hub = new T.Group(), k = new Kit(), plug = new Kit(); group.add(hub); hub.position.set(HUB.x, 0, HUB.z);
-  const floor = new T.Mesh(new T.PlaneGeometry(42, 42).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: ground(), roughness: 0.85 })); floor.receiveShadow = true; hub.add(floor);
+  const floor = new T.Mesh(new T.PlaneGeometry(42, 42).rotateX(-Math.PI / 2), matter(new T.MeshStandardMaterial({ map: ground(), roughness: 0.85 }), 'concrete')); floor.receiveShadow = true; hub.add(floor);
   const deep = new T.Mesh(new T.PlaneGeometry(220, 220).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#17111f' })); deep.position.y = -0.4; hub.add(deep);
   // La paroi : basse devant la caméra, de plus en plus haute au fond.
   for (let ringNo = 0; ringNo < 4; ringNo++) for (let i = 0, n = 50 + ringNo * 6; i < n; i++) {
@@ -50,6 +55,8 @@ export function buildCavern() {
     if (ringNo === 1 && i % 4 === 1) spike(k, Math.cos(a) * r, high, Math.sin(a) * r, 0.55, 1.2 + back * 2.6, STONE[i % 4]);
   }
   for (let i = 0; i < 15; i++) { const a = i * TAU / 15 + 0.2; if (off(a, GATE) > 0.2) crystal(k, Math.cos(a) * (R + 0.35), 0, Math.sin(a) * (R + 0.35), 0.8 + i % 3 * 0.22, i); }
+  // Champignons luisants par bouquets, contre la paroi.
+  for (let i = 0; i < 22; i++) { const a = i * TAU / 22 + 0.07; if (off(a, GATE) < 0.22) continue; for (let j = 0; j < 4; j++) { const s = 0.5 + (i * 3 + j * 5) % 7 / 9, r = R + 0.18 + j % 2 * 0.26, b = a + (j - 1.5) * 0.018, x = Math.cos(b) * r, z = Math.sin(b) * r, c = i % 2 ? '#7fe9d8' : '#d79bff'; k.tube(0.045 * s, 0.07 * s, 0.42 * s, '#e9e0d2', x, 0.2 * s, z).ball(0.17 * s, c, x, 0.42 * s, z, { scale: [1, 0.62, 1], glow: true }); } }
   for (const [i, q] of PILLARS.entries()) k.at(q.x / U - HUB.x, 0, q.y / U - HUB.z, p => pillar(p, i));
   // L'entrée, au fond à droite, et la lumière du dehors.
   k.at(Math.cos(GATE) * (R + 2.2), 0, Math.sin(GATE) * (R + 2.2), q => {

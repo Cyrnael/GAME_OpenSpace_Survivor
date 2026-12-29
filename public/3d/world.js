@@ -40,6 +40,8 @@ import { BEAR } from '../../src/fights-caverne.js';
 import { SEATS } from '../../src/story.js';
 import { buildFreezer, coldTale } from './story-cold.js';
 import { HORDE, DUCK_SIZE, MAN_SIZE } from '../../src/story-depot.js';
+import { matter, setLook, sunlight, outline, halo, SHINY } from './look.js';
+import { particles } from './particles.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
 // Nombre maximal d'exemplaires affichés de chaque objet.
@@ -63,27 +65,35 @@ export function createWorld(canvas, ground) {
   const sky = new T.HemisphereLight('#cfe0ff', '#8a6a5a', 0.8), sun = new T.DirectionalLight('#ffe2b4', 3); scene.add(sky, sun, sun.target);
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: -30, far: 80 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035;
   const flashes = [0, 1].map(() => { const l = new T.PointLight('#ff9a3c', 0, 13, 1.7); scene.add(l); return l; });
-  const solid = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.58 }), ghostly = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, transparent: true, opacity: 0.5, emissive: '#3b6cff', emissiveIntensity: 0.35 }), glow = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const solid = matter(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.58 }), 'figure'), ghostly = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, transparent: true, opacity: 0.5, emissive: '#3b6cff', emissiveIntensity: 0.35 }), glow = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 
+  const options = { outline: false, light: false }; let shining; // réglages facultatifs, voir setOptions
+  const FX = particles(scene);
   // N'envoie à la carte graphique que les exemplaires affichés.
   const send = (m, n) => { for (const [a, size] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * size); } };
   // --- Lots : une seule commande d'affichage pour tous les exemplaires d'une même pièce.
   class Batch {
-    constructor(kit, cap, into = scene, skin = solid) {
-      this.cap = cap; this.n = 0; this.meshes = [];
+    constructor(kit, cap, into = scene, skin = solid, figure = false) {
+      this.inked = figure && into === scene && skin === solid; this.cap = cap; this.n = 0; this.meshes = [];
       for (const part of ['solid', 'glow']) {
         const geo = kit.build(part); if (!geo) continue;
         const m = new T.InstancedMesh(geo, part === 'solid' ? skin : glow, cap); m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = part === 'solid' && skin === solid;
-        m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.setColorAt(0, WHITE); m.instanceColor.setUsage(T.DynamicDrawUsage); into.add(m); this.meshes.push(m);
+        m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.setColorAt(0, WHITE); m.instanceColor.setUsage(T.DynamicDrawUsage); into.add(m); this.meshes.push(m); if (part === 'glow') m.layers.enable(SHINY);
       }
     }
     put(matrix, tint = WHITE) { if (this.n >= this.cap) return; for (const m of this.meshes) { m.setMatrixAt(this.n, matrix); m.setColorAt(this.n, tint); } this.n++; }
     // Position, rotation (ordre YXZ) et taille ; s peut être un nombre ou un vecteur.
     at(x, y, z, rx, ry, rz, s, tint) { this.put(m1.compose(v1.set(x, y, z), q1.setFromEuler(e1.set(rx, ry, rz, 'YXZ')), typeof s === 'number' ? v2.setScalar(s) : s), tint); }
-    end() { for (const m of this.meshes) { m.count = this.n; m.visible = this.n > 0; if (this.n) { send(m, this.n); m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } this.n = 0; }
+    end() {
+      // Contour facultatif, fabriqué la première fois qu'il sert.
+      if (this.inked && options.outline && this.n && !this.line) { const m = this.meshes.find(m => m.material === solid); if (m) { this.line = outline(m, this.cap < 8 ? 0.01 : 0.026); scene.add(this.line); } else this.inked = false; }
+      if (this.line) { this.line.count = this.n; this.line.visible = options.outline && this.n > 0; }
+      for (const m of this.meshes) { m.count = this.n; m.visible = this.n > 0; if (this.n) { send(m, this.n); m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
+      this.n = 0;
+    }
   }
   class Crowd { // un personnage articulé, en plusieurs exemplaires
-    constructor(fig, cap, into, skin) { this.bones = Object.keys(JOINTS).filter(k => fig[k]).map(k => ({ name: k, joint: (fig.joints ?? JOINTS)[k], batch: new Batch(fig[k], cap, into, skin) })); }
+    constructor(fig, cap, into, skin) { this.bones = Object.keys(JOINTS).filter(k => fig[k]).map(k => ({ name: k, joint: (fig.joints ?? JOINTS)[k], batch: new Batch(fig[k], cap, into, skin, true) })); }
     put(x, y, z, yaw, s, { walk = 0, arms, tint, lie = 0, tilt = 0, hand, sit } = {}) {
       root.compose(v1.set(x, y, z), q1.setFromEuler(e1.set(lie, yaw, tilt, 'YXZ')), v2.setScalar(s));
       const step = Math.sin(walk) * 0.55, bob = walk ? Math.abs(Math.cos(walk)) * 0.05 : 0;
@@ -133,11 +143,10 @@ export function createWorld(canvas, ground) {
   const heatMap = new T.CanvasTexture(heat); heatMap.colorSpace = T.SRGBColorSpace;
   const fire = new T.InstancedMesh(new T.IcosahedronGeometry(1, 2), new T.MeshMatcapMaterial({ matcap: heatMap, toneMapped: false }), 420); fire.frustumCulled = false; fire.setColorAt(0, WHITE); scene.add(fire);
   let fires = 0, booms = [];
-  const puff = (x, h, y, r, c) => { if (fires >= 420 || r <= 0) return; fire.setMatrixAt(fires, m1.compose(v1.set(x / U, h, y / U), q1.identity(), v2.setScalar(r))); fire.setColorAt(fires++, col.set(c)); };
+  const puff = (x, h, y, r, c) => { if (FX.puff(x, h, y, r, c) || fires >= 420 || r <= 0) return; fire.setMatrixAt(fires, m1.compose(v1.set(x / U, h, y / U), q1.identity(), v2.setScalar(r))); fire.setColorAt(fires++, col.set(c)); };
 
   // Vapeur blanche : la tasse du vrai Samuel, ou celle qu'il laisse en partant.
-  const steam = new T.InstancedMesh(new T.IcosahedronGeometry(1, 2), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }), 24); steam.frustumCulled = false; scene.add(steam); let steams = 0;
-  const wisps = (x, y, h, tall, r, now) => { for (let j = 0; j < 8 && steams < 24; j++) { const f = (now / 1700 + j / 8) % 1; steam.setMatrixAt(steams++, m1.compose(v1.set((x + Math.sin(j * 4 + now / 280) * 9 * f) / U, h + f * tall, y / U), q1.identity(), v2.setScalar(r * Math.sin(Math.sqrt(f) * Math.PI) + 0.02))); } };
+  const wisps = (x, y, h, tall, r, now) => { for (let j = 0; j < 8; j++) { const f = (now / 1700 + j / 8) % 1; FX.smoke.put(x + Math.sin(j * 4 + now / 280) * 9 * f, h + f * tall, y, r * 1.5 * Math.sin(Math.sqrt(f) * Math.PI) + 0.02, '#ffffff', 0.55, f * 0.3, 0, 0, j * 0.21); } };
 
   // --- Incendie : un tapis de braises animé, percé de la zone encore épargnée, et des flammes en volume.
   const blaze = new T.Mesh(new T.PlaneGeometry(WORLD.w / U, WORLD.h / U).rotateX(-Math.PI / 2).translate(WORLD.w / U / 2, 0.05, WORLD.h / U / 2), new T.ShaderMaterial({
@@ -186,8 +195,12 @@ export function createWorld(canvas, ground) {
   function setQuality(n) {
     level = n; const s = n === 2 ? 2048 : 1024; sun.castShadow = n > 0;
     if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; }
-    W = 0; // force un nouveau calcul de la taille
+    setLook({ grain: n > 0, sun: options.light && n > 0 }); W = 0; // force un nouveau calcul de la taille
   }
+  // Réglages facultatifs du joueur : contour des personnages (avec son reflet) et lumières (halos, soleil par les fenêtres).
+  function setOptions(o) { Object.assign(options, o); setLook({ rim: options.outline, sun: options.light && level > 0 }); }
+  // Un boss vaincu disparaît dans un nuage de poussière.
+  const dust = (x, y, r) => booms.push({ x, y, r, t: 0, dust: true });
   const renew = () => { W = 0; }; // surface d'affichage refaite à la prochaine image
   function resize(w, h, dpr) {
     // Nombre de points plafonné : un écran 4K ne doit pas demander quatre fois plus de travail.
@@ -275,10 +288,11 @@ export function createWorld(canvas, ground) {
     for (let j = 0; j < n; j++) { const u = (hashed(id, j) - 0.5) * 0.42, h = 1.02 + hashed(j, id) * 0.36, f = 0.31 + j * 0.006 + h * Math.sin(lie) * 0.9; item('label').at((x / U) + (Math.cos(yaw) * u + Math.sin(yaw) * f) * size, h * Math.cos(lie) * size, (y / U) + (Math.cos(yaw) * f - Math.sin(yaw) * u) * size, Math.PI / 2 + lie, yaw, (hashed(id + j, 5) - 0.5) * 1.3, 0.5 * size); }
   }
   const hashed = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233 + 3) * 43758.5; return v - Math.floor(v); };
-  // Zombies battus qui tombent, et éclats des coups : seulement dans la vue à la première personne.
+  // Zombies battus qui tombent, et éclats des coups.
   function fallen(s, view) {
-    for (const b of s.hits.bodies(s.now)) { if (!view.sees(b.x, b.y)) continue; const t = ZOMBIES[b.type], size = b.type === DUCK ? t.r / 12 : b.type === PALLET ? t.r / 17 : t.r / 14; horde(b.type, b.n, 0).put(b.x / U, b.h * size, b.y / U, b.yaw, size, { walk: 0.01, arms: b.t < 0.5 ? 'up' : undefined, lie: b.lie + b.roll, tilt: b.tilt, tint: col.setRGB(...b.tint) }); if (b.look === 4 && b.t < 1.2) for (let j = 0; j < 3; j++) { const f = (s.now / 700 + j / 3) % 1; puff(b.x + Math.sin(j * 4 + b.at) * 12, 0.3 + f * 1.3, b.y + Math.cos(j * 4) * 12, 0.13 * Math.sin(f * Math.PI), '#4a464a'); } }
-    for (const p of s.hits.specks(s.now)) if (view.sees(p.x, p.y)) p.shape === 'puff' ? puff(p.x, p.h, p.y, p.r, p.color) : item('chunk').at(p.x / U, p.h, p.y / U, p.spin, p.spin * 0.7, 0, p.r, col.set(p.color));
+    const near = view.sees ?? ((x, y) => Math.abs(x - view.x) < view.vw * 0.75 + 80 && Math.abs(y - view.y) < view.vh * 1.1), style = s.map === SERVERS ? 0 : s.map;
+    for (const b of s.hits.bodies(s.now)) { if (!near(b.x, b.y)) continue; const t = ZOMBIES[b.type], size = b.type === DUCK || b.type === GIANT ? t.r / 12 : b.type === PALLET ? t.r / 17 : t.r / 14; if (b.t < 1.3) FX.stain.put(b.x, b.y, 30 * size, 0.55 * Math.min(1, (1.3 - b.t) * 3)); horde(b.type, b.n, style).put(b.x / U, b.h * size, b.y / U, b.yaw, size, { walk: 0.01, arms: b.t < 0.5 ? 'up' : undefined, lie: b.lie + b.roll, tilt: b.tilt, tint: col.setRGB(...b.tint) }); if (b.look === 4 && b.t < 1.2) for (let j = 0; j < 3; j++) { const f = (s.now / 700 + j / 3) % 1; puff(b.x + Math.sin(j * 4 + b.at) * 12, 0.3 + f * 1.3, b.y + Math.cos(j * 4) * 12, 0.13 * Math.sin(f * Math.PI), '#4a464a'); } }
+    for (const p of s.hits.specks(s.now)) if (near(p.x, p.y)) p.shape === 'puff' ? puff(p.x, p.h, p.y, p.r, p.color) : item('chunk').at(p.x / U, p.h, p.y / U, p.spin, p.spin * 0.7, 0, p.r, col.set(p.color));
   }
   // Ce qui distingue chaque combat : café fumant du vrai Samuel, bouclier et liens de Cryptophe, lueur des fantômes.
   const bubble = new T.Mesh(new T.SphereGeometry(1, 28, 18), new T.MeshBasicMaterial({ color: '#b06cf0', transparent: true, opacity: 0.26, depthWrite: false, toneMapped: false })); bubble.visible = false; scene.add(bubble);
@@ -314,10 +328,11 @@ export function createWorld(canvas, ground) {
       mark('disc', x, y, HOURS.r, c, t ? 0.4 : 0.2, 0.03); if (t) mark('disc', x, y, HOURS.r * left, c, 0.45, 0.035); mark('ring', x, y, HOURS.r, '#ffffff', t ? 0.95 : 0.5, 0.04); mark('dash', x, y, HOURS.r + (t ? 14 + Math.sin(now / 130) * 5 : 12), c, 1, 0.04, now / 1200); if (t) light(0, x, y, c, 18);
     });
   }
-  const pets = new Map();
+  const pets = new Map(), wounds = new Map(); // wounds : dernier coup reçu et chute de chaque joueur
   function people(s) {
     const { b, a, now, dt, at, me, mine, roster, dir, orbit } = s, out = [];
     for (const p of b.p) {
+      const w = wounds.get(p[0]) ?? { hp: p[3], at: -1e9, down: -1e9, up: !!p[4] }; if (w.hp - p[3] >= 2 && now - w.at > 450) w.at = now; if (w.up && !p[4]) w.down = now; w.hp = p[3]; w.up = !!p[4]; wounds.set(p[0], w); const ouch = Math.max(0, 1 - (now - w.at) / 260);
       let [x, y] = at(a.P, p); if (p[0] === me && mine?.alive) ({ x, y } = mine);
       const r = roster.get(p[0]), color = r?.color ?? '#999999', job = r?.job ?? 0, old = a.P.get(p[0]);
       const dx = p[0] === me ? dir.x : old ? p[1] - old[1] : 0, dy = p[0] === me ? dir.y : old ? p[2] - old[2] : 0, moving = Math.hypot(dx, dy) > 0.01, armed = !!p[9][UP.gun];
@@ -326,10 +341,10 @@ export function createWorld(canvas, ground) {
       if (p[10] === -1) { item('tomb').at(X, 0, Z, 0, 0.15, 0, 1); mark('thick', x, y, 26, color, 0.9); continue; }
       const kind = crowd('p' + job + color, () => employee(job, color), 8);
       if (!p[4] && hidden) continue;
-      if (!p[4]) { kind.put(X, 0.32, Z + 0.5, yaw, 1.12, { lie: -1.5, tint: col.set('#b9c0cc') }); mark('disc', x, y, 44, '#ff4a3a', 0.16 + Math.sin(now / 200) * 0.06); continue; }
+      if (!p[4]) { const fall = Math.min(1, (now - w.down) / 420) ** 2; kind.put(X, 0.32 * fall + Math.sin(fall * Math.PI) * 0.25, Z + 0.5 * fall, yaw, 1.12, { lie: -1.5 * fall, arms: fall < 1 ? 'up' : undefined, tint: col.set('#b9c0cc') }); mark('disc', x, y, 44, '#ff4a3a', 0.16 + Math.sin(now / 200) * 0.06); continue; }
       if (duels.person(p, x, y, now)) continue;
       const sat = p[13] === 2;
-      if (!hidden) kind.put(X, sat ? 0.42 : 0, Z, yaw, 1.12, { walk: moving && !sat ? now / 75 : 0, arms: armed ? 'aim' : null, hand: armed ? guns : null });
+      if (!hidden) kind.put(X, sat ? 0.42 : 0, Z, yaw, 1.12, { walk: moving && !sat ? now / 75 : 0, arms: armed ? 'aim' : null, hand: armed ? guns : null, lie: -0.3 * ouch * ouch, tilt: Math.sin(now / 28) * 0.07 * ouch, tint: ouch ? col.setRGB(1 + ouch * 1.2, 1 - ouch * 0.35, 1 - ouch * 0.4) : WHITE });
       if (!hidden) mark('thick', x, y, 25, color, 0.95, 0.035);
       if (p[13] === 3) item('film').at(X, 0, Z, 0, now / 900, 0, 1.12);
       if (p[14]) { // le Canard en plastique doré trottine derrière son joueur
@@ -442,7 +457,7 @@ export function createWorld(canvas, ground) {
     }
     for (const q of rings) {
       const f = 1 - q.life / 0.35;
-      if (q.danger === 2 && !q.seen) { q.seen = true; if (booms.length < 14) booms.push({ x: q.x, y: q.y, r: q.r, t: 0 }); }
+      if (q.danger === 2 && !q.seen) { q.seen = true; if (booms.length < 14) { booms.push({ x: q.x, y: q.y, r: q.r, t: 0 }); FX.scar(q.x, q.y, q.r); } }
       if (q.danger === 3) { mark('disc', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ff9a30', (1 - f) * 0.4, 0.1, 0, null, true); mark('ring', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ffe2a8', 1 - f, 0.12); for (let j = 0; j < 6; j++) { const t = j * 1.05 + q.x, d = q.r * f * 0.9; item('label').at((q.x + Math.cos(t) * d) / U, 0.6 + f * (1 - f) * 4, (q.y + Math.sin(t) * d) / U, t + f * 9, t, 0, 0.7); } }
       if (q.danger === 4) { for (const w of [1, 0.78, 0.56]) mark('thick', q.x, q.y, q.r * f * w, '#ffe14d', (1 - f) * w, 0.12); mark('disc', q.x, q.y, q.r * f, '#ffe14d', (1 - f) * 0.3, 0.1, 0, null, true); light(0, q.x, q.y, '#ffd23f', 60 * (1 - f)); }
       if (q.danger === 5) { mark('thick', q.x, q.y, q.r * (1 + f * 0.5), '#ffffff', 1 - f, 0.12); mark('disc', q.x, q.y, q.r, '#6fb0ff', (1 - f) * 0.6, 0.1, 0, null, true); }
@@ -451,10 +466,10 @@ export function createWorld(canvas, ground) {
       if (q.danger === 8) { for (const w of [1, 0.86, 0.72]) mark('thin', q.x, q.y, q.r * f * w, '#e6efff', (1 - f) * w, 0.14); mark('disc', q.x, q.y, q.r * f, '#7fa4ff', (1 - f) * 0.45, 0.1, 0, null, true); }
       if (q.danger < 2) { mark('thick', q.x, q.y, q.r * (0.4 + 0.6 * f), q.danger ? '#ff4a30' : '#ff3d6a', 1 - f, 0.08); mark('disc', q.x, q.y, q.r * (0.4 + 0.6 * f), q.danger ? '#ff6a30' : '#ff6a90', (1 - f) * 0.35, 0.07); }
     }
-    booms = booms.filter(o => (o.t += dt / 0.55) < 1);
+    booms = booms.filter(o => (o.t += dt / (o.dust ? 0.9 : 0.75)) < 1);
     for (const o of booms) {
-      const e = 1 - (1 - o.t) ** 3, R1 = o.r / U; light(0, o.x, o.y, '#ff8a2c', 70 * (1 - o.t)); mark('thick', o.x, o.y, o.r * (0.5 + e * 0.6), '#ffd28a', (1 - o.t) * 0.8, 0.08);
-      for (let j = 0; j < 20; j++) { const t = j * 2.4 + o.x, d = o.r * (0.12 + j % 6 * 0.14) * e, late = o.t > 0.5 + j % 4 * 0.08; puff(o.x + Math.cos(t) * d, 0.3 + e * (0.35 + j % 5 * 0.32), o.y + Math.sin(t) * d, R1 * (0.27 - j % 4 * 0.045) * Math.sin(Math.min(1, 0.25 + o.t * 1.1) * Math.PI) + 0.02, late ? ['#c86a3c', '#7d6a66', '#5d5050'][j % 3] : ['#ff7a20', '#ffab35', '#ffe27a'][j % 3]); }
+      FX.boom(o, [0.45, 0.7, 1][level] ?? 1); if (o.dust) continue;
+      const e = 1 - (1 - o.t) ** 3; light(0, o.x, o.y, '#ff8a2c', 70 * (1 - o.t) ** 1.5); mark('ring', o.x, o.y, o.r * (0.4 + e * 0.95), '#fff0cc', (1 - o.t) ** 1.5 * 0.9, 0.1);
       for (let j = 0; j < 7; j++) { const t = j * 0.9 + o.x, d = o.r * (0.2 + 1.1 * e); item('chunk').at((o.x + Math.cos(t) * d) / U, 0.3 + o.t * (1 - o.t) * 7, (o.y + Math.sin(t) * d) / U, t + o.t * 9, t, o.t * 6, 0.24 * (1 - o.t * 0.5)); }
     }
     for (const p of parts) { const t = 1 - p.life * 2; item('drop').at(p.x / U, 0.7 + t * (1 - t) * 3 - t * 0.55, p.y / U, 0, 0, 0, p.r / U * 1.7 * (1 - t * 0.6), col.set('#7ed04a')); }
@@ -466,7 +481,7 @@ export function createWorld(canvas, ground) {
   function light(i, x, y, color, power) { const l = flashes[i]; if (level < 1 || power < l.intensity) return; l.color.set(color); l.position.set(x / U, 2.4, y / U); l.intensity = power; }
 
   function draw(s) {
-    leave(); bubble.visible = false;
+    leave(); bubble.visible = false; step = s.dt; air = s.map === SERVERS ? 0.3 + 0.7 * power : night; sunlight(s.map === 0 ? night : 0);
     cam = s.fps ? eyes : top; resize(s.W, s.H, s.dpr); const view = s.fps ? lookFirst(s.eye, s.fps) : look(s.eye); let heads = [], team = [];
     for (let i = 0; i < MAPS.length; i++) if (i === s.map || maps[i]) mapAt(i).visible = i === s.map;
     if (s.ev?.[0] === EVENT.drill) burn(s.ev[2], s.ev[3], s.ev[4], s.ev[7], view, s.now); else if (s.ft?.[3]) burn(...s.ft[3], view, s.now, true); else blaze.visible = flames.visible = false;
@@ -483,19 +498,21 @@ export function createWorld(canvas, ground) {
       if (s.sv) sparks(s.sv[2], s.now, { mark, beam, light }, s.eye);
     }
     if (s.b) { s.view = view; devices(s); items(s); bubble.visible = false; if (s.ft?.[4]?.[2]) { const [, , , x, y] = s.ft[4]; item('cup').at(x / U, 0, y / U, 0, 0.4, 0, 1); mark('ring', x, y, 42 + Math.sin(s.now / 200) * 3, '#ffb36a', 0.8, 0.04); wisps(x, y, 0.9, 1.7, 0.24, s.now); }
-      if (s.ft?.[2]) meetingRoom(s.ft[2], s.now); if (s.ft?.[5]) desks(s.ft[5], s.me, s.now); team = people(s); if (s.cd) stage.draw({ cd: s.cd, now: s.now, view, wind: s.ft?.[6]?.[1], players: team.filter(o => o.p[4] && o.p[17] >= 0).map(o => ({ x: o.x, y: o.y, frozen: true, crack: o.p[17] > 0 })) }); heads = zombies(s, view); if (s.hits && s.fps) fallen(s, view); if (s.ft?.[7]?.length) { const boss = heads.find(h => h.type >= FIRST_BOSS); duels.things(s.ft[7], boss, s.now, s.fps && s.eye); if (s.map === CAVE) cavern.things(s.ft[7], boss, s.now); } duels.duties(s.ft?.[8], team, s.now); cavern.duties(s.ft?.[8], team, s.now); effects(s); if (level === 0) { for (const t of team) mark('disc', t.x, t.y + 4, 22, '#05081a', 0.35, 0.02); for (const h of heads.slice(0, 120)) mark('disc', h.x, h.y + 4, 18 * h.size, '#05081a', 0.3, 0.02); } }
+      if (s.ft?.[2]) meetingRoom(s.ft[2], s.now); if (s.ft?.[5]) desks(s.ft[5], s.me, s.now); team = people(s); if (s.cd) stage.draw({ cd: s.cd, now: s.now, view, wind: s.ft?.[6]?.[1], players: team.filter(o => o.p[4] && o.p[17] >= 0).map(o => ({ x: o.x, y: o.y, frozen: true, crack: o.p[17] > 0 })) }); heads = zombies(s, view); if (s.hits) fallen(s, view); if (s.ft?.[7]?.length) { const boss = heads.find(h => h.type >= FIRST_BOSS); duels.things(s.ft[7], boss, s.now, s.fps && s.eye); if (s.map === CAVE) cavern.things(s.ft[7], boss, s.now); } duels.duties(s.ft?.[8], team, s.now); cavern.duties(s.ft?.[8], team, s.now); effects(s); const deep = level ? 0.62 : 0.8; for (const t of team) if (t.p[0] !== s.fps?.hide) FX.stain.put(t.x, t.y + 2, t.p[4] ? 27 : 36, deep); for (const h of heads) FX.stain.put(h.x, h.y + 2, h.type === GIANT || h.type === PALLET ? ZOMBIES[h.type].r * 1.5 : 23 * h.size, deep); }
     if (yaws.size > 900) yaws.clear();
     if (s.fps) hold(s, s.fps);
     if (s.sv?.[0] === 2) for (const [i, t] of team.entries()) if (t.p[4] && t.p[0] !== s.fps?.hide && cones[i]) { const m = cones[i], a = t.p[5]; m.visible = true; m.position.set(t.x / U + Math.cos(a) * 0.5, 1.35, t.y / U + Math.sin(a) * 0.5); m.rotation.y = Math.PI / 2 - a; mark('disc', t.x + Math.cos(a) * 150, t.y + Math.sin(a) * 150, 70, '#ffe9bf', 0.07, 0.03, 0, null, true); }
     flush();
-    R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
+    R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show();
     return { team, heads, view };
   }
+  let step = 0, air = 1; // temps écoulé et clarté, pour les fumées
+  const show = () => { R.render(scene, cam); if (options.light && level > 0 && cam === top) (shining ??= halo(R))(scene, cam); };
   function flush() {
     for (const c of made.values()) c.end(); for (const p of Object.values(props)) p.end(); guns.end(); arm.end(); hand.end(); flashlight.end(); stage.end();
     for (const [k, pool] of [plain, printed].entries()) for (let i = taken[k]; i < pool.length; i++) pool[i].visible = false;
     for (const r of [cores, halos]) { r.m.count = r.n; r.m.visible = r.n > 0; if (r.n) send(r.m, r.n); r.m.instanceMatrix.needsUpdate = r.m.instanceColor.needsUpdate = true; r.n = 0; }
-    steam.count = steams; steam.visible = steams > 0; steam.instanceMatrix.needsUpdate = true; steams = 0;
+    FX.end(step, air);
     fire.count = fires; fire.visible = fires > 0; if (fires) send(fire, fires); fire.instanceMatrix.needsUpdate = fire.instanceColor.needsUpdate = true; fires = 0;
   }
 
@@ -510,10 +527,10 @@ export function createWorld(canvas, ground) {
     cam.position.set(FAR + cx * 0.8 + jolt, cy + wide * tip, cz + wide * Math.sqrt(1 - tip * tip)); cam.lookAt(FAR + cx + jolt, cy, cz); cam.updateMatrixWorld();
     sun.target.position.set(FAR, 0, 0); sun.position.copy(sun.target.position).add(SUN); sun.color.set(tale.key === 'cold' ? '#e6f1ff' : '#ffe2b4'); sun.intensity = 2.6; sky.intensity = 0.85; scene.environmentIntensity = 0.34;
     const head = (x, y, z) => { v1.set(FAR + x, y, z).project(cam); return [(v1.x + 1) * W / 2, (1 - v1.y) * H / 2]; };
-    if (arena) { const heads = arenaTale(o, t, team, { office: mapAt(0), dial: mapAt(ARENA), set: room }, { crowd, chief, item, mark, puff, beam, light, head, FAR, U }); if (o.place === 'dial') sky.color.set('#d8ccff'); flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam); sky.color.set('#cfe0ff'); return { state: o, heads }; }
-    if (tale.key === 'cave') { sky.color.set('#c9b3ff'); sun.color.set('#ffd2a0'); sun.intensity = 2.1; const heads = cavernTale(o, t, team, mapAt(CAVE), { crowd, chief, item, mark, puff, beam, light, head, FAR, U }); flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam); sky.color.set('#cfe0ff'); return { state: o, heads }; }
+    if (arena) { const heads = arenaTale(o, t, team, { office: mapAt(0), dial: mapAt(ARENA), set: room }, { crowd, chief, item, mark, puff, beam, light, head, FAR, U }); if (o.place === 'dial') sky.color.set('#d8ccff'); flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show(); sky.color.set('#cfe0ff'); return { state: o, heads }; }
+    if (tale.key === 'cave') { sky.color.set('#c9b3ff'); sun.color.set('#ffd2a0'); sun.intensity = 2.1; const heads = cavernTale(o, t, team, mapAt(CAVE), { crowd, chief, item, mark, puff, beam, light, head, FAR, U }); flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show(); sky.color.set('#cfe0ff'); return { state: o, heads }; }
     if (tale.key === 'depot') return { state: o, heads: depot(o, t, team, room, head) };
-    if (tale.key === 'cold') { const heads = coldTale(o, t, team, room, { crowd, horde, item, mark, puff, beam, light, stage, head, FAR, U }); flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam); return { state: o, heads }; }
+    if (tale.key === 'cold') { const heads = coldTale(o, t, team, room, { crowd, horde, item, mark, puff, beam, light, stage, head, FAR, U }); flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show(); return { state: o, heads }; }
     team.forEach(({ job, color }, i) => { const [x, z, yaw] = SEATS[i], up = o.scare; crowd('p' + job + color, () => employee(job, color), 8).put(FAR + x, 0.2 + up * (0.25 + Math.abs(Math.sin(t * 9 + i)) * 0.3), z + (z < 0 ? -0.35 : 0.35) * up, yaw + Math.sin(t * 0.8 + i * 2) * 0.14 * (1 - up), 1.12, { sit: up < 0.3, arms: up > 0.3 ? 'up' : null, tilt: Math.sin(t * 1.3 + i * 1.7) * 0.02 }); });
     const { bruno: c, baker: k } = o;
     if (c.seen) (o.zombie ? chief(0) : crowd('bruno', bruno, 1)).put(FAR + c.x, 0, c.z, c.yaw, c.size, { walk: c.walk, arms: c.arms, tint: o.shake ? col.set('#ffffff').lerp(new T.Color('#7be05a'), o.shake * (0.5 + 0.5 * Math.sin(t * 22))) : WHITE });
@@ -524,7 +541,7 @@ export function createWorld(canvas, ground) {
     }
     if (o.shake || o.burst !== null) { const p = o.burst ?? o.shake; for (let j = 0; j < 16; j++) { const q = j * 2.4 + t * (o.burst === null ? 5 : 1), r = o.burst === null ? 1.1 - (t * 1.6 + j / 16) % 1 * 0.5 : 0.5 + p * 3; puff((FAR + c.x + Math.cos(q) * r) * U, 0.3 + (j % 5) * 0.45 + p * 0.5, (c.z + Math.sin(q) * r) * U, 0.2 * (o.burst === null ? o.shake : 1 - p), ['#8be04a', '#c8f56a', '#4fae3a'][j % 3]); } light(0, (FAR + c.x) * U, (c.z + 1) * U, '#8cff4a', 30 * (o.burst === null ? o.shake : 1 - p)); }
     if (o.burst !== null) { mark('thick', (FAR + c.x) * U, c.z * U, 40 + o.burst * 190, '#d8ff8a', 1 - o.burst, 0.08); for (let j = 0; j < 10; j++) item('chunk').at(FAR + c.x + Math.cos(j) * o.burst * 3, 1 + o.burst * (1 - o.burst) * 6, c.z + Math.sin(j) * o.burst * 3, j + o.burst * 9, j, 0, 0.16); }
-    flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
+    flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show();
     return { state: o, heads: { bruno: head(c.x, o.zombie ? 3.9 : 2.75, c.z), baker: head(k.x, 2.75, k.z) } };
   }
   // Salle des serveurs : la scène se joue dans la vraie carte, par les yeux du premier joueur.
@@ -538,7 +555,7 @@ export function createWorld(canvas, ground) {
     if (t > 18.6) { // la lampe, tenue à la main
       const up = Math.min(1, (t - 18.6) * 2.5), bob = Math.sin(o.walk) * 0.012; m1.compose(v1.set(0.2, -0.36 + 0.18 * up + bob, -0.42), q1.setFromEuler(e1.set(0.06, Math.PI + 0.08, 0, 'YXZ')), v2.setScalar(0.42)).premultiply(cam.matrixWorld); flashlight.put(m1); arm.put(m1, col.set(team[0].color));
     }
-    flush(); power = 1; R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam); sky.color.set('#cfe0ff'); return { state: o, heads };
+    flush(); power = 1; R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show(); sky.color.set('#cfe0ff'); return { state: o, heads };
   }
   function depot(o, t, team, room, head) {
     room.userData.open(o.door); const at = (x, y, z) => [(FAR + x) * U, y, z * U];
@@ -551,7 +568,7 @@ export function createWorld(canvas, ground) {
     if (!o.inside) for (let i = 0; i < (team.length > 4 ? 2 : 1); i++) (props['car' + i] ??= new Batch(carKit(['#4d8fe0', '#d6424e'][i]), 1)).at(FAR + o.car.x - i * 7.4, o.car.walk ? Math.abs(Math.sin(t * 15)) * 0.03 : 0, o.car.z, 0, o.car.yaw, 0, 1.6);
     team.forEach(({ job, color }, i) => { const c = o.crew(i); if (c.seen) crowd('p' + job + color, () => employee(job, color), 8).put(FAR + c.x, o.scare * Math.abs(Math.sin(t * 9 + i)) * 0.25, c.z + o.scare * 0.3, c.yaw, 1.12, { walk: c.walk, arms: o.scare ? 'up' : null }); });
     if (o.horde !== null) for (const [i, z] of HORDE.entries()) horde(z.type, z.n, 1).put(FAR + z.x, 0, z.z + o.horde, Math.sin(t + i) * 0.12, z.type === 2 ? 1.6 : 1.1, { arms: 'zombie', walk: o.horde ? t * 7 + i : 0.01, tilt: Math.sin(t * 3 + i) * 0.05 });
-    flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
+    flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show();
     const first = o.crew(0); return { duck: head(o.duck.x, o.duck.y + 0.9, o.duck.z), worker: head(o.worker.x, 2.75, o.worker.z), team: first.seen ? head(first.x, 2.75, first.z) : head(o.car.x, 2.7, o.car.z) };
   }
   const plainAir = () => { scene.fog = null; torch.visible = false; for (const c of cones) c.visible = false; };
@@ -588,11 +605,11 @@ export function createWorld(canvas, ground) {
     for (let n = 0; n < BOSSES.length; n++) chief(n).put(30, -40, 20, 0, 1); horde(BONE, 1).put(30, -40, 20, 0, 1);
     for (const [name, cap] of Object.entries(CAPS)) item(name, cap).at(30, -40, 20, 0, 0, 0, 1);
     beam(1200, -40, 800, 1210, -40, 800, 0.1, '#fff'); puff(1200, -40, 800, 0.1, '#fff'); used = 0; taken = [0, 0]; mark('disc', 1200, 800, 1, '#fff', 0.5, -40); mark('square', 1200, 800, 1, '#fff', 0.5, -40, 0, meet);
-    resize(innerWidth, innerHeight, 1); look({ x: 1200, y: 800 }); flush(); R.render(scene, cam);
+    resize(innerWidth, innerHeight, 1); look({ x: 1200, y: 800 }); flush(); show();
   }
   // Conseil de départ d'après la carte graphique : logicielle, intégrée ou dédiée.
   const gl = R.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   const advice = /swiftshader|llvmpipe|basic render|software/i.test(card) ? -1 : /intel|radeon\(tm\) graphics|vega|mali|adreno|powervr/i.test(card) && !/arc/i.test(card) ? 1 : 2;
   if (advice >= 0) warm();
-  return { advice, renew, intro, card, warm, draw, project, spot, resize, setQuality, shoot, hero, foe, thumb, get unit() { return unit; }, get level() { return level; }, info: R.info, renderer: R };
+  return { advice, renew, setOptions, dust, intro, card, warm, draw, project, spot, resize, setQuality, shoot, hero, foe, thumb, get unit() { return unit; }, get level() { return level; }, info: R.info, renderer: R };
 }

@@ -142,7 +142,15 @@
   <select id="image" aria-label="Qualité de l'image" title="Qualité de l'image">
     <option value="auto">Image auto</option><option value="belle">3D belle</option><option value="legere">3D légère</option><option value="mini">3D mini</option><option value="2d">2D</option>
   </select>
+  <button id="looks" type="button" aria-label="Options d'image" title="Options d'image" aria-expanded="false" aria-controls="options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+  <div id="options" role="group" aria-label="Options d'image" hidden>
+    <label><input id="contour" type="checkbox"> Contour des personnages</label>
+    <label><input id="lumieres" type="checkbox"> Lumières</label>
+    <label><input id="ips" type="checkbox"> Images par seconde</label>
+    <p>Si le jeu saccade, décoche le contour et les lumières.</p>
+  </div>
 </div>
+<output id="rate" hidden></output>
 <script type="module" src="./client.js"></script>
 </body>
 </html>

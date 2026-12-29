@@ -29,7 +29,7 @@ import { guide } from '../src/guide.js';
 import { steer as lead, zone2d } from './signs2d.js';
 import { chief2d, duels2d, shotDuel2d, duties } from './duels2d.js';
 import { HELD, DUTY } from '../src/fight-kit.js';
-import { WIRE, OUTAGE, PATCH } from '../src/servers.js';
+import { WIRE, OUTAGE, PATCH, TOOLS } from '../src/servers.js';
 import { createAim, drawFps } from './fps.js';
 import { createImpacts } from './impacts.js';
 import { shooter, shooterTick, clearShooter } from './shooter.js';
@@ -85,11 +85,12 @@ function receive(m) {
   for (const [x, y, r, danger] of m.e) rings.push({ x, y, r, danger, life: 0.35 });
   const prev = snaps.at(-1);
   if (prev) for (const z of prev.z) if (!s.Z.has(z[0]) && m.phase === 'play' && z[3] !== BONE && z[3] !== COPY && z[3] !== GHOST && !(s.ft?.[4]?.[2] && z[3] >= FIRST_BOSS)) for (let n = z[3] >= FIRST_BOSS ? 8 : 1; n--;) splat(z[1], z[2], ZOMBIES[z[3]].r);
+  if (prev && m.phase === 'play' && !flat && !MAPS[map].fps) knocks(s, prev);
   listen(s, prev, me, MAPS[map].fps && !flat ? aim.yaw : null);
   snaps.push(s);
   if (snaps.length > 30) snaps.shift();
   if (m.sv && m.phase === 'play') feel(s, prev); else if (!$('shooter').hidden) shooter({});
-  if (m.phase !== phase || !prev) { if (m.phase === 'play' && MAPS[map].fps) { aim.reset(s.P.get(me)?.[5] || 0); hits.reset(); clearShooter(); announce(flat ? 'Vise avec la souris, garde le clic gauche appuyé pour tirer.' : 'Tourne-toi avec la souris, garde le clic gauche appuyé pour tirer.'); announce('Attention aux câbles : quand ils crépitent, écarte-toi !'); } phase = m.phase; setup = false; if (phase === 'play') { ranked = null; opened = false; } mine = null; if (phase === 'play') document.activeElement?.blur(); renderLobby(); }
+  if (m.phase !== phase || !prev) { if (!MAPS[map].fps) { hits.reset(); struck.clear(); } if (m.phase === 'play' && MAPS[map].fps) { aim.reset(s.P.get(me)?.[5] || 0); hits.reset(); clearShooter(); announce(flat ? 'Vise avec la souris, garde le clic gauche appuyé pour tirer.' : 'Tourne-toi avec la souris, garde le clic gauche appuyé pour tirer.'); announce('Attention aux câbles : quand ils crépitent, écarte-toi !'); } phase = m.phase; setup = false; if (phase === 'play') { ranked = null; opened = false; } mine = null; if (phase === 'play') document.activeElement?.blur(); renderLobby(); }
   const p = s.P.get(me);
   if (p) {
     if (lastHp - p[3] >= 8 && !calm.matches) shake = 1; // seulement pour les gros coups
@@ -524,6 +525,20 @@ const aim = createAim({
 $('mouse').oninput = e => aim.setSpeed(+e.target.value);
 // Ce que la dernière image du jeu change pour soi : recul de l'arme, zombie touché, coup reçu.
 const hits = createImpacts(() => calm.matches);
+// Vue du dessus : le serveur n'envoie pas les chocs, on les déduit de deux images du jeu. Un zombie touché recule, un zombie battu tombe, loin du joueur ou de l'explosion.
+const struck = new Map(), KNOCK = { hit: TOOLS.indexOf('pda'), cut: TOOLS.indexOf('note'), heavy: TOOLS.indexOf('roll'), blast: TOOLS.indexOf('parcel') };
+function knocks(s, prev) {
+  const at = performance.now(), blows = [], gentle = s.ft?.[4]?.[2];
+  for (const z of prev.z) {
+    const [id, x, y, type, hp, , n] = z, next = s.Z.get(id); if (next && next[4] >= hp || type === BONE || type === COPY || type === GHOST) continue;
+    if (type >= FIRST_BOSS) { if (!next && !gentle && world) world.dust(x, y, ZOMBIES[type].r * 2.2); continue; }
+    if (next && at - (struck.get(id) ?? -1e9) < 260) continue; struck.set(id, at);
+    const bang = s.e.find(q => q[3] === 2 && Math.hypot(q[0] - x, q[1] - y) < q[2] + 30); let from = bang && { x: bang[0], y: bang[1] };
+    if (!from) { let best = Infinity; for (const p of s.p) { const d = (p[1] - x) ** 2 + (p[2] - y) ** 2; if (p[4] && d < best) { best = d; from = { x: p[1], y: p[2] }; } } }
+    blows.push([id, x, y, from ? Math.atan2(y - from.y, x - from.x) : 0, bang ? KNOCK.blast : next ? KNOCK.hit : id % 3 ? KNOCK.cut : KNOCK.heavy, -1, 0, next ? 0 : 1, type, n ?? 0]);
+  }
+  hits.add(blows, at, me); hits.prune(s.Z); if (struck.size > 500) struck.clear();
+}
 function feel(s, prev) {
   { const at = performance.now(), load = s.sv[4].find(r => r[0] === me); hits.add(s.sv[5] ?? [], at, me); hits.prune(s.Z); shooter({ p: s.P.get(me), load: load?.[5], stuck: s.sv[3] > 0 ? load?.[1] ?? -1 : -1, blows: s.sv[5], names: id => roster.get(id), now: at, goldIcon }); }
   const row = q => q?.sv?.[4].find(r => r[0] === me), r = row(s), old = row(prev), now = performance.now(); if (!r || !old) return;
@@ -641,7 +656,7 @@ const floors = MAPS.map(m => paintFloor(m.obstacles, GROUND[m.key]));
 // auto : figurines 3D, allégées tout seul si l'ordinateur peine. flat : affichage 2D, aussi utilisé quand la 3D manque.
 let still = 0, frozen = ''; // image figée pendant les pauses, voir frame3d
 const DETAIL = { belle: 2, legere: 1, mini: 0 };
-let world = null, flat = true, quality = localStorage.getItem('image') ?? 'auto', autoLevel = +(localStorage.getItem('image-auto') ?? NaN), pace = 0, paceTime = 0, late = 0;
+let world = null, flat = true, quality = localStorage.getItem('image') ?? 'auto', autoLevel = +(localStorage.getItem('image-auto') ?? NaN), pace = 0, paceTime = 0, late = 0, extras = {};
 if (!['auto', '2d', ...Object.keys(DETAIL)].includes(quality)) quality = 'auto';
 function setImage(q) {
   frozen = ''; quality = q; pace = late = 0; paceTime = -1000; // la première seconde sert à tout charger
@@ -652,6 +667,7 @@ function setImage(q) {
   }
   if (q === 'auto' && world && Number.isNaN(autoLevel)) level = autoLevel = world.advice; // selon la carte graphique
   flat = level < 0; if (!flat) { world.setQuality(level); world.resize(innerWidth, innerHeight, devicePixelRatio || 1); }
+  setExtras();
   $('image').value = !world || (flat && q !== 'auto') ? '2d' : q; $('gl').hidden = flat;
 }
 function refreshImage() {
@@ -670,9 +686,26 @@ function watchPace(ms) {
   // Trop lent : moins de 45 images par seconde, ou trop d'à-coups. Au dernier cran avant la 2D, moins de 25.
   const slow = autoLevel ? paceTime / pace > 22 || late / pace > 0.1 : paceTime / pace > 40; pace = paceTime = late = 0;
   if (!slow) return;
+  if (extras.outline || extras.light) { localStorage.setItem('contour', 0); localStorage.setItem('lumieres', 0); setExtras(); return announce('Contour et lumières coupés pour que le jeu reste fluide.'); }
   autoLevel--; localStorage.setItem('image-auto', autoLevel); setImage('auto');
   if (flat) refreshImage();
   announce('Image allégée pour que le jeu reste fluide.');
+}
+// Réglages facultatifs, dans le petit panneau « Options d'image ». Sans choix du joueur, contour et lumières ne s'allument que sur une carte graphique dédiée.
+function setExtras() {
+  const on = key => { const v = localStorage.getItem(key); return v === null ? world?.advice === 2 : v === '1'; };
+  extras = { outline: on('contour'), light: on('lumieres') }; world?.setOptions(extras); frozen = '';
+  for (const [id, v] of [['contour', extras.outline], ['lumieres', extras.light]]) { $(id).checked = v; $(id).disabled = flat; }
+  $('ips').checked = localStorage.getItem('ips') === '1'; $('rate').hidden = !$('ips').checked;
+}
+for (const id of ['contour', 'lumieres', 'ips']) $(id).onchange = () => { localStorage.setItem(id, $(id).checked ? 1 : 0); setExtras(); pace = late = 0; paceTime = -1000; $(id).blur(); };
+$('looks').onclick = () => { const open = $('options').hidden; $('options').hidden = !open; $('looks').setAttribute('aria-expanded', open); $('looks').blur(); };
+addEventListener('pointerdown', e => { if (!$('options').hidden && !e.target.closest('#options,#looks')) { $('options').hidden = true; $('looks').setAttribute('aria-expanded', false); } });
+// Compteur d'images par seconde, avec le niveau d'image réellement affiché.
+let shots = 0, since = 0;
+function countRate(now) {
+  if ($('rate').hidden) return; shots++; if (now - since < 500) return;
+  if (since && now - since < 3000) $('rate').textContent = `${Math.round(shots * 1000 / (now - since))} images/s · ${flat ? '2D' : ['3D mini', '3D légère', '3D belle'][world.level]}`; shots = 0; since = now;
 }
 map = validMap(+(localStorage.getItem('carte') ?? 0));
 // L'arène du Maître du Temps reste fermée tant que Gryzzly n'a pas été battu dans sa caverne ; l'hôte le dit.
@@ -1296,6 +1329,7 @@ function home3d(t, size) {
 function frame(now) {
   requestAnimationFrame(frame);
   if (!joined) home(now);
+  countRate(now);
   if (joined && phase === 'play' && !picking && !paused && $('tale').hidden) watchPace(now - prevT); else { pace = late = 0; paceTime = -1000; }
   const real = Math.min(0.25, (now - prevT) / 1000), dt = Math.min(0.05, real); prevT = now;
   const dpr = Math.min(devicePixelRatio || 1, flat ? 2 : 1.5), W = innerWidth, H = innerHeight;
@@ -1560,7 +1594,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt, fps, seen }) {
   const dev = b ? b.d.map(d => [d[0], ...at(a.D, d), ...d.slice(3)]) : [], orbit = !b || picking || paused || b === a || b.orbit < a.orbit ? b?.orbit ?? 0 : a.orbit + (b.orbit - a.orbit) * k;
   const down = fps && seen === me && mine && !mine.alive, still0 = !(walk.x || walk.y);
   const view = fps && { yaw: aim.yaw, pitch: aim.pitch, h: down ? 0.55 : 1.68 + (still0 || calm.matches ? 0 : Math.sin(aim.bob * 2) * 0.03), roll: down ? 0.45 : aim.flinch ** 2 * 0.055 * aim.tilt, bob: aim.bob, kick: aim.kick, still: still0 || calm.matches, hide: seen, off: b?.sv?.[3] > 0 && b.sv[4].find(r => r[0] === me)?.[1] === UP.gun };
-  const { team, heads } = world.draw({ hits: fps ? hits : null, fps: view, sv: b?.sv, W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1] }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, cd: b?.cd, ft: b?.ft && [b.ft[0], b.ft[1], b.ft[2], areaNow(a.ft, b.ft, k), b.ft[4], b.ft[5], b.ft[6], b.ft[7] && thingsNow(a, b, k), b.ft[8]], ride: rideNow(a?.v, b?.v, k), gag: b?.gag, belt: beltNow(a?.bt, b?.bt, k), fallen: b?.fr ?? [], fx, rings, parts });
+  const { team, heads } = world.draw({ hits, fps: view, sv: b?.sv, W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1] }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, cd: b?.cd, ft: b?.ft && [b.ft[0], b.ft[1], b.ft[2], areaNow(a.ft, b.ft, k), b.ft[4], b.ft[5], b.ft[6], b.ft[7] && thingsNow(a, b, k), b.ft[8]], ride: rideNow(a?.v, b?.v, k), gag: b?.gag, belt: beltNow(a?.bt, b?.bt, k), fallen: b?.fr ?? [], fx, rings, parts });
   if (!b) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineJoin = 'round';
   if (fps) {

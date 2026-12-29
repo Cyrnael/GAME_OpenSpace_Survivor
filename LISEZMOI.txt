@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.22.0
+OPEN SPACE SURVIVOR : version 0.23.0
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -64,6 +64,11 @@ IMAGE
 À côté du son, une liste règle l'image : 3D belle, légère, mini, ou 2D. En
 « Image auto », le jeu s'allège tout seul si l'ordinateur est trop lent.
 Chacun règle la sienne.
+Juste à droite de cette liste, un bouton ouvre trois réglages : le contour des
+personnages, les lumières (éclats et soleil par les fenêtres) et le compteur
+d'images par seconde. Le contour et les lumières sont coupés d'office sur les PC
+sans carte graphique dédiée. Si le jeu saccade, laisse-les coupés, ou choisis
+« 3D mini ».
 
 DIFFICULTÉ
 « Stagiaire » pour découvrir, « CDI » pour la partie normale, « Heures sup non

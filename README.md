@@ -4,9 +4,9 @@
 
 Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un jeu coopératif façon *Vampire Survivors*, de 1 à 8 joueurs : tes armes attaquent toutes seules, à toi de bouger, de choisir tes améliorations et de relever ceux qui tombent.
 
-[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.22.0.zip)
+[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.23.0.zip)
 
-**[Télécharger la version Windows (v0.22.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.22.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
+**[Télécharger la version Windows (v0.23.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.23.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
 
 **Un seul PC lance le jeu. Les autres le rejoignent dans leur navigateur, sur le même réseau, sans rien installer.**
 
@@ -61,7 +61,7 @@ Neuf sortes de zombies arrivent au fil des vagues, et un boss toutes les trois v
 
 ## Jouer
 
-1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.22.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
+1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.23.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
 2. Double-clique sur **OpenSpaceSurvivor.exe**. Il n'est pas signé, donc Windows peut afficher un avertissement : **Informations complémentaires**, puis **Exécuter quand même**.
 3. Choisis **Jouer en solo** ou **Multijoueur**. À plusieurs, donne à tes collègues l'adresse affichée : ils l'ouvrent dans leur navigateur.
 
@@ -98,13 +98,14 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 - **Partie en cours :** on peut la rejoindre à tout moment.
 - **Introductions :** chaque carte a sa petite scène, que l'on peut passer.
 - **Son :** bruitages et musique créés par le jeu lui-même, avec volume réglable.
-- **Image :** en 3D, allégée automatiquement si l'ordinateur est trop lent, avec un mode 2D.
+- **Image :** en 3D, allégée automatiquement si l'ordinateur est trop lent, avec un mode 2D. Contour des personnages, lumières et compteur d'images par seconde au choix.
 
 </details>
 
 <details>
 <summary><b>Toutes les versions</b></summary>
 
+- **0.23 :** le jeu devient plus beau, sur les six cartes : vraies flammes, fumée et étincelles, ombres douces, sols et meubles détaillés, zombies qui reculent et tombent sous les coups. Contour des personnages et lumières en option, avec un compteur d'images par seconde.
 - **0.22 :** combats de boss bien plus clairs, sur toutes les cartes : un ordre en gros, une flèche à tes pieds, des zones et des flèches rouges au sol. Le combat du Maître du Temps est entièrement refait, avec trois phases et quatre nouveaux pouvoirs.
 - **0.21 :** cinq boss pour la salle des serveurs et sa scène d'introduction.
 - **0.20 :** sixième carte, la salle des serveurs, à la première personne : tu vises toi-même.
