@@ -9,12 +9,16 @@ import { LEVELS, validLevel } from './levels.js';
 import { STATS } from './awards.js';
 import { roll } from './dice.js';
 import { TALES, FINALES } from './story.js';
+import { cleanCode } from './online.js';
+
+const TRIES = 5; // codes faux acceptés avant de couper une connexion venue d'internet
 
 // Accueil : dirige chaque connexion vers la partie commune, ou vers une partie solo rien que pour elle.
 export class Hall {
-  constructor(records = null) { this.records = records; this.multi = new Room(false, true, records); this.onMulti = null; } // onMulti : appelé quand quelqu'un choisit de jouer à plusieurs
+  constructor(records = null) { this.records = records; this.multi = new Room(false, true, records); this.onMulti = this.onOnline = null; this.code = null; } // appelés quand l'hôte ouvre la partie sur le réseau local ou en ligne ; code demandé à ceux qui viennent d'internet
 
-  connect(send) { return { send, room: null, member: null }; }
+  // via : « host » sur le PC de l'hôte, « lan » depuis le réseau local, « net » depuis internet.
+  connect(send, via = 'host', drop = () => {}) { return { send, via, drop, wrong: 0, room: null, member: null }; }
 
   receive(c, text) {
     let msg;
@@ -22,10 +26,12 @@ export class Hall {
     if (!msg || typeof msg !== 'object') return;
     if (!c.room) {
       if (msg.t !== 'join') return;
-      if (msg.mode !== 'solo') this.onMulti?.();
-      c.room = msg.mode === 'solo' ? new Room(true, true, this.records) : this.multi;
-      c.member = c.room.connect(c.send);
-    }
+      if (c.via === 'net' && (!this.code || cleanCode(msg.code) !== this.code)) { c.send(JSON.stringify({ t: 'code' })); if (++c.wrong >= TRIES) c.drop(); return; }
+      const solo = msg.mode === 'solo' && c.via !== 'net'; // d'internet, on ne rejoint que la partie commune
+      if (c.via === 'host' && !solo) (msg.mode === 'online' ? this.onOnline : this.onMulti)?.();
+      c.room = solo ? new Room(true, true, this.records) : this.multi;
+      c.member = c.room.connect(c.send, c.via);
+    } else if (msg.t === 'online') { if (c.via === 'host' && !c.room.solo && c.member.joined) this.onOnline?.(); return; }
     c.room.receive(c.member, msg);
   }
 
@@ -54,6 +60,7 @@ export class Room {
     this.game = new Game();
     this.next = { map: this.game.map, hard: this.game.hard }; // carte et difficulté de la prochaine partie
     this.urls = [];
+    this.net = null; // lien internet de la partie : son état, puis son adresse et son code
     this.members = new Map();
     this.nextId = 1;
     this.last = performance.now();
@@ -70,7 +77,7 @@ export class Room {
 
   close() { clearInterval(this.timer); }
 
-  connect(send) { const m = { id: this.nextId++, send, joined: false, ready: false, said: [] }; this.members.set(m.id, m); return m; }
+  connect(send, via = 'host') { const m = { id: this.nextId++, send, via, joined: false, ready: false, said: [] }; this.members.set(m.id, m); return m; }
 
   disconnect(m) {
     this.members.delete(m.id); this.intro?.skip.delete(m.id); this.outro?.skip.delete(m.id); this.vote?.yes.delete(m.id); this.vote?.no.delete(m.id);
@@ -86,13 +93,13 @@ export class Room {
       m.joined = true;
       if (this.game.players.size === 1) { this.plan('map', this.mapFor(msg.map)); this.plan('hard', validLevel(msg.hard)); } // le premier arrivé propose sa carte et sa difficulté
       // Les pages d'avant la 0.7.1 ne savent pas se recharger seules : on affiche la consigne à la place de l'adresse.
-      const urls = msg.v ? this.urls : ['Nouvelle version : recharge cette page (touche F5)'];
+      const urls = m.via === 'net' ? [] : msg.v ? this.urls : ['Nouvelle version : recharge cette page (touche F5)'];
       m.send(JSON.stringify({ t: 'you', id: m.id, urls, solo: this.solo, v: VERSION }));
-      if (!this.solo) m.send(JSON.stringify({ t: 'chat', all: this.chat }));
+      if (!this.solo) { m.send(JSON.stringify({ t: 'net', net: this.net })); m.send(JSON.stringify({ t: 'chat', all: this.chat })); }
       if (this.solo) this.start();
       this.roster();
     } else if (!m.joined) return;
-    else if (msg.t === 'move') { this.game.setInput(m.id, msg.x, msg.y); if (this.game.fps) this.game.setAim(m.id, msg.a, msg.f); }
+    else if (msg.t === 'move') { this.game.setInput(m.id, msg.x, msg.y, msg.j); if (this.game.fps) this.game.setAim(m.id, msg.a, msg.f); }
     else if (msg.t === 'pick' && !this.paused) this.game.pick(m.id, msg.i);
     else if (msg.t === 'style' && !this.paused) this.game.dress(m.id, msg.i, msg.up);
     else if (msg.t === 'roll' && !this.paused) roll(this.game, m.id);
@@ -107,6 +114,9 @@ export class Room {
     else if (msg.t === 'vote') this.cast(m, msg.yes === true);
     else if (msg.t === 'pause' && this.solo) this.paused = msg.on === true && this.game.phase === 'play' && !this.intro;
   }
+
+  // Le lien internet a changé d'état : toute la salle le voit, et chacun peut inviter.
+  link(net) { this.net = net; this.broadcast({ t: 'net', net }); }
 
   mapFor(n) { n = validMap(n); return n === ARENA && !arenaOpen(this.records) ? 0 : n; }
 

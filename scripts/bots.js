@@ -1,5 +1,5 @@
 // Équipe simulée qui esquive, ramasse, relève et suit les consignes : sert à mesurer la difficulté, pas à jouer.
-// bun scripts/bots.js <dossier du jeu> <carte 0 à 5> <joueurs> <première partie> <dernière + 1> [options JSON : style (0 à 3, sinon tous), job, hard (0 à 2), noEvents, noRides, noGags ; slow et err : joueurs moins vifs (pas entre deux décisions, part d'erreurs)]
+// bun scripts/bots.js <dossier du jeu> <carte 0 à 7> <joueurs> <première partie> <dernière + 1> [options JSON : style (0 à 3, sinon tous), job, hard (0 à 2), noEvents, noRides, noGags ; slow et err : joueurs moins vifs (pas entre deux décisions, part d'erreurs)]
 const [,,dir,map,n,from,to,opt]=process.argv,O=JSON.parse(opt??'{}');
 const {Game}=await import(dir+'/src/sim.js'),{UPGRADES}=await import(dir+'/src/upgrades.js'),S=await import(dir+'/src/shared.js'),EV=await import(dir+'/src/events.js').catch(()=>({})),MP=await import(dir+'/src/maps.js').catch(()=>null),CO=await import(dir+'/src/cold.js').catch(()=>null);
 const {PLAYER,WORLD,ZOMBIES}=S;
@@ -11,11 +11,12 @@ const FA=await import(dir+'/src/fights-arene.js').catch(()=>null);
 const GD=await import(dir+'/src/guide.js').catch(()=>null);
 const TR=await import(dir+'/src/traffic.js').catch(()=>({}));
 const SV=await import(dir+'/src/servers.js').catch(()=>null);
+const RO=await import(dir+'/src/road.js').catch(()=>null);
 const DIRS=[[0,0]];for(let i=0;i<16;i++)DIRS.push([Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
 const sp0=PLAYER.speed;
 function think(g,p,i){
   const obs=g.obstacles??MP?.MAPS[g.map]?.obstacles??S.OBSTACLES??[],e=g.event,k=e?.kind,E=EV.EVENT??{};
-  const near=g.zombies.filter(z=>z.hp>0&&Math.hypot(z.x-p.x,z.y-p.y)<330&&(!g.fps||O.allSeeing||Math.hypot(z.x-p.x,z.y-p.y)<95||(!SV.behind(p,z)&&SV.sees(p,z,obs)))),shots=g.shots.filter(s=>Math.hypot(s.x-p.x,s.y-p.y)<330),zones=g.zones.filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<q.r+250),traps=(g.traps??[]).filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<200);
+  const near=g.zombies.filter(z=>z.hp>0&&!z.out&&Math.hypot(z.x-p.x,z.y-p.y)<330&&(!g.fps||O.allSeeing||Math.hypot(z.x-p.x,z.y-p.y)<95||(!SV.behind(p,z)&&SV.sees(p,z,obs)))),shots=g.shots.filter(s=>Math.hypot(s.x-p.x,s.y-p.y)<330),zones=g.zones.filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<q.r+250),traps=(g.traps??[]).filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<200);
   const down=[...g.players.values()].filter(q=>!q.alive&&!q.dead).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0],mates=[...g.players.values()].filter(q=>q!==p&&q.alive);
   let goal=null,w=0; const close=(l,m)=>{let b=null,d=m;for(const o of l){const v=Math.hypot(o.x-p.x,o.y-p.y);if(v<d){d=v;b=o}}return b};
   if(e&&k===E.drill&&!O.ignoreDrill){goal={x:e.x,y:e.y};w=Math.hypot(p.x-e.x,p.y-e.y)>60?3:0}
@@ -53,6 +54,12 @@ function think(g,p,i){
     else if(V[8]&&V[8][0]===KIT.DUTY.label&&V[8][1].some(r=>r[0]===p.id)){goal=g.boss;w=4}
     else if(!down){const pan=V[7].filter(o=>o[1]===T.panel&&!o[7]),off=V[7].filter(o=>o[1]===T.heater&&o[6]<100);
       if(pan.length){const o=pan[i%pan.length];goal={x:o[2],y:o[3]};w=2.6}else if(off.length&&(i+g.wave)%2===0){const o=off.sort((a,b)=>Math.hypot(a[2]-p.x,a[3]-p.y)-Math.hypot(b[2]-p.x,b[3]-p.y))[0];goal={x:o[2],y:o[3]};w=Math.hypot(o[2]-p.x,o[3]-p.y)>50?1.8:0.4}}}
+  let calm=false;if(g.road&&!O.ignoreRoad){const rd=RO.roadView(g),team=[...g.players.values()].filter(q=>q.alive); // tournée de livraison : dangers, puis réparations, un joueur par partie abîmée
+    const s=GD.guide({ft:F?FI.fightView(g):null,rd,zones:[],zombies:[],team,me:p.id,at:p,obstacles:obs});calm=g.fight?.check>0&&g.fight.check<1.5;
+    if(s&&!s.ok){goal=s;w=7}else if(s?.ok&&F?.n>31){goal=null}else if(s?.ok&&rd[4]&&rd[4][0]<3){goal=null}
+    else if(!down&&F?.n>31&&i%4<3&&!(rd[2]&&i%2===0)){const B=g.boss;goal=B.y>1120?{x:Math.max(1040,Math.min(1360,B.x)),y:1070}:B.y<400?{x:1066+133*(i%3),y:530}:{x:B.x<1200?1040:1360,y:Math.max(520,Math.min(1080,B.y))};w=Math.hypot(goal.x-p.x,goal.y-p.y)>40?1.6:0.1}
+    else if(!down&&g.fight?.n===26&&i%3<2){goal={x:g.boss.x<1200?1040:1360,y:Math.max(520,Math.min(1080,g.boss.y))};w=Math.hypot(goal.x-p.x,goal.y-p.y)>40?1.6:0.1}
+    else if(!s&&!down){const l=RO.SPOTS.map((q,k)=>[q,rd[3][k][0]-(k===3&&g.road.stop?70:0)-(rd[3][k][1]?25:0)]).filter(q=>q[1]<70&&!mates.some(m=>Math.hypot(m.x-q[0].x,m.y-q[0].y)<64)).sort((a,b)=>a[1]-b[1]);if(l.length){const [q]=l[Math.min(i%Math.max(1,team.length),l.length-1)];goal=q;w=Math.hypot(q.x-p.x,q.y-p.y)>45?2.6:0.6}else if(!goal||w===0.3){const q=RO.SPOTS[i%3];goal=q;w=Math.hypot(q.x-p.x,q.y-p.y)>60?0.9:0.1}}}
   let shootAt=null;p.away=null;if(g.srv&&F&&!O.ignoreFight&&!down){const B=g.boss,go=(q,k,d)=>{goal=q;w=Math.hypot(q.x-p.x,q.y-p.y)>d?k:0.1},at=(q,d,k)=>{if(Math.hypot(q.x-p.x,q.y-p.y)<520&&SV.sees(p,q,obs))shootAt=q;else go(q,k,d)}; // boss de la salle des serveurs
     if(F.n===20&&!(F.open>0)){const q=F.pads.find(o=>!o.a&&o.c===F.code[F.at]);if(q)at(q,60,2.2)}
     if(F.n===20&&F.open>0||F.n===21&&F.broken&&!goal)go(B,1.6,melee0(p)?75:260);
@@ -65,6 +72,7 @@ function think(g,p,i){
     for(const t of [0.2,0.45,0.8]){
       const x=p.x+d[0]*sp*t,y=p.y+d[1]*sp*t,f=t<0.3?1.2:t<0.6?1:0.6;
       if(x<20||y<20||x>WORLD.w-20||y>WORLD.h-20)c+=6*f; else{const m=Math.min(x,y,WORLD.w-x,WORLD.h-y);if(m<160)c+=(160-m)/160*1.2*f}
+      if(obs.hull){const h=obs.hull,m=Math.min(x-h.x,y-h.y,h.x+h.w-x,h.y+h.h-y);if(m<PLAYER.r)c+=3*f}
       if(obs.disc){const m=obs.disc.r-Math.hypot(x-1200,y-800);c+=m<20?6*f:m<150?(150-m)/150*1.2*f:0}
       for(const o of obs)if(x>o.x-PLAYER.r&&x<o.x+o.w+PLAYER.r&&y>o.y-PLAYER.r&&y<o.y+o.h+PLAYER.r)c+=4*f;
       for(const z of near){const T=ZOMBIES[z.type],v=(T.speed??60)*t,q=Math.hypot(x-z.x,y-z.y)||1,l=q-Math.min(v,q)*0.6-T.r-PLAYER.r;c+=melee?(l<8?5:l<20?1.2:l<48?-0.5*(T.boss?3:1):0)*f:(l<6?5:l<60?1.6*(1-l/60)+0.4:l<150?0.4*(1-(l-60)/90):0)*f*(T.boss?2:1);
@@ -98,7 +106,7 @@ function think(g,p,i){
     if(goal){const q=Math.hypot(goal.x-p.x,goal.y-p.y)||1;c-=w*((goal.x-p.x)*d[0]+(goal.y-p.y)*d[1])/q}
     if(p.lx!==undefined)c-=0.15*(d[0]*p.lx+d[1]*p.ly);
     if(c<best){best=c;bd=d}}
-  p.lx=bd[0];p.ly=bd[1];g.setInput(p.id,bd[0],bd[1]);
+  if(calm)bd=DIRS[0];p.lx=bd[0];p.ly=bd[1];g.setInput(p.id,bd[0],bd[1]);
   if(g.fps){ // salle des serveurs : il se tourne vers le zombie visible le plus proche, à vitesse humaine et sans viser parfaitement
     let t=null,m=650;for(const z of g.zombies){const d=Math.hypot(z.x-p.x,z.y-p.y)+(SV.behind(p,z)?200:0);if(z.hp>0&&d<m&&SV.sees(p,z,obs)){m=d;t=z}}
     if(shootAt&&!(m<130))t=shootAt;
@@ -106,7 +114,7 @@ function think(g,p,i){
     g.setAim(p.id,p.aim+Math.max(-max,Math.min(max,dA)),!!t&&Math.abs(dA)<0.5)}
 }
 const melee0=p=>UPGRADES.every((u,i)=>!u.weapon||!p.up[i]||['pda','stamp','ink','jack'].includes(u.key));
-let LV=0,wins=0,N=0,W=0,T=0;const fights={};const why={},ends=[];
+const RS={t:0,stop:0,open:0,in:0,out:0};let LV=0,wins=0,N=0,W=0,T=0;const fights={};const why={},ends=[];
 for(let s=+from;s<+to;s++){const g=new Game(rng(s),+map);for(let i=1;i<=+n;i++)g.addPlayer(i,'P'+i,(i-1)%6);g.map=+map;if(O.jobs===undefined)for(const p of g.players.values())p.job=O.job??(p.id-1)%6;g.start();if(O.hard!==undefined)g.hard=O.hard;if(O.noRides)g.rides=[];if(O.noGags)g.gags=[];if(O.noEvents)g.eventIn=1e9;
  const lose=g.lose?.bind(g),hurt=g.hurt?.bind(g);let tag='autre';
  let st=0;while(g.phase==='play'&&st++<60000){
@@ -114,8 +122,10 @@ for(let s=+from;s<+to;s++){const g=new Game(rng(s),+map);for(let i=1;i<=+n;i++)g
   if(st%(O.slow??3)===0){let i=0;for(const p of g.players.values()){if(p.alive){think(g,p,i);if(O.err&&g.random()<O.err){const a=g.random()*6.28;g.setInput(p.id,Math.cos(a),Math.sin(a))}}i++}}
   if(g.boss){const n=g.boss.type-S.FIRST_BOSS;(fights[n]??=[0,0])[0]+=1/30;if(g.boss.seen!==1){g.boss.seen=1;fights[n][1]++}}
   const before=[...g.players.values()].map(p=>p.hp);const ev=g.event?.kind,fire=ev===4&&g.event.k>0;
-  g.step(1/30);[...g.players.values()].forEach((p,i)=>{const l=before[i]-p.hp;if(l>0){const t=fire&&l<1.2?'feu':g.ride&&l>8?'passage':'monstres';why[t]=(why[t]??0)+l;if(p.hp<=0&&g.boss)deaths[g.boss.type-S.FIRST_BOSS]=(deaths[g.boss.type-S.FIRST_BOSS]??0)+1;if(p.hp<=0)why['chute '+(fire?'pendant incendie':t)]=(why['chute '+(fire?'pendant incendie':t)]??0)+1}});
+  if(g.road){const r=g.road;RS.t++;if(r.stop)RS.stop++;for(const q of r.parts)if(q.open)RS.open++;RS.in+=g.zombies.filter(z=>!z.out&&z.hp>0).length;RS.out+=g.zombies.filter(z=>z.out&&z.hp>0).length}
+  g.step(1/30);if(g.road)for(const f of g.fx)if(f[0][0]==='y'&&f[0].length===2)RS[f[0]]=(RS[f[0]]??0)+1;g.fx=[];g.rings=[];[...g.players.values()].forEach((p,i)=>{const l=before[i]-p.hp;if(l>0){const t=fire&&l<1.2?'feu':g.ride&&l>8?'passage':'monstres';why[t]=(why[t]??0)+l;if(p.hp<=0&&g.boss)deaths[g.boss.type-S.FIRST_BOSS]=(deaths[g.boss.type-S.FIRST_BOSS]??0)+1;if(p.hp<=0)why['chute '+(fire?'pendant incendie':t)]=(why['chute '+(fire?'pendant incendie':t)]??0)+1}});
  }
  wins+=g.won?1:0;N++;W+=g.wave;T+=g.time;ends.push(g.won?"G":g.boss?Math.round(g.boss.hp/g.boss.max*100)+"%":g.wave);LV+=g.level}
 for(const k in why)why[k]=Math.round(why[k]);
 console.log(`${wins}/${N} vague ${(W/N).toFixed(1)} ${ends.join(' ')} ${JSON.stringify(why)} ${(T/N/60).toFixed(1)} min, niveau ${(LV/N).toFixed(1)}, combats ${Object.entries(fights).map(([n,q])=>n+': '+Math.round(q[0]/q[1])+' s/'+(deaths[n]??0)+' chutes').join(', ')}`);
+if(RS.t){for(const k of ['stop','open','in','out'])RS[k]=+(RS[k]/RS.t).toFixed(2);for(const k in RS)if(k[0]==='y')RS[k]=+(RS[k]/N).toFixed(1);console.log(`  ${n} joueurs, par partie : arrêté ${RS.stop}, parties ouvertes ${RS.open}, zombies à bord ${RS.in}, sur la route ${RS.out}`,JSON.stringify(RS))}

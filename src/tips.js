@@ -1,6 +1,8 @@
 // Consignes affichées sous la vie du boss. Leur numéro est envoyé aux joueurs.
 export const TIP = { none: 0, meeting: 1, bones: 2, chew: 3, holo: 4, nap: 5, shield: 6, ghosts: 7, area: 8, friday: 9, hours: 10, angry: 11, tags: 12, wind: 13, slide: 14, dazed: 15, melt: 16,
-  truck: 17, order: 18, scan: 19, patrol: 20, badge: 21, radio: 22, suck: 23, eaten: 24, fish: 25, search: 26, frost: 27, plug: 28, thaw: 29, expired: 30, inhale: 31, exhale: 32, hot: 33, mirror: 34, slick: 35, half: 36, stop: 37, stopped: 38, rewind: 39, hands: 40, loop: 41, claws: 42, stampede: 43, roar: 44, stack: 45, pounce: 46, rocks: 47, honey: 48, alarm: 49, trainee: 50, unplugged: 51, replug: 52, password: 53, unlocked: 54, gust: 55, breakdown: 56, overheat: 57, lights: 58, torch: 59, disk: 60, laser: 61, turrets: 62, virus: 63, popup: 64, towers: 65, bomb: 66, quarts: 67, reverse: 68, rift: 69, dash: 70 };
+  truck: 17, order: 18, scan: 19, patrol: 20, badge: 21, radio: 22, suck: 23, eaten: 24, fish: 25, search: 26, frost: 27, plug: 28, thaw: 29, expired: 30, inhale: 31, exhale: 32, hot: 33, mirror: 34, slick: 35, half: 36, stop: 37, stopped: 38, rewind: 39, hands: 40, loop: 41, claws: 42, stampede: 43, roar: 44, stack: 45, pounce: 46, rocks: 47, honey: 48, alarm: 49, trainee: 50, unplugged: 51, replug: 52, password: 53, unlocked: 54, gust: 55, breakdown: 56, overheat: 57, lights: 58, torch: 59, disk: 60, laser: 61, turrets: 62, virus: 63, popup: 64, towers: 65, bomb: 66, quarts: 67, reverse: 68, radar: 73, flash: 74, checking: 75, checked: 76, pass: 77, passed: 78, puree: 79, tray: 80, bills: 81, crush: 82, button: 83, shut: 84, raid: 85, hook: 86, boss: 87, rift: 69, dash: 70, foam: 71, dive: 72,
+  // La tournée de livraison.
+  trap: 88, scooter: 89, spikes: 90, gendarme: 91, cable: 92, tow: 93, toll: 94, convoy: 95, ram: 96, dock: 97, back: 98 };
 // Chacune : sa nature, l'ordre en gros, l'explication. Nature : danger (rouge, on s'en va), go (vert, on y va), team (bleu, on se répartit), hit (jaune, on frappe), info (gris).
 export const ORDERS = [
   ['', '', ''],
@@ -74,6 +76,34 @@ export const ORDERS = [
   ['danger', 'DEMI-TOUR', 'Attention, les aiguilles repartent dans l\'autre sens !'],
   ['danger', 'ATTENTION AU SOL', 'Ne marche pas dans les failles laissées par les dossiers !'],
   ['danger', 'SORS DE SA LIGNE', 'Il va foncer tout droit : sors de la bande rouge !'],
+  ['danger', 'SAUTE LA MOUSSE', 'La mousse va balayer ce niveau : saute au bon moment, ou change de niveau !'],
+  ['danger', 'CHANGE DE NIVEAU', 'Il va traverser la tour sur sa corde : quitte la bande rouge !'],
+  ['hit', 'TIREZ SUR LE RADAR', 'Il roule à côté du camion : approche-toi du bord pour l\'atteindre !'],
+  ['go', 'CACHE-TOI', 'Il va flasher : cache-toi derrière une pile de colis !'],
+  ['info', 'PRÉPARE-TOI', 'Contrôle dans un instant : prépare-toi à ne plus bouger !'],
+  ['danger', 'NE BOUGE PLUS', 'Contrôle de vitesse : ne bouge plus, ou tu prends une amende !'],
+  ['go', 'PRENDS LE BON BADGE', 'Personne ne passe sans badge : prends celui qu\'elle demande !'],
+  ['hit', 'FRAPPEZ', 'Badge accepté : frappez avant qu\'elle referme !'],
+  ['go', 'MONTE SUR UNE TABLE', 'La purée brûlante arrive : quitte le sol !'],
+  ['go', 'SAUTE DANS LE PLATEAU', 'Saute dans un plateau pour le lui renvoyer !'],
+  ['hit', 'GRIMPE À SA HAUTEUR', 'De loin, elle ne sent rien : grimpe sur les piles de factures !'],
+  ['danger', 'QUITTE LA COLONNE', 'Une cabine va tomber : sors de la colonne rouge !'],
+  ['go', 'APPUIE SUR ARRÊT', 'Reste devant un bouton pour bloquer sa cabine !'],
+  ['info', 'ATTENDS LES BOUTONS', 'Dans sa cabine, il ne sent presque rien.'],
+  ['danger', 'CHANGE DE NIVEAU', 'L\'hélicoptère va raser la bande rouge : quitte-la !'],
+  ['go', 'DÉCROCHE LA CAISSE', 'Il est sous une caisse : reste au levier pour la décrocher !'],
+  ['info', 'SURVEILLE LES CAISSES', 'En vol, il est coriace. Attends qu\'il passe sous une caisse.'],
+  ['go', 'RENVOIE LES COLIS', 'Colis piégés ! Cours dessus pour les lui renvoyer avant qu\'ils n\'explosent.'],
+  ['hit', 'TIREZ SUR LE LIVREUR', 'Il roule à côté du camion : approche-toi du bord pour l\'atteindre !'],
+  ['go', 'PENCHEZ LE CAMION', 'Des herses ! Allez tous du côté vert : le camion penche et les évite.'],
+  ['hit', 'TIREZ SUR LE GENDARME', 'Il roule à côté du camion : approche-toi du bord pour l\'atteindre !'],
+  ['team', 'CASSEZ LE CÂBLE', 'Elle vous tire en arrière ! Tirez sur elle, ou venez à l\'arrière décrocher le câble.'],
+  ['hit', 'TIREZ SUR LA DÉPANNEUSE', 'Elle vous suit : va à l\'arrière du camion pour l\'atteindre !'],
+  ['hit', 'DÉTRUISEZ LES CABINES', 'Tirez dessus depuis l\'avant, avant le choc ! Chaque pièce ramassée en abîme une.'],
+  ['info', 'IL PREND SON ÉLAN', 'Il va bientôt vous percuter : tenez-vous prêts à changer de côté.'],
+  ['danger', 'ÉLOIGNE-TOI DU BORD', 'Il va percuter le camion : quitte le côté rouge !'],
+  ['go', 'SAUTE SUR SA REMORQUE', 'Il est coincé contre vous : passe sur sa remorque et frappe son moteur !'],
+  ['danger', 'REVIENS SUR LE CAMION', 'Il va repartir : quitte vite sa remorque !'],
 ];
 export const TIPS = ORDERS.map(o => o[2]);
 // Entre deux pouvoirs : ce qu'il faut retenir de chaque boss, dans leur ordre.
@@ -103,7 +133,27 @@ export const HINTS = [
   'Quand il éteint, éclaire-le avec ta lampe pour l\'éblouir.',
   'Il ne craint les tirs que du côté de son disque ouvert.',
   'Ferme ses fenêtres en tirant dessus. Quand il se copie, le vrai ne grésille pas.',
+  'Il est dehors : approche-toi de son côté. Quand il a traversé la tour, il est sonné, frappe !',
+  'Quand il va flasher, mets une pile de colis entre lui et toi. Pendant un contrôle, ne bouge plus.',
+  'Prends le badge qu\'elle demande, même couleur et même lettre. Un mauvais badge te bloque.',
+  'Sur une table, la purée ne brûle pas. Saute dans ses plateaux pour les lui renvoyer.',
+  'Grimpe à sa hauteur pour la frapper, mais ses piles de factures finissent par tomber.',
+  'Reste devant un bouton d\'arrêt pour bloquer sa cabine : là, il est fragile.',
+  'Quand il s\'arrête sous une caisse, file au levier pour la lui faire tomber dessus.',
+  'Ses colis piégés se renvoient : cours dessus. Après deux ou trois, il est sonné.',
+  'Quand il pose ses herses, passez tous de l\'autre côté du camion. Il roulera dessus à votre place.',
+  'Quand elle vous accroche, oubliez tout le reste : cassez le câble, et elle est sonnée.',
+  'Trois cabines, trois couloirs : répartissez-vous, et ramassez les pièces.',
+  'On lui fait mal surtout depuis sa remorque. Reviens avant qu\'il ne reparte !',
 ];
 // Grands pouvoirs des boss d'arène, annoncés à l'avance : [numéro, secondes].
 export const SOON = { quarts: 1, half: 2, hands: 3, towers: 4, bomb: 5, stop: 6, justify: 7, loop: 8, swipe: 9, stampede: 10, roar: 11, pounce: 12, honey: 13, rocks: 14 };
 export const SOON_NAMES = ['', 'Quarts d\'heure', 'Demi-journée', 'Aiguilles géantes', 'Pointeuses', 'Dossier urgent', 'Arrêt du temps', 'Justifiez votre journée', 'Lundi, mardi, mercredi', 'Coup de griffes', 'Charge', 'Rugissement', 'Bond', 'Pot de miel', 'Éboulis'];
+// Dangers que leur dessin au sol suffit à comprendre.
+const DRAWN = new Set([TIP.slide, TIP.truck, TIP.patrol, TIP.half, TIP.hands, TIP.reverse, TIP.quarts, TIP.rift, TIP.bomb, TIP.dash, TIP.claws, TIP.stampede, TIP.pounce, TIP.rocks, TIP.laser, TIP.raid, TIP.crush]);
+// La consigne à montrer selon l'aide du niveau : 2 et 1, en entier ; 0, l'ordre seul, et seulement s'il ne se devine pas. own : consigne propre à ce joueur.
+export function advice(aid, tip, own = null) {
+  const order = own ?? (tip ? ORDERS[tip] : null); if (!order || aid) return order;
+  const [kind, title, text] = order; if (kind === 'info' || title === 'FRAPPEZ' || !own && DRAWN.has(tip)) return null;
+  return [kind, title, tip === TIP.hours ? text : '']; // sans le nom de sa tâche, on ne peut pas trouver sa case
+}

@@ -149,8 +149,8 @@ test('les zombies de l’entreprise arrivent peu à peu et ont chacun leur compo
 test('les deux cartes : tout le sol est accessible, même pour le plus gros boss, et une partie s’y termine', () => {
   for (const [m, { obstacles }] of MAPS.entries()) {
     // Remplissage depuis le centre avec le rayon du plus gros boss, sur une grille de 20.
-    const R = Math.max(...[...ORDER[m], RARES[m]].map(n => BOSSES[n].r)), free = (x, y) => x >= R && y >= R && x <= 2400 - R && y <= 1600 - R && !obstacles.some(f => Math.hypot(x - Math.max(f.x, Math.min(x, f.x + f.w)), y - Math.max(f.y, Math.min(y, f.y + f.h))) < R);
-    const seen = new Set(), queue = [[1200, m === 5 ? 680 : 620 + 20 * m]]; let all = 0;
+    const R = obstacles.hull ? 16 : Math.max(...[...ORDER[m], RARES[m]].map(n => BOSSES[n].r)), /* le Radar flasheur reste sur la route */ h = obstacles.hull, free = (x, y) => (!h || x >= h.x + 16 && x <= h.x + h.w - 16 && y >= h.y + 16 && y <= h.y + h.h - 16) && x >= R && y >= R && x <= 2400 - R && y <= 1600 - R && !obstacles.some(f => Math.hypot(x - Math.max(f.x, Math.min(x, f.x + f.w)), y - Math.max(f.y, Math.min(y, f.y + f.h))) < R);
+    const seen = new Set(), queue = [[1200, m === 5 ? 680 : m === 6 ? 800 : 620 + 20 * m]]; let all = 0;
     for (let x = 0; x <= 2400; x += 20) for (let y = 0; y <= 1600; y += 20) if (free(x, y)) all++;
     while (queue.length) { const [x, y] = queue.pop(), k = x + ',' + y; if (seen.has(k) || !free(x, y)) continue; seen.add(k); queue.push([x + 20, y], [x - 20, y], [x, y + 20], [x, y - 20]); }
     expect([m, seen.size]).toEqual([m, all]);
@@ -678,7 +678,7 @@ test('Gryzzly : on déclare ses heures sur la bonne case ; les saisies oubliées
       for (const p of team) { const t = h?.who.get(p.id), at = t >= 0 ? h.boxes[t] : null; if (good && at) { p.x = at.x; p.y = at.y; } else if (!good) { p.x = 60; p.y = 60; } p.hp = p.maxHp; }
     });
     expect(asked).toBeGreaterThan(2); expect(angry).toBe(good ? 0 : 1); expect(refused).toBe(good ? 1 : 0); expect((g.boss.quick ?? 1) > 1).toBe(!good);
-    if (good) { g.boss.hp = 1; g.hit(g.boss, 10, team[0]); g.step(1 / 30); expect(g.won).toBe(false); expect(g.phase).toBe('play'); g.step(1 / 30); expect(team[0].free).toBe(true); for (let i = 0; i < 31 * 30; i++) { g.choice = null; g.pending = 0; team[0].hp = team[1].hp = 1e6; g.step(1 / 30); } expect(team[0].free).toBe(false); }
+    if (good) { g.boss.hp = 1; g.hit(g.boss, 10, team[0]); g.step(1 / 30); expect(g.won).toBe(false); expect(g.phase).toBe('play'); expect(g.dice.item).toBe(2); while (g.dice) g.step(1 / 30); expect(team.filter(p => p.relic === 2).length).toBe(1); g.step(1 / 30); expect(team[0].free).toBe(true); for (let i = 0; i < 31 * 30; i++) { g.choice = null; g.pending = 0; team[0].hp = team[1].hp = 1e6; g.step(1 / 30); } expect(team[0].free).toBe(false); }
   }
 });
 

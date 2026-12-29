@@ -31,6 +31,10 @@ const ICONS = {
   heal: `<path d="M23 6h18v17h17v18H41v17H23V41H6V23h17z" fill="#fff" stroke="none"/>`,
   // Événements surprises, dans l'ordre de src/events.js
   chain: `<path d="M24 8a8 8 0 0 1 16 0v28a15 15 0 1 1-16 0z" fill="#fff"/><path d="M28 26h8v14a9 9 0 1 1-8 0z" fill="#d8302a" stroke="none"/><path d="M42 14h9M42 22h6M42 30h9"/><path d="M10 9v18M2 13l16 10M18 13 2 23" stroke="#1f8fe6" stroke-width="3.5"/>`,
+  bridge: `<path d="M3 14h58v13H3z" fill="#b9b3a6"/><path d="M5 27h10v31H5zM49 27h10v31H49z" fill="#a8a296"/><path d="M15 27h11v14H15zM26 27h12v14H26z" fill="#ff5340"/><path d="M43 58V37m-6 7 6-8 6 8" stroke="#12a05a" stroke-width="5"/>`,
+  bend: `<path d="M32 4 60 32 32 60 4 32z" fill="#ffd23f"/><path d="M27 47V34c0-7 5-9 14-9" stroke-width="5"/><path d="m36 17 9 8-9 8" fill="none" stroke-width="5"/>`,
+  block: `<path d="M10 34h7v24h-7zM47 34h7v24h-7z" fill="#8a93a0"/><path d="M4 16h56v18H4z" fill="#fff"/><path d="M4 16h12L8 34H4zM24 16h12l-8 18H16zM44 16h12l-8 18H36z" fill="#e0452f"/><circle cx="13" cy="10" r="5" fill="#ffb03a"/><circle cx="51" cy="10" r="5" fill="#ffb03a"/>`,
+  engine: `<path d="M14 24h30l6 8h8v18h-9l-5 7H20l-6-7H6V32h8z" fill="#8a93a0"/><path d="M22 24v-7h14v7" fill="#5b636e"/><path d="M33 28 25 41h8l-3 11 11-15h-9z" fill="#ffd23f"/><path d="M46 18c-4-5 4-7 0-13M54 20c-4-5 4-7 0-13" stroke="#5b5560" stroke-width="4"/>`,
   patch: `<rect x="6" y="10" width="52" height="36" rx="4" fill="#20262b"/><path d="M11 15h42v26H11z" fill="#2f7bff"/><path d="M24 46h16l3 9H21z" fill="#c9ced1"/><path d="M41 24a11 11 0 1 0 2 8" fill="none" stroke="#fff" stroke-width="4"/><path d="M43 17v9h-9z" fill="#fff"/>`,
   event0: `<g fill="none" stroke-width="6"><path d="M8 26c13-13 35-13 48 0M17 36c8-8 22-8 30 0"/></g><circle cx="32" cy="47" r="5" fill="#20262b"/><path d="M10 54 54 10" stroke="#fff" stroke-width="11"/><path d="M10 54 54 10" stroke="#d8302a" stroke-width="6"/>`,
   event1: `<path d="M32 5a19 19 0 0 1 11 34c-3 3-4 5-4 8H25c0-3-1-5-4-8A19 19 0 0 1 32 5z" fill="#5c6780"/><path d="M25 47h14v7a4 4 0 0 1-4 4h-6a4 4 0 0 1-4-4z" fill="#c9ced1"/><path d="M34 13 26 27h8l-3 12 10-16h-8z" fill="#ffd21f"/>`,

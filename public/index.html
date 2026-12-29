@@ -60,8 +60,10 @@
       <fieldset id="hard"><legend>Choisis la difficulté</legend><div id="levels"></div></fieldset>
     </div>
     <div id="modes">
+      <div id="code-box" hidden><label for="code">Code de la partie</label><input id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"></div>
       <button id="solo" value="solo"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="15" r="9"/><path d="M7 43c0-11 7-17 17-17s17 6 17 17z"/></svg><span><strong>Jouer en solo</strong>Seul contre tous, avec pause</span></button>
-      <button id="multi" value="multi"><svg viewBox="0 0 64 48" aria-hidden="true"><circle cx="13" cy="19" r="7"/><circle cx="51" cy="19" r="7"/><path d="M0 43c0-9 5-14 13-14 3 0 5 1 7 2-4 3-6 7-6 12zM64 43c0-9-5-14-13-14-3 0-5 1-7 2 4 3 6 7 6 12z"/><circle cx="32" cy="14" r="9"/><path d="M17 43c0-11 6-16 15-16s15 5 15 16z"/></svg><span><strong>Multijoueur</strong>Jusqu'à 8 sur le même réseau</span></button>
+      <button id="multi" value="multi"><svg viewBox="0 0 64 48" aria-hidden="true"><circle cx="13" cy="19" r="7"/><circle cx="51" cy="19" r="7"/><path d="M0 43c0-9 5-14 13-14 3 0 5 1 7 2-4 3-6 7-6 12zM64 43c0-9-5-14-13-14-3 0-5 1-7 2 4 3 6 7 6 12z"/><circle cx="32" cy="14" r="9"/><path d="M17 43c0-11 6-16 15-16s15 5 15 16z"/></svg><span><strong id="multi-name">Multijoueur local</strong><span id="multi-text">Jusqu'à 8 sur le même réseau</span></span></button>
+      <button id="online" value="online"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill-rule="evenodd" d="M24 3a21 21 0 1 0 0 42 21 21 0 0 0 0-42zM13.6 11.6c1.200-1 2.600-1.900 4-2.600-1.300 2.100-2.300 4.700-3 7.600h-4.400c.9-1.900 2-3.600 3.400-5zM8.700 20.600h5.200a39 39 0 0 0 0 6.800H8.700a17 17 0 0 1 0-6.800zM10.200 31.400h4.400c.7 2.900 1.700 5.500 3 7.600a17 17 0 0 1-7.400-7.600zM22 39.700c-1.500-1.200-2.800-4.200-3.700-8.300H22zm0-12.300h-4.200a35 35 0 0 1 0-6.800H22zm0-10.800h-3.700c.9-4.100 2.200-7.100 3.700-8.300zM37.800 16.600h-4.400c-.7-2.900-1.700-5.500-3-7.600a17 17 0 0 1 7.400 7.600zM26 8.300c1.500 1.200 2.800 4.200 3.700 8.300H26zm0 12.300h4.200a35 35 0 0 1 0 6.800H26zm0 19.100v-8.300h3.700c-.9 4.100-2.200 7.100-3.700 8.300zM30.400 39c1.300-2.100 2.300-4.700 3-7.600h4.400a17 17 0 0 1-7.400 7.600zM39.300 27.400h-5.200a39 39 0 0 0 0-6.800h5.200a17 17 0 0 1 0 6.800z"/></svg><span><strong>Multijoueur en ligne</strong>Jusqu'à 8, chacun chez soi</span></button>
     </div>
     <div id="help"><span><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> <span id="how"></span></span><div><button class="top-open" type="button">Classement</button><button id="rules-open" type="button">Voir les règles</button></div></div>
   </form>
@@ -73,7 +75,9 @@
       <div id="team-room">
         <h2>L'équipe <span id="count"></span></h2>
         <ul id="roster"></ul>
-        <div id="invite"><p>Pour rejoindre, tes collègues ouvrent cette adresse sur le même réseau :</p><div id="urls"></div></div>
+        <div id="invite"><p id="invite-text"></p><div id="urls"></div>
+          <div id="net" hidden><i id="net-bar" hidden><i></i></i><p id="net-code" hidden>Code : <b></b></p><button id="copy" type="button" hidden>Copier l'invitation</button><button id="retry" type="button" hidden>Réessayer</button>
+          <p id="net-more">Par le service gratuit de Cloudflare, selon <a href="https://www.cloudflare.com/website-terms/" target="_blank" rel="noopener">ses conditions</a>.</p></div></div>
       </div>
       <div id="job-slot"></div>
     </div>
@@ -99,7 +103,9 @@
     <dt>Réagir</dt><dd>Un bandeau jaune annonce un événement surprise : lis la consigne.</dd>
     <dt>Chambre froide</dt><dd>Le sol glisse et le froid vide ta batterie : à plat, tes armes ralentissent. Recharge-la aux bornes vertes.</dd>
     <dt>Salle des serveurs</dt><dd>Tu vois par les yeux de ton personnage. La souris tourne la tête, le clic gauche gardé appuyé tire là où tu regardes, la touche A te retourne d'un coup. Un chevron orange signale un zombie hors de vue, rouge quand il va frapper : recule ou tue-le avant. Au clavier : flèches gauche et droite pour tourner, Espace pour tirer. Chaque boss a sa parade : lis la consigne en haut de l'écran. Écarte-toi des câbles qui crépitent, et garde une deuxième arme pour les mises à jour.</dd>
+    <dt>Tour de bureaux</dt><dd>Vue de côté : cinq étages à nettoyer, du bas vers le toit. Espace pour sauter, haut et bas pour les échelles, bas pour te laisser tomber d'un plancher. L'ascenseur te met à l'abri et te soigne, mais il tombe en panne : reste à côté pour le réparer. Un plancher rouge va s'écrouler, une fenêtre qui tremble va laisser entrer des zombies. Une fois l'étage nettoyé, cours à l'ascenseur.</dd>
     <dt>S'entraider</dt><dd>Reste à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.</dd>
+    <dt>Jouer en ligne</dt><dd>Choisis « Multijoueur en ligne », puis envoie l'invitation affichée : un lien et un code. Tes amis n'ont rien à installer. Garde le jeu ouvert, le lien s'arrête avec lui.</dd>
     <dt>Revenir</dt><dd>Un boss battu a une chance sur deux de donner une vie au groupe.</dd>
   </dl>
   <form method="dialog"><button>J'ai compris</button></form>
@@ -126,6 +132,7 @@
 <div id="lock" hidden>Clique pour viser à la souris</div>
 <section id="dice" aria-labelledby="dice-title" hidden>
   <h2 id="dice-title">Objet unique : le Canard en plastique doré</h2>
+  <div id="dice-item"></div>
   <p id="dice-text" role="status"></p>
   <ul id="dice-rows"></ul>
   <button id="dice-roll" type="button">Lancer le dé</button>

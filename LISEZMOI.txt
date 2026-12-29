@@ -1,11 +1,12 @@
-OPEN SPACE SURVIVOR : version 0.24.0
+OPEN SPACE SURVIVOR : version 0.29.0
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
 2. Windows peut afficher « Windows a protégé votre ordinateur », car le
    programme n'est pas signé : Informations complémentaires > Exécuter quand même.
-3. Le jeu s'ouvre dans ton navigateur. Choisis « Jouer en solo » ou « Multijoueur ».
-4. Le réseau ne s'ouvre qu'en choisissant « Multijoueur ». Si le pare-feu pose la
+3. Le jeu s'ouvre dans ton navigateur. Choisis « Jouer en solo »,
+   « Multijoueur local » ou « Multijoueur en ligne » (voir plus bas).
+4. Le réseau ne s'ouvre qu'en choisissant « Multijoueur local ». Si le pare-feu pose la
    question à ce moment-là, autorise l'accès au réseau privé.
    En multijoueur, donne à tes collègues l'adresse affichée. Quand tout le monde
    a coché « Prêt », n'importe qui peut lancer la partie.
@@ -13,8 +14,24 @@ POUR L'HÔTE (Windows 64 bits)
    sur le tableau de fin.
 5. Garde la fenêtre noire ouverte pendant la partie.
 
+JOUER EN LIGNE
+Pour jouer avec des amis qui sont chacun chez eux :
+1. Choisis « Multijoueur en ligne ». La première fois, le jeu télécharge un outil
+   de Cloudflare (environ 55 Mo). Ensuite, le lien est prêt en une minute au plus.
+2. Clique sur « Copier l'invitation », puis envoie-la à tes amis. Elle contient
+   un lien et le code de la partie.
+3. Ils ouvrent le lien dans leur navigateur et tapent le code.
+Le lien et le code changent à chaque fois, et s'arrêtent quand tu fermes le jeu.
+Donne-les seulement aux personnes que tu veux inviter. Choisir « Multijoueur
+local » ferme le lien.
+La partie tourne sur ton PC : si elle saccade chez les autres, branche ton PC à
+la box avec un câble plutôt qu'en Wi-Fi.
+Le lien passe par un service gratuit de Cloudflare, sans garantie, soumis à ses
+conditions : https://www.cloudflare.com/website-terms/
+
 POUR LES AUTRES
-Ouvrir l'adresse de l'hôte dans un navigateur, sur le même réseau.
+Ouvrir l'adresse de l'hôte dans un navigateur, sur le même réseau, ou le lien
+reçu pour une partie en ligne.
 Rien à installer. 8 joueurs au maximum.
 
 INTRODUCTION
@@ -30,7 +47,7 @@ jeu se met en pause et chacun choisit une amélioration (clic, ou touches 1 à 4
 Il y a 15 armes et 10 bonus passifs. Chacun peut porter 4 armes et 4 bonus :
 essayez d'être complémentaires.
 À son dernier niveau (carte dorée), chaque arme et chaque bonus passif débloque un pouvoir.
-Six cartes, décrites plus bas. Dans la chambre
+Sept cartes, décrites plus bas. Dans la chambre
 froide, le sol glisse et le froid vide ta batterie (barre bleue sous ta vie) :
 à plat, tes armes ralentissent. Recharge-la aux bornes vertes. Les étiquettes au
 sol collent, les portiques révèlent un bonus mais attirent les zombies, et la
@@ -55,6 +72,15 @@ quand tu es bien placé. Les flèches rouges au sol montrent le danger et par o�
 en sortir, ou dans quel sens il avance.
 Entre deux attaques, le panneau rappelle le conseil à retenir contre ce boss.
 Dans les arènes, « À suivre » annonce le pouvoir suivant.
+
+Ces aides dépendent de la difficulté :
+- Stagiaire : toutes les aides.
+- CDI : l'ordre, son explication et les marques au sol, flèches rouges comprises.
+  Plus de flèche à tes pieds ni de « À suivre », et le conseil ne s'affiche qu'au
+  début du combat.
+- Heures sup non payées : le minimum. Les zones de danger restent dessinées au
+  sol, sans flèches, et un ordre très court ne s'affiche que s'il est
+  indispensable.
 
 SON
 En haut à droite dans les menus, en bas à droite pendant la partie : couper le
@@ -81,11 +107,57 @@ et en équipe, avec la version du jeu. Elles sont gardées sur le PC de l'hôte 
 pas. Chaque PC qui héberge a son propre classement.
 
 CARTES
-Six cartes : l'open space, l'entrepôt, la chambre froide, la salle des serveurs,
-la caverne de Gryzzly et le Bureau hors du temps. Les cinq premières sont
-ouvertes dès le départ. Le Bureau hors du temps s'ouvre quand Gryzzly est battu dans sa caverne, et reste
+Huit cartes : l'open space, l'entrepôt, la chambre froide, la salle des serveurs,
+la tour de bureaux, la tournée de livraison, la caverne de Gryzzly et le Bureau hors du temps. Les sept
+premières sont ouvertes dès le départ. Le Bureau hors du temps s'ouvre quand Gryzzly est battu dans sa caverne, et reste
 ouvert sur le PC de l'hôte. À plusieurs, la carte se choisit dans le lobby et vaut
 pour tout le monde.
+
+LA TOURNÉE DE LIVRAISON
+Toute l'équipe est sur le plateau d'un camion qui roule, vu de derrière.
+- Les zombies courent après le camion et cassent les côtés, l'arrière et le
+  moteur. Reste à côté d'une partie abîmée pour la réparer, plus vite à deux.
+- Un côté cassé laisse monter les zombies, et on peut tomber dans un virage.
+  Moteur cassé : le camion s'arrête.
+- Pont : va dans le couloir vert. Virage : va du côté indiqué. Barrage : tirez
+  tous dessus avant le choc.
+Cinq boss, un toutes les trois vagues, chacun avec sa parade :
+- Le Livreur pressé lance des colis piégés : cours dessus pour les lui renvoyer.
+- Le Gendarme zombie pose des herses : allez tous du côté vert, le camion penche
+  et les évite.
+- La Dépanneuse accroche le camion : cassez son câble en tirant sur elle, ou
+  décrochez-le à l'arrière.
+- Le Péage barre la route : détruisez ses trois cabines avant le choc. Chaque
+  pièce ramassée en abîme une.
+- Le Convoi exceptionnel percute le camion : écarte-toi du côté rouge, puis saute
+  sur sa remorque pour frapper son moteur, et reviens avant qu'il ne reparte.
+
+LA TOUR DE BUREAUX
+Toute la tour est vue de côté, et tout le monde tient à l'écran.
+- Gauche et droite : courir. Espace ou haut : sauter ; reste appuyé pour sauter
+  plus haut. Bas : descendre à travers un plancher.
+- Échelles : haut et bas. On peut monter sur les meubles.
+- Cinq étages : l'accueil, la cantine, la comptabilité, la direction et le toit.
+  Tenez trois vagues, puis courez tous à l'ascenseur : il part au bout de
+  16 secondes.
+- L'ascenseur soigne et protège, mais sa batterie se vide, plus vite à plusieurs.
+  Haut et bas le font changer de niveau.
+- Quand il tombe en panne, restez à côté pour le réparer. Trop tard, il se
+  décroche : ne restez ni dedans, ni dessous.
+- Un plancher rouge va s'effondrer : change de place, en haut comme en bas.
+- Une fenêtre qui tremble va casser, et les zombies entreront par là.
+Cinq boss, un à la fin de chaque étage, chacun avec sa parade :
+- L'Hôtesse d'accueil ne craint presque rien sans badge : prends celui qu'elle
+  réclame, avec la bonne lettre. Un mauvais badge fait mal.
+- Le Chef de la cantine inonde le sol de purée brûlante : monte sur une table.
+  Saute dans ses plateaux pour les lui renvoyer.
+- La Comptable en colère flotte hors de portée : grimpe sur ses piles de
+  factures pour la frapper à sa hauteur, avant qu'elles ne s'écroulent.
+- L'Ascensoriste fait tomber des cabines : quitte la colonne rouge. Reste devant
+  un bouton d'arrêt pour le coincer entre deux étages.
+- Le Grand Patron, en hélicoptère sur le toit : quand il s'arrête sous une
+  caisse, reste au levier qui s'allume pour la lui faire tomber dessus.
+Battez le Grand Patron pour gagner.
 
 LA SALLE DES SERVEURS
 Tu vois par les yeux de ton personnage, et c'est toi qui vises.
@@ -201,8 +273,18 @@ ouvert d'une ancienne version. Il recharge la page avec F5.
 La page ne s'ouvre pas chez les autres : le pare-feu ou le Wi-Fi bloque la
 connexion. Évite le Wi-Fi invité, ou essaie un partage de connexion de téléphone.
 
+Le lien internet ne se crée pas : l'antivirus ou le réseau bloque sans doute
+l'outil de Cloudflare, ce qui est courant au travail. Essaie depuis chez toi, ou
+clique sur « Réessayer » : le service est parfois saturé.
+Un ami dit que le lien ne s'ouvre pas : il attend une minute et recharge la page.
+
 DEPUIS LE CODE SOURCE
 Installer Bun (https://bun.sh), puis : bun install, bun start. Tests : bun test.
 
 L'affichage 3D utilise three.js (threejs.org), sous licence MIT,
 Copyright 2010-2026 three.js authors.
+
+Le jeu en ligne utilise cloudflared (github.com/cloudflare/cloudflared), de
+Cloudflare, sous licence Apache 2.0. Il n'est pas inclus dans ce fichier : le jeu
+le télécharge depuis le site officiel et vérifie son empreinte. Il est rangé dans
+%APPDATA%\OpenSpaceSurvivor\en-ligne, que tu peux supprimer.

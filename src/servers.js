@@ -24,7 +24,7 @@ export const BLOW = { tag: 0, cut: 1, heavy: 2, shock: 3, burn: 4, slap: 5, blas
 const blow = (look, push = 0, reel = 0) => ({ look, push, reel });
 export const BLOWS = {
   gun: blow(BLOW.tag, 7, 0.17), printer: blow(BLOW.tag, 5, 0.12), note: blow(BLOW.cut, 9, 0.25), roll: blow(BLOW.heavy, 18, 0.45), stamp: blow(BLOW.heavy, 0, 0.45), jack: blow(BLOW.heavy, 0, 0.3), gold: blow(BLOW.heavy, 0, 0.5),
-  chip: blow(BLOW.shock, 0, 0.32), gate: blow(BLOW.shock), wire: blow(BLOW.shock), qr: blow(BLOW.shock, 0, 0.3), scanner: blow(BLOW.burn, 0, 0.06), pda: blow(BLOW.slap, 11, 0.24), blast: blow(BLOW.blast, 24, 0.5), parcel: blow(BLOW.blast, 24, 0.5), drone: blow(BLOW.blast, 18, 0.4), ink: blow(BLOW.ink), film: blow(BLOW.wrap),
+  chip: blow(BLOW.shock, 0, 0.32), gate: blow(BLOW.shock), wire: blow(BLOW.shock), qr: blow(BLOW.shock, 0, 0.3), scanner: blow(BLOW.burn, 0, 0.06), pda: blow(BLOW.slap, 11, 0.24), blast: blow(BLOW.blast, 24, 0.5), parcel: blow(BLOW.blast, 24, 0.5), drone: blow(BLOW.blast, 18, 0.4), ink: blow(BLOW.ink), film: blow(BLOW.wrap), key: blow(BLOW.shock, 0, 0.3),
 };
 const SHOWN = 40; // chocs envoyés aux navigateurs, au plus, à chaque image
 
@@ -53,7 +53,7 @@ export const off = (o, z, a) => { const d = Math.atan2(z.y - o.y, z.x - o.x) - a
 export function sighted(g, p, list, range, cone = AIM.lock) {
   let best = null, bd = Infinity;
   for (const z of list) {
-    const d = Math.hypot(z.x - p.x, z.y - p.y); if (z.hp <= 0 || d > range) continue;
+    const d = Math.hypot(z.x - p.x, z.y - p.y); if (z.hp <= 0 || z.hack || d > range) continue;
     const m = Math.max(0, off(p, z, p.aim) - Math.atan2(ZOMBIES[z.type].r, d)); if (m > cone) continue;
     const k = m * 900 + d; if (k < bd && sees(p, z, g.obstacles)) { bd = k; best = z; }
   }

@@ -4,17 +4,17 @@
 
 Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un jeu coopératif façon *Vampire Survivors*, de 1 à 8 joueurs : tes armes attaquent toutes seules, à toi de bouger, de choisir tes améliorations et de relever ceux qui tombent.
 
-[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.24.0.zip)
+[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.29.0.zip)
 
-**[Télécharger la version Windows (v0.24.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.24.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
+**[Télécharger la version Windows (v0.29.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.29.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
 
-**Un seul PC lance le jeu. Les autres le rejoignent dans leur navigateur, sur le même réseau, sans rien installer.**
+**Un seul PC lance le jeu. Les autres le rejoignent dans leur navigateur, sur le même réseau ou en ligne depuis chez eux, sans rien installer.**
 
 ## En images
 
 ![Extraits de parties : l'open space, l'entrepôt et la caverne de Gryzzly](docs/jeu.webp)
 
-### Six cartes
+### Huit cartes
 
 ![L'open space : huit joueurs entre les bureaux, au milieu des zombies et des explosions](docs/open-space.jpg)
 
@@ -28,6 +28,11 @@ Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un 
 ![La salle des serveurs : des zombies de bureau avancent entre les baies, vus par les yeux du joueur](docs/salle-des-serveurs.jpg)
 
 **La salle des serveurs.** Ici, tu vois par les yeux de ton personnage et c'est toi qui vises, entre les baies et les câbles qui crépitent.
+
+| La tour de bureaux | La tournée de livraison |
+|---|---|
+| ![La tour de bureaux : l'équipe nettoie l'étage de la comptabilité, vu de côté, avec ses échelles et son ascenseur](docs/tour.jpg) | ![La tournée de livraison : huit joueurs sur le plateau d'un camion, dans un virage](docs/tournee.jpg) |
+| Vue de côté : cinq étages à nettoyer, puis tout le monde à l'ascenseur. | Toute l'équipe sur un camion lancé à pleine vitesse. Réparez-le, et attention au pont. |
 
 | La caverne de Gryzzly | Le Bureau hors du temps |
 |---|---|
@@ -61,9 +66,12 @@ Neuf sortes de zombies arrivent au fil des vagues, et un boss toutes les trois v
 
 ## Jouer
 
-1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.24.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
+1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.29.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
 2. Double-clique sur **OpenSpaceSurvivor.exe**. Il n'est pas signé, donc Windows peut afficher un avertissement : **Informations complémentaires**, puis **Exécuter quand même**.
-3. Choisis **Jouer en solo** ou **Multijoueur**. À plusieurs, donne à tes collègues l'adresse affichée : ils l'ouvrent dans leur navigateur.
+3. Choisis comment jouer :
+   - **Jouer en solo** : tout seul, avec pause.
+   - **Multijoueur local** : sur le même réseau. Donne aux autres l'adresse affichée.
+   - **Multijoueur en ligne** : chacun chez soi. Clique sur **Copier l'invitation** et envoie-la : elle contient un lien et le code de la partie.
 
 | Touche | Action |
 |---|---|
@@ -71,6 +79,13 @@ Neuf sortes de zombies arrivent au fil des vagues, et un boss toutes les trois v
 | 1 à 4, ou clic | Choisir une amélioration |
 | Échap | Menu : pause en solo, vote de l'équipe à plusieurs |
 | M | Couper le son |
+
+### Bon à savoir pour le jeu en ligne
+
+- La première fois, le jeu télécharge un petit outil de Cloudflare (environ 55 Mo), qui crée le lien. Il ne sert qu'au jeu en ligne.
+- Le lien et le code changent à chaque fois, et s'arrêtent quand tu fermes le jeu.
+- Le lien passe par le [service gratuit de Cloudflare](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/), prévu pour des essais : il n'est pas garanti, et soumis à [ses conditions](https://www.cloudflare.com/website-terms/).
+- La partie tourne sur ton PC : sa fluidité dépend de ta connexion. Au travail, le réseau peut bloquer ce type de lien.
 
 Le détail, avec les règles et les solutions en cas de problème, est dans [LISEZMOI.txt](LISEZMOI.txt). Une question ou une idée ? [Écris-la ici](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/issues).
 
@@ -85,8 +100,8 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 
 - **Niveaux :** ramasse les post-it pour faire monter l'équipe. Chacun peut porter 4 armes et 4 bonus passifs, parmi 15 armes et 10 bonus.
 - **Pouvoirs ultimes :** un par arme et par bonus passif, au dernier niveau.
-- **Boss :** cinq par carte dans l'open space, l'entrepôt, la chambre froide et la salle des serveurs. Chacun se bat autrement.
-- **Consignes claires :** un panneau dit quoi faire, une flèche montre où aller, et le sol se marque en rouge (danger), en vert (à l'abri) ou en bleu (ensemble).
+- **Boss :** cinq par carte, sauf dans les arènes, qui n'en ont qu'un. Chacun se bat autrement.
+- **Consignes claires :** un panneau dit quoi faire, une flèche montre où aller, et le sol se marque en rouge (danger), en vert (à l'abri) ou en bleu (ensemble). Plus la difficulté monte, moins il y a d'aides.
 - **Arènes :** pas de vagues. Choisis un style de combat (Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure »), puis affronte le boss.
 - **Entraide :** reste à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
 - **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
@@ -94,6 +109,7 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 - **Gare aux passages :** course de chaises à roulettes au bureau, transpalette, convoyeur qui s'emballe et racks qui tombent à l'entrepôt.
 - **Difficulté :** Stagiaire, CDI ou Heures sup non payées.
 - **Classement :** les meilleures parties de chaque carte, en solo et en équipe, gardées sur le PC de l'hôte même quand le jeu est mis à jour.
+- **Trois façons de jouer :** en solo, sur le même réseau, ou en ligne avec un lien et un code.
 - **Discussion :** dans la salle d'attente et sur le tableau de fin.
 - **Partie en cours :** on peut la rejoindre à tout moment.
 - **Introductions :** chaque carte a sa petite scène, que l'on peut passer.
@@ -105,6 +121,11 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 <details>
 <summary><b>Toutes les versions</b></summary>
 
+- **0.29 :** jeu en ligne : « Multijoueur en ligne » crée un lien et un code à envoyer à tes amis, qui jouent depuis chez eux sans rien installer. L'accueil propose maintenant solo, multijoueur local et multijoueur en ligne.
+- **0.28 :** cinq boss et une introduction pour chacune des deux nouvelles cartes.
+- **0.27 :** huitième carte, la tournée de livraison : toute l'équipe sur un camion à réparer en roulant.
+- **0.26 :** septième carte, la tour de bureaux, vue de côté, avec ses échelles et son ascenseur.
+- **0.25 :** aides de combat selon la difficulté, et boss un peu plus résistants.
 - **0.24 :** parties plus faciles à enchaîner : la carte et la difficulté suivantes se choisissent directement sous le tableau de fin. Les messages de la discussion s'affichent de nouveau.
 - **0.23 :** le jeu devient plus beau, sur les six cartes : vraies flammes, fumée et étincelles, ombres douces, sols et meubles détaillés, zombies qui reculent et tombent sous les coups. Contour des personnages et lumières en option, avec un compteur d'images par seconde.
 - **0.22 :** combats de boss bien plus clairs, sur toutes les cartes : un ordre en gros, une flèche à tes pieds, des zones et des flèches rouges au sol. Le combat du Maître du Temps est entièrement refait, avec trois phases et quatre nouveaux pouvoirs.
@@ -165,23 +186,25 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `src/weapons.js` | Les 15 armes |
 | `src/upgrades.js` | Noms, textes et niveaux des armes et des bonus |
 | `src/bosses.js` | Les boss de chaque carte |
-| `src/fights.js`, `src/fights-depot.js`, `src/fights-froid.js`, `src/fights-serveurs.js`, `src/fights-caverne.js`, `src/fights-arene.js` | Leurs combats : open space, entrepôt, chambre froide, salle des serveurs, caverne, arène |
+| `src/fights.js`, `src/fights-depot.js`, `src/fights-froid.js`, `src/fights-serveurs.js`, `src/fights-tour.js`, `src/fights-livraison.js`, `src/fights-caverne.js`, `src/fights-arene.js` | Leurs combats : open space, entrepôt, chambre froide, salle des serveurs, tour, tournée, caverne, arène |
 | `src/styles.js` | Les quatre styles de départ des arènes |
 | `src/jobs.js` | Les six métiers |
-| `src/maps.js` | Les six cartes |
+| `src/maps.js` | Les huit cartes |
 | `src/servers.js` | Règles de la salle des serveurs |
+| `src/tour.js`, `src/road.js` | Règles de la tour de bureaux et de la tournée de livraison |
 | `src/tips.js`, `src/guide.js` | Consignes des boss, et l'endroit où aller |
 | `src/cold.js` | Règles de la chambre froide |
 | `src/events.js` | Les six événements surprises |
 | `src/traffic.js`, `src/belts.js`, `src/gags.js` | Ce qui bouge dans le décor : passages, convoyeurs, incidents |
 | `scripts/icon.js`, `assets/icon.ico` | L'icône du `.exe` |
-| `src/story.js`, `src/story-depot.js`, `src/story-cold.js`, `src/story-serveurs.js`, `src/story-caverne.js`, `src/story-arene.js` | Déroulé des introductions, une par carte |
+| `src/story.js`, `src/story-depot.js`, `src/story-cold.js`, `src/story-serveurs.js`, `src/story-tour.js`, `src/story-tournee.js`, `src/story-caverne.js`, `src/story-arene.js` | Déroulé des introductions, une par carte |
 | `src/levels.js` | Niveaux de difficulté |
 | `src/records.js` | Classement et son fichier |
 | `src/awards.js` | Bilan de fin de partie et titres |
 | `src/shared.js` | Carte et réglages communs au serveur et au navigateur |
 | `src/room.js` | Joueurs connectés et messages |
 | `src/server.js` | Programme de l'hôte et connexion réseau |
+| `src/online.js` | Lien internet du jeu en ligne |
 | `public/3d/` | Figurines, cartes et mise en scène 3D |
 | `public/` | Reste de l'affichage : menus, textes, icônes, styles et mode 2D de secours |
 | `test/` | Tests automatiques |

@@ -14,7 +14,8 @@ export function near(g, o, d, a) {
   g.move(at, 0, 0, 40);
   return at;
 }
-export const free = (g, x, y, r) => !(Math.hypot(x - g.obstacles.disc?.x, y - g.obstacles.disc?.y) > g.obstacles.disc?.r - r) && x > r && y > r && x < WORLD.w - r && y < WORLD.h - r && g.obstacles.every(f => Math.hypot(x - clamp(x, f.x, f.x + f.w), y - clamp(y, f.y, f.y + f.h)) >= r);
+const within = (h, x, y, r) => x >= h.x + r && x <= h.x + h.w - r && y >= h.y + r && y <= h.y + h.h - r;
+export const free = (g, x, y, r) => !(Math.hypot(x - g.obstacles.disc?.x, y - g.obstacles.disc?.y) > g.obstacles.disc?.r - r) && !(g.obstacles.hull && !within(g.obstacles.hull, x, y, r)) && x > r && y > r && x < WORLD.w - r && y < WORLD.h - r && g.obstacles.every(f => Math.hypot(x - clamp(x, f.x, f.x + f.w), y - clamp(y, f.y, f.y + f.h)) >= r);
 // Point libre le plus proche d'un endroit voulu, en s'éloignant peu à peu.
 export function clear(g, x, y, r) {
   for (let i = 0; i < 90; i++) { const a = i * 2.4 + g.random(), d = i * 6, u = clamp(x + Math.cos(a) * d, r + 1, WORLD.w - r - 1), v = clamp(y + Math.sin(a) * d, r + 1, WORLD.h - r - 1); if (free(g, u, v, r)) return { x: u, y: v }; }
@@ -37,14 +38,20 @@ export function around(g, c, n, [from, to], apart, r) {
 // Objets propres à un combat, envoyés aux joueurs et dessinés par kind : [id, kind, x, y, r, angle, k, c].
 export const THING = { lane: 1, parcel: 2, panel: 3, beam: 4, post: 5, heater: 6, pull: 7, gust: 8, chest: 9, ice: 10, portal: 11, tile: 12, hands: 13, claw: 14, cover: 15, stack: 16, honey: 17, clock: 18, burrow: 19, plug: 20, glyph: 21, code: 22, lever: 23, disk: 24, laser: 25, turret: 26, popup: 27,
   // Le Maître du Temps : part du cadran qui va exploser, part qui explose, pointeuse, dossier urgent, faille.
-  slice: 28, burst: 29, tower: 30, bomb: 31, rift: 32 };
+  slice: 28, burst: 29, tower: 30, bomb: 31, rift: 32,
+  // Le Radar flasheur : l'éclair qui se prépare.
+  glare: 33,
+  // Les boss de la tour (fights-tour.js) : badge à prendre, badge demandé, purée, plateau, pile de factures, bouton d'arrêt, cabine, caisse suspendue, levier.
+  pass: 40, wanted: 41, puree: 42, tray: 43, pile: 44, button: 45, cab: 46, crate: 47, hook: 48,
+  // Les boss de la tournée : colis piégé, herses, câble, cabine, pièce, remorque.
+  trap: 50, spikes: 51, cable: 52, booth: 53, coin: 54, trailer: 55 };
 export const thing = (g, kind, at, o = {}) => ({ id: g.nextId++, kind, x: at.x, y: at.y, r: 0, a: 0, k: 0, c: 0, ...o });
 const r = Math.round;
 export const thingView = q => [q.id, q.kind, r(q.x), r(q.y), r(q.r), r(q.a * 1000) / 1000, r(q.k * 100), q.c];
 // Ce que chaque joueur a à faire, affiché au-dessus de lui : [nature, [joueur, valeurs…]…].
 export const DUTY = { order: 1, badge: 2, label: 3, frost: 4, honey: 5, fix: 6, bomb: 7 };
 // Un joueur retenu ne bouge plus : menotté par la Sécurité, avalé par le camion, ou figé par le Maître du Temps.
-export const HELD = { cuffed: 6, eaten: 7, frozen: 8, shock: 9 };
+export const HELD = { cuffed: 6, eaten: 7, frozen: 8, shock: 9, stun: 10 };
 export function hold(g, p, time, as) { p.held = g.time + time; p.heldAs = as; p.beams = []; }
 
 // Endroit où un joueur doit aller, d'après ce que l'hôte envoie. Sert aux flèches et aux joueurs simulés.

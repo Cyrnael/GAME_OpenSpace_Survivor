@@ -12,7 +12,7 @@ import { HOURS, TASKS } from '../../src/fights.js';
 import { DEVICE } from '../../src/devices.js';
 import { UP, isUltimate } from '../../src/upgrades.js';
 import { JOBS, AURA } from '../../src/jobs.js';
-import { MAPS, GAPS, ARENA, CAVE, SERVERS } from '../../src/maps.js';
+import { MAPS, GAPS, ARENA, CAVE, SERVERS, TOUR } from '../../src/maps.js';
 import { RIDE, groups, spotOf } from '../../src/traffic.js';
 import { GAG, GAGS, LORRY } from '../../src/gags.js';
 import { BELT, TRACKS, slats, crates } from '../../src/belts.js';
@@ -20,6 +20,7 @@ import { EVENT, SIGHT, safeArea, inFire } from '../../src/events.js';
 import { LAST, HOLO } from '../../src/fights.js';
 import { TIP } from '../../src/tips.js';
 import { signStage } from './signs.js';
+import { relicStage, RELIC_CAPS, palOf, glowOf } from './relics.js';
 import { loud } from '../signs2d.js';
 import { Kit } from './kit.js';
 import { JOINTS, employee, zombie, boss, gun, bruno, baker, duck, storeman, sleeper } from './people.js';
@@ -33,19 +34,29 @@ import { buildArena, DIAL } from './arena.js';
 import { buildSet, arenaTale } from './story-arene.js';
 import { buildCavern, cavernStage, cavernTale } from './cavern.js';
 import { serverTale } from './story-serveurs.js';
+import { TOWER_CAPS } from './tour-props.js';
+import { buildTower, towerStage, frameTower, LANE } from './tour.js';
 import { buildServers, sparks, sleeve, grip as grasp } from './servers.js';
 import { hourglass } from './master.js';
+import { ROUTE_CAPS } from './chiefs-route.js';
+import { buildVerge, tripTale } from './story-tournee.js';
+import { TRIP_CAPS, headingOf, saddle, onTrailer } from './chiefs-livraison.js';
+import { buildRoad, roadStage, floorAt, LOW, bendOf, lookRear } from './road.js';
+import { BARRIER } from '../../src/shared.js';
+import { ROUTE } from '../../src/maps.js';
 import { MASTER } from '../../src/fights-arene.js';
 import { BEAR } from '../../src/fights-caverne.js';
 import { SEATS } from '../../src/story.js';
+import { buildLift, liftTale } from './story-tour.js';
 import { buildFreezer, coldTale } from './story-cold.js';
 import { HORDE, DUCK_SIZE, MAN_SIZE } from '../../src/story-depot.js';
 import { matter, setLook, sunlight, outline, halo, SHINY } from './look.js';
 import { particles } from './particles.js';
+import { BASE, FOOT } from '../../src/tour.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
 // Nombre maximal d'exemplaires affichés de chaque objet.
-const CAPS = { ...SERVER_CAPS, alarm: 5, alarmOn: 5, stalactite: 60, boulder: 12, burrow: 6, nest: 1, honeypot: 1, lamp: 8, leaflet: 40, chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 30, page: 170, slat: 260, freight: 260, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90, shot5: 90, shot6: 90, shot7: 90, cup: 1, shard: 110, sticker: 14, portal: 4, portalOff: 4, probe: 8, battery: 10, star: 16, order: 40, panel: 3, badger: 5, heater: 5, heaterOff: 5, chest: 1, tape: 16, expired: 4, shot8: 90, shot9: 60, shot10: 60, shot11: 60, shot12: 90, shot13: 60, shot14: 90, gate0: 6, gate1: 6, gate2: 6, gateZombie: 6, gateBoss: 3, tie: 1, plug: 1 };
+const CAPS = { ...SERVER_CAPS, ...RELIC_CAPS, ...TOWER_CAPS, ...ROUTE_CAPS, ...TRIP_CAPS, alarm: 5, alarmOn: 5, stalactite: 60, boulder: 12, burrow: 6, nest: 1, honeypot: 1, lamp: 8, leaflet: 40, chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 30, page: 170, slat: 260, freight: 260, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90, shot5: 90, shot6: 90, shot7: 90, cup: 1, shard: 110, sticker: 14, portal: 4, portalOff: 4, probe: 8, battery: 10, star: 40, order: 40, panel: 3, badger: 5, heater: 5, heaterOff: 5, chest: 1, tape: 16, expired: 4, shot8: 90, shot9: 60, shot10: 60, shot11: 60, shot12: 90, shot13: 60, shot14: 90, gate0: 6, gate1: 6, gate2: 6, gateZombie: 6, gateBoss: 3, tie: 1, plug: 1 };
 // Axes de l'image des ombres, vue depuis le soleil.
 const sunX = new T.Vector3(0, 1, 0).cross(SUN).normalize(), sunY = SUN.clone().normalize().cross(sunX);
 const NIGHT = 0.6; // part de lumière qui reste pendant la coupure de courant
@@ -54,12 +65,17 @@ const yawOf = a => Math.PI / 2 - a; // angle du jeu vers rotation d'un modèle t
 
 const m1 = new T.Matrix4(), m2 = new T.Matrix4(), root = new T.Matrix4(), v1 = new T.Vector3(), v2 = new T.Vector3(), q1 = new T.Quaternion(), e1 = new T.Euler(), one = new T.Vector3(1, 1, 1), col = new T.Color(), WHITE = new T.Color('#fff');
 
+// Vue de côté (la tour) : la hauteur du jeu devient la hauteur de l'image, et la profondeur ne sert plus qu'à ranger les gens.
+const FEET = (BASE - FOOT) / U, MID = BASE / U;
 export function createWorld(canvas, ground) {
+  let side = false, wall = false, deep = 0, laid = false; // side : on dessine la tour ; deep : profondeur du moment ; laid : cercles posés au sol
+  const flat3 = v => side ? v.set(v.x, FEET - v.z + v.y, deep) : v;
   const R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   R.setPixelRatio(1); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 0.9;
   const env = new T.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
-  const scene = new T.Scene(), top = new T.PerspectiveCamera(FOV, 1, 3, 140), eyes = new T.PerspectiveCamera(68, 1, 0.05, 80), BACK = new T.Color('#141a2c');
-  let cam = top; // vue du dessus, ou par les yeux du personnage (eyes)
+  const scene = new T.Scene(), top = new T.PerspectiveCamera(FOV, 1, 3, 140), eyes = new T.PerspectiveCamera(68, 1, 0.05, 80), rear = new T.PerspectiveCamera(42, 1, 3, 170), BACK = new T.Color('#141a2c');
+  let cam = top; // vue du dessus, par les yeux du personnage (eyes), ou de derrière le camion (rear)
+  let onRoad = false, trailer = null; const low = (x, y) => onRoad && !onTrailer(trailer, x, y) ? floorAt(x, y) : 0; // sur la route, le sol est plus bas que le plateau
   const torch = new T.SpotLight('#fff1d6', 0, 34, 0.58, 0.6, 0.72); torch.visible = false; scene.add(torch, torch.target);
   scene.background = BACK; scene.environment = env;
   const sky = new T.HemisphereLight('#cfe0ff', '#8a6a5a', 0.8), sun = new T.DirectionalLight('#ffe2b4', 3); scene.add(sky, sun, sun.target);
@@ -83,7 +99,7 @@ export function createWorld(canvas, ground) {
     }
     put(matrix, tint = WHITE) { if (this.n >= this.cap) return; for (const m of this.meshes) { m.setMatrixAt(this.n, matrix); m.setColorAt(this.n, tint); } this.n++; }
     // Position, rotation (ordre YXZ) et taille ; s peut être un nombre ou un vecteur.
-    at(x, y, z, rx, ry, rz, s, tint) { this.put(m1.compose(v1.set(x, y, z), q1.setFromEuler(e1.set(rx, ry, rz, 'YXZ')), typeof s === 'number' ? v2.setScalar(s) : s), tint); }
+    at(x, y, z, rx, ry, rz, s, tint) { this.put(m1.compose(flat3(v1.set(x, y, z)), q1.setFromEuler(e1.set(rx, ry, rz, 'YXZ')), typeof s === 'number' ? v2.setScalar(s) : s), tint); }
     end() {
       // Contour facultatif, fabriqué la première fois qu'il sert.
       if (this.inked && options.outline && this.n && !this.line) { const m = this.meshes.find(m => m.material === solid); if (m) { this.line = outline(m, this.cap < 8 ? 0.01 : 0.026); scene.add(this.line); } else this.inked = false; }
@@ -95,7 +111,7 @@ export function createWorld(canvas, ground) {
   class Crowd { // un personnage articulé, en plusieurs exemplaires
     constructor(fig, cap, into, skin) { this.bones = Object.keys(JOINTS).filter(k => fig[k]).map(k => ({ name: k, joint: (fig.joints ?? JOINTS)[k], batch: new Batch(fig[k], cap, into, skin, true) })); }
     put(x, y, z, yaw, s, { walk = 0, arms, tint, lie = 0, tilt = 0, hand, sit } = {}) {
-      root.compose(v1.set(x, y, z), q1.setFromEuler(e1.set(lie, yaw, tilt, 'YXZ')), v2.setScalar(s));
+      root.compose(flat3(v1.set(x, y, z)), q1.setFromEuler(e1.set(lie, yaw, tilt, 'YXZ')), v2.setScalar(s));
       const step = Math.sin(walk) * 0.55, bob = walk ? Math.abs(Math.cos(walk)) * 0.05 : 0;
       for (const { name, joint, batch } of this.bones) {
         const [jx, jy, jz] = joint, left = name.endsWith('L') ? 1 : -1;
@@ -127,13 +143,13 @@ export function createWorld(canvas, ground) {
   let used = 0, taken = [0, 0];
   function mark(shape, x, y, r, color, opacity, h = 0.03, turn = 0, map = null, add = false) {
     if (opacity <= 0.01) return; const kind = map ? 1 : 0, pool = kind ? printed : plain, m = pool[taken[kind]] ?? fresh(pool); used++; taken[kind]++;
-    m.visible = true; m.geometry = typeof shape === 'string' ? flatGeo[shape] : shape; m.position.set(x / U, h + used * 0.0004, y / U); m.rotation.y = turn; m.scale.set(r / U, 1, r / U);
+    m.visible = true; m.geometry = typeof shape === 'string' ? flatGeo[shape] : shape; if (side) { const lying = laid && r <= 90; m.rotation.set(lying ? 0 : Math.PI / 2, turn, 0); m.position.set(x / U, lying ? FEET - y / U + h + used * 0.0004 : MID - y / U, lying ? deep : deep - 0.3 + used * 0.0004); } else { m.rotation.set(0, turn, 0); m.position.set(x / U, h + low(x, y) + used * 0.0004, y / U); } m.scale.set(r / U, 1, r / U);
     m.material.color.set(color); m.material.opacity = opacity; if (m.material.map !== map) { m.material.map = map; m.material.needsUpdate = true; } m.material.blending = add ? T.AdditiveBlending : T.NormalBlending; m.renderOrder = used; return m;
   }
   const tube = new T.CylinderGeometry(1, 1, 1, 7, 1, true), ray = opacity => { const m = new T.InstancedMesh(tube, new T.MeshBasicMaterial({ transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }), 700); m.frustumCulled = false; m.setColorAt(0, WHITE); scene.add(m); return { m, n: 0 }; };
   const cores = ray(1), halos = ray(0.5), UPV = new T.Vector3(0, 1, 0), pa = new T.Vector3(), pb = new T.Vector3();
   function beam(ax, ah, ay, bx, bh, by, w, color, core = '#ffffff') {
-    pa.set(ax / U, ah, ay / U); pb.set(bx / U, bh, by / U); const len = pa.distanceTo(pb); if (len < 0.01) return;
+    flat3(pa.set(ax / U, ah + low(ax, ay), ay / U)); flat3(pb.set(bx / U, bh + low(bx, by), by / U)); const len = pa.distanceTo(pb); if (len < 0.01) return;
     q1.setFromUnitVectors(UPV, v1.copy(pb).sub(pa).divideScalar(len)); pa.lerp(pb, 0.5);
     for (const [r, k, c] of [[halos, w, color], [cores, w * 0.36, core]]) if (r.n < 700) { r.m.setMatrixAt(r.n, m1.compose(pa, q1, v2.set(k, len, k))); r.m.setColorAt(r.n, col.set(c)); r.n++; }
   }
@@ -143,7 +159,7 @@ export function createWorld(canvas, ground) {
   const heatMap = new T.CanvasTexture(heat); heatMap.colorSpace = T.SRGBColorSpace;
   const fire = new T.InstancedMesh(new T.IcosahedronGeometry(1, 2), new T.MeshMatcapMaterial({ matcap: heatMap, toneMapped: false }), 420); fire.frustumCulled = false; fire.setColorAt(0, WHITE); scene.add(fire);
   let fires = 0, booms = [];
-  const puff = (x, h, y, r, c) => { if (FX.puff(x, h, y, r, c) || fires >= 420 || r <= 0) return; fire.setMatrixAt(fires, m1.compose(v1.set(x / U, h, y / U), q1.identity(), v2.setScalar(r))); fire.setColorAt(fires++, col.set(c)); };
+  const puff = (x, h, y, r, c) => { if (FX.puff(x, h, y, r, c) || fires >= 420 || r <= 0) return; fire.setMatrixAt(fires, m1.compose(flat3(v1.set(x / U, h, y / U)), q1.identity(), v2.setScalar(r))); fire.setColorAt(fires++, col.set(c)); };
 
   // Vapeur blanche : la tasse du vrai Samuel, ou celle qu'il laisse en partant.
   const wisps = (x, y, h, tall, r, now) => { for (let j = 0; j < 8; j++) { const f = (now / 1700 + j / 8) % 1; FX.smoke.put(x + Math.sin(j * 4 + now / 280) * 9 * f, h + f * tall, y, r * 1.5 * Math.sin(Math.sqrt(f) * Math.PI) + 0.02, '#ffffff', 0.55, f * 0.3, 0, 0, j * 0.21); } };
@@ -187,7 +203,7 @@ export function createWorld(canvas, ground) {
 
   // --- Cartes, construites à la première utilisation
   const maps = [];
-  const mapAt = i => maps[i] ??= (() => { const m = i === ARENA ? buildArena() : i === CAVE ? buildCavern() : i === SERVERS ? buildServers() : buildMap(MAPS[i], ground[MAPS[i].key]); m.visible = false; scene.add(m); return m; })();
+  const mapAt = i => maps[i] ??= (() => { const m = i === ARENA ? buildArena() : i === CAVE ? buildCavern() : i === SERVERS ? buildServers() : i === TOUR ? buildTower() : i === ROUTE ? buildRoad() : buildMap(MAPS[i], ground[MAPS[i].key]); m.visible = false; scene.add(m); return m; })();
 
   const place = (m, x, z) => m.position.set(x, 0, z), CHILL = new T.Color('#86a8ff'); // une introduction peut emprunter une carte : elle retrouve sa place ici
   let power = 1, frozen = 0, flow = 0, hush = 1, level = 2, W = 1, H = 1, scale = 1, night = 1, unit = 30;
@@ -206,11 +222,12 @@ export function createWorld(canvas, ground) {
     // Nombre de points plafonné : un écran 4K ne doit pas demander quatre fois plus de travail.
     const k = Math.min(level === 2 ? Math.min(dpr, 1.5) : level === 1 ? 1 : 0.75, Math.sqrt([0.75e6, 1.5e6, 2.6e6][level] / (w * h)));
     if (w === W && h === H && k === scale) return;
-    W = w; H = h; scale = k; R.setSize(Math.round(w * k), Math.round(h * k), false); for (const c of [top, eyes]) { c.aspect = w / h; c.updateProjectionMatrix(); }
+    W = w; H = h; scale = k; R.setSize(Math.round(w * k), Math.round(h * k), false); for (const c of [top, eyes, rear]) { c.aspect = w / h; c.updateProjectionMatrix(); }
   }
   // Point du jeu vers pixels de la page. h : hauteur au-dessus du sol.
-  const project = (x, y, h = 0) => { v1.set(x / U, h, y / U).project(cam); return [(v1.x + 1) * W / 2, (1 - v1.y) * H / 2]; };
+  const project = (x, y, h = 0) => { (wall ? v1.set(x / U, FEET - y / U + h, LANE.team) : v1.set(x / U, h, y / U)).project(cam); return [(v1.x + 1) * W / 2, (1 - v1.y) * H / 2]; };
   function look(eye) {
+    if (side) { unit = frameTower(cam, sun, W, H, eye); return { x: 1200, y: 975, vw: 4000, vh: 4000 }; }
     const zoom = clamp(Math.max(W / 1350, H / 800), 0.6, 1.5), vw = W / zoom, vh = H / zoom;
     const { x, y } = eye; // le personnage reste au centre, même contre un mur
     const d = vh / U / (2 * Math.tan(FOV * Math.PI / 360)) * 0.94; unit = H / (2 * Math.tan(FOV * Math.PI / 360) * d);
@@ -220,8 +237,16 @@ export function createWorld(canvas, ground) {
     sun.target.position.set(0, 0, 0).addScaledVector(sunX, Math.round(across / texel) * texel).addScaledVector(sunY, Math.round(along / texel) * texel); sun.position.copy(sun.target.position).add(SUN);
     return { x, y, vw, vh };
   }
+  // De derrière le camion : tout le plateau tient dans l'image.
+  let leaning = 0, slide = 0; // le camion penche du côté où l'équipe se met, quand il faut éviter les herses
+  function lookBack(eye, rd, now, lean = 0, n = 0) { // slide : la vue glisse vers l'arrière pour la dépanneuse, vers l'avant pour le péage
+    slide += ((n === 34 ? 3.4 : n === 35 ? -1.8 : 0) - slide) * 0.06;    leaning += (lean - leaning) * 0.12;
+    const go = rd ? rd[1] / 100 : 1, k = bendOf(rd?.[4]) / 0.0085, z = 19; unit = lookRear(rear, eye, W, H, Math.sin(now / 90) * 0.012 * go, k * 0.035 + leaning * 0.05, slide);
+    const texel = 52 / sun.shadow.mapSize.x, across = v1.set(30, 0, z).dot(sunX), along = v1.dot(sunY); sun.target.position.set(0, 0, 0).addScaledVector(sunX, Math.round(across / texel) * texel).addScaledVector(sunY, Math.round(along / texel) * texel); sun.position.copy(sun.target.position).add(SUN);
+    return { x: 1200, y: 800, vw: 3400, vh: 2400 };
+  }
   // Vue à la première personne. eye : place du joueur ; f : regard (yaw, pitch), hauteur, roulis.
-  const FOG = new T.Fog('#070b16', 12, 58), DIM = new T.Color('#04060c'), LIT = new T.Color('#1b2536'), ahead = new T.Vector3();
+  const DAY = new T.Color('#b5dcf2'), HAZE = new T.Fog('#b5dcf2', 60, 118), FOG = new T.Fog('#070b16', 12, 58), DIM = new T.Color('#04060c'), LIT = new T.Color('#1b2536'), ahead = new T.Vector3();
   function lookFirst(eye, f) {
     // Collé à soi, un personnage remplirait l'écran : il est dessiné un peu plus loin, dans la même direction.
     const push = (x, y) => { const dx = x - eye.x, dy = y - eye.y, d = Math.hypot(dx, dy) || 1, k = Math.max(d, 38 + d * 0.45) / d; return d > 69 ? [x, y] : [eye.x + dx * k, eye.y + dy * k]; };
@@ -247,6 +272,7 @@ export function createWorld(canvas, ground) {
     if (f.kick > 0.75) { v1.set(x, y + 0.02, z - 0.2).applyMatrix4(cam.matrixWorld); puff(v1.x * U, v1.y, v1.z * U, 0.018 + Math.random() * 0.012, '#ffd27a'); light(0, v1.x * U, v1.z * U, '#ffc47a', 9); }
   }
   const turn = (key, goal, dt) => { const old = yaws.get(key) ?? goal, d = Math.atan2(Math.sin(goal - old), Math.cos(goal - old)), y = old + d * Math.min(1, dt * 12); yaws.set(key, y); return y; };
+  const facing = dx => dx < 0 ? -1.12 : 1.12, along = a => side ? [a, Math.PI / 2] : [0, yawOf(a)]; // de profil, un peu tourné vers nous ; angle d'un projectile
   const nearest = (ps, x, y) => { let best = null, bd = Infinity; for (const p of ps) { const d = (p[1] - x) ** 2 + (p[2] - y) ** 2; if (p[4] && d < bd) { bd = d; best = p; } } return best; };
 
   // Tapis des convoyeurs et leurs caisses, seulement ce qui est à l'écran.
@@ -255,6 +281,7 @@ export function createWorld(canvas, ground) {
     for (const p of slats(off)) { if (seen(p.x, p.y)) item('slat').at(p.x / U, 0, p.y / U, 0, Math.atan2(p.dx, p.dy), 0, v2.set(1, 1, p.len / U), tint); }
     for (const b of crates(off)) if (seen(b.x, b.y)) item('freight').at(b.x / U, 0.02 + (mad ? Math.abs(Math.sin(now / 45 + b.k)) * 0.12 : 0), b.y / U, 0, Math.atan2(b.dx, b.dy) + (mad ? Math.sin(now / 60 + b.k) * 0.15 : 0), 0, 0.92 + (b.k & 1) * 0.12);
   }
+  const style = map => map === SERVERS || map === TOUR ? 0 : map === ROUTE ? 1 : map; // tenue des zombies : sur la route, celle de l'entrepôt
   // Assis sur une chaise lancée ?
   const seated = (s, x, y) => { if (s.map !== 0 || s.ride?.[4] !== RIDE.go) return false; const [axis, , u] = s.ride, along = axis ? 'y' : 'x'; return groups(0, along).some(q => Math.abs((axis ? y : x) - spotOf(q, along, u)) < 9 && q.seats.some(v => Math.abs((axis ? x : y) - v) < 6)); };
   function zombies(s, view) {
@@ -264,17 +291,19 @@ export function createWorld(canvas, ground) {
       let [x, y] = at(a.Z, e); if (view.push) [x, y] = view.push(x, y); if (view.sees && !view.sees(x, y) || Math.abs(x - view.x) > view.vw * 0.75 + 120 || y < view.y - view.vh * 1.05 - 120 || y > view.y + view.vh * 0.8 + 120) continue;
       const [id, , , type, hp, state, n] = e, t = ZOMBIES[type], big = type >= FIRST_BOSS, old = a.Z.get(id), p = nearest(b.p, x, y);
       const post = big && s.ft?.[7]?.find(q => q[1] === THING.beam || q[1] === THING.lane || q[1] === THING.claw || q[1] === THING.disk), rolling = big && state === 14 && old && Math.hypot(e[1] - old[1], e[2] - old[2]) > 1; // il regarde là où va sa lampe ou sa charge
-      const moved = post ? yawOf(post[5]) : rolling ? Math.atan2(e[1] - old[1], e[2] - old[2]) : type === FIVES && old && Math.hypot(e[1] - old[1], e[2] - old[2]) > 1 ? Math.atan2(e[1] - old[1], e[2] - old[2]) : p ? Math.atan2(p[1] - x, p[2] - y) : 0;
-      const face = turn(id, moved, dt), size = type > FIRST_BOSS + BEAR || type === COPY && n === VIRUS_FIGHT.mark ? (type === COPY ? BOSSES[VIRUS].r : t.r) / 14.1 * 0.78 : big ? t.r / 14.1 * (n && type === FIRST_BOSS + 4 ? LAST.size : type === FIRST_BOSS + YETI ? 1 - YETI_FIGHT.small * (s.ft?.[6]?.[0] ?? 0) / 100 : type > FIRST_BOSS + YETI && type < FIRST_BOSS + MASTER ? 1 + (s.ft?.[6]?.[0] ?? 0) / 100 : 1) : type === COPY && n > 1 ? ZOMBIES[FIRST_BOSS + MASTER].r / 14.1 : type === COPY || type === GHOST ? t.r / 14.1 : type === BONE ? 1.15 : type === DUCK || type === GIANT ? t.r / 12 : type === PALLET ? t.r / 17 : t.r / 14;
+      const trip = type - FIRST_BOSS >= 32, moved = trip ? headingOf(type - FIRST_BOSS, x) : post ? yawOf(post[5]) : rolling ? Math.atan2(e[1] - old[1], e[2] - old[2]) : (type === FIVES || state === 30) && old && Math.hypot(e[1] - old[1], e[2] - old[2]) > 1 ? Math.atan2(e[1] - old[1], e[2] - old[2]) : p ? Math.atan2(p[1] - x, p[2] - y) : 0;
+      const face = turn(id, side ? facing(big && state === 14 ? 1200 - x : p ? p[1] - x : 1) : moved, dt); if (side) deep = big ? LANE.boss : LANE.foes + id % 7 * 0.07; const size = type > FIRST_BOSS + BEAR || type === COPY && n === VIRUS_FIGHT.mark ? (type === COPY ? BOSSES[VIRUS].r : t.r) / 14.1 * 0.78 : big ? t.r / 14.1 * (n && type === FIRST_BOSS + 4 ? LAST.size : type === FIRST_BOSS + YETI ? 1 - YETI_FIGHT.small * (s.ft?.[6]?.[0] ?? 0) / 100 : type > FIRST_BOSS + YETI && type < FIRST_BOSS + MASTER ? 1 + (s.ft?.[6]?.[0] ?? 0) / 100 : 1) : type === COPY && n > 1 ? ZOMBIES[FIRST_BOSS + MASTER].r / 14.1 : type === COPY || type === GHOST ? t.r / 14.1 : type === BONE ? 1.15 : type === DUCK || type === GIANT ? t.r / 12 : type === PALLET ? t.r / 17 : t.r / 14;
       if (s.hits?.dead(id)) continue; const hit = s.hits?.react(id, now, x, y, face), yaw = face + (hit?.twist ?? 0);
       if (type === BONE) { horde(type, n).put(x / U, 0, y / U, id * 1.7, size, { tint: hp < 100 ? col.set('#ffffff').lerp(new T.Color('#ff9a80'), 0.5 - hp / 200) : WHITE }); heads.push({ x, y, type, hp, size, n, state, yaw: 0 }); mark('ring', x, y, n ? 36 : 30, n ? '#ffb53a' : '#fff3cf', n ? 1 : 0.7, 0.04); if (n) { light(0, x, y, '#ffb53a', 25); beam(x, 2.2, y, x, 6, y, 0.12, '#ffb53a', '#fff0c0'); } continue; }
-      const doze = big && type === FIRST_BOSS + BEAR && state === 5, kind = doze ? crowd('gryzzly-dort', () => sleeper(), 1) : big ? chief(type - FIRST_BOSS, type === FIRST_BOSS + 22) : horde(type, n, s.map === SERVERS ? 0 : s.map);
+      const doze = big && type === FIRST_BOSS + BEAR && state === 5, kind = doze ? crowd('gryzzly-dort', () => sleeper(), 1) : big ? chief(type - FIRST_BOSS, type === FIRST_BOSS + 22) : horde(type, n, style(s.map));
+      if (type === BARRIER) { y -= 150 * (1 - (s.rd?.[4]?.[1] ?? 0) / 1000); kind.put(x / U, LOW, y / U, 0, 1 + 0.02 * Math.sin(now / 90)); mark('ring', x, y, 120, '#ff5a3c', 0.8, 0.05); heads.push({ x, y, type, hp, size: 1.25, n, state, yaw: 0 }); continue; }
       if (big && state === 22) { duels.stare(x, y, size, face, now); heads.push({ x, y, type, hp, size, n, state, yaw: face }); continue; } // le fantôme, invisible : deux yeux dans le noir
       const sat = seated(s, x, y);
       const held = state === 2 || state === 10 || state === 11 || state === 18 && !big, off = state === 4, shake = state === 10 ? Math.sin(now / 30 + id) * 0.05 : state === 1 ? Math.sin(now / 18) * 0.12 : 0;
-      kind.put(x / U + shake + (hit?.dx ?? 0), doze ? 0.25 : sat ? 0.42 : off ? 0.3 : type === DUCK || type === GIANT ? Math.abs(Math.sin(now / (type === GIANT ? 170 : 90) + id)) * (type === GIANT ? 0.4 : 0.12) : 0, y / U + (hit?.dy ?? 0), doze ? 0 : yaw, doze ? size * (0.84 + 0.012 * Math.sin(now / 700)) : size, { walk: held || off || sat || state === 5 || state === 7 || state >= 12 ? 0.01 : now / (big ? 160 : 130) + id, arms: state === 5 || state === 12 ? undefined : state === 21 || big && (state === 18 || state === 19 || state === 20) ? 'up' : state === 13 || state === 17 ? 'hold' : state === 15 ? RADIO : 'zombie', lie: (hit?.lie ?? 0) + (off ? -1.4 : state === 21 ? 0.3 : doze ? 0 : state === 5 ? 0.24 + Math.sin(now / 700) * 0.05 : state === 7 ? 0.35 + Math.sin(now / 70) * 0.1 : state === 14 ? 0.5 : state === 13 ? 0.16 : state === 20 ? -0.2 + Math.sin(now / 40) * 0.02 : state === 16 ? -0.12 + Math.sin(now / 50) * 0.02 : state === 17 ? 0.3 + Math.sin(now / 110) * 0.12 : 0), tilt: (hit?.tilt ?? 0) + (held || off || doze ? 0 : state === 12 ? Math.sin(now / 240) * 0.2 : Math.sin(now / 260 + id) * 0.05), tint: hit?.tint ? col.setRGB(...hit.tint) : state === 21 ? col.set('#ffc2b0') : state === 10 ? WHITE : state === 18 && !big ? col.set('#8fb0ff') : held ? col.set('#a9d8ff') : state === 3 ? col.set('#d0ecff') : state === 1 || state === 9 && now % 300 < 150 ? col.set(type === FIRST_BOSS + YETI ? '#8fd0ff' : '#ffb0a0') : off ? col.set('#8a93a0') : state === 8 ? col.set(now % 160 < 80 ? '#7fe9ff' : '#dffaff') : state === 5 ? col.set('#aab4d8') : WHITE });
+      kind.put(x / U + shake + (hit?.dx ?? 0), doze ? 0.25 : sat ? 0.42 : off ? 0.3 : state === 31 ? 0.75 : type === DUCK || type === GIANT ? Math.abs(Math.sin(now / (type === GIANT ? 170 : 90) + id)) * (type === GIANT ? 0.4 : 0.12) : low(x, y) + (trip ? saddle(type - FIRST_BOSS) * size + Math.sin(now / 45) * 0.03 : 0), y / U + (side ? 0 : hit?.dy ?? 0), doze ? 0 : yaw, doze ? size * (0.84 + 0.012 * Math.sin(now / 700)) : size, { walk: trip || held || off || sat || state === 5 || state === 7 || state >= 12 && state < 30 ? 0.01 : state === 31 ? now / 45 : now / (big ? 160 : 130) + id, arms: state === 5 || state === 12 ? undefined : state === 21 || state === 31 || big && (state === 18 || state === 19 || state === 20) ? 'up' : state === 13 || state === 17 ? 'hold' : state === 15 ? RADIO : 'zombie', lie: (hit?.lie ?? 0) + (off ? -1.4 : state === 21 ? 0.3 : state === 31 ? -1.1 : doze ? 0 : state === 5 ? 0.24 + Math.sin(now / 700) * 0.05 : state === 7 ? 0.35 + Math.sin(now / 70) * 0.1 : state === 14 ? 0.5 : state === 13 ? 0.16 : state === 20 ? -0.2 + Math.sin(now / 40) * 0.02 : state === 16 ? -0.12 + Math.sin(now / 50) * 0.02 : state === 17 ? 0.3 + Math.sin(now / 110) * 0.12 : 0), tilt: (hit?.tilt ?? 0) + (held || off || doze ? 0 : state === 12 ? Math.sin(now / 240) * 0.2 : Math.sin(now / 260 + id) * 0.05), tint: hit?.tint ? col.setRGB(...hit.tint) : state === 21 ? col.set('#ffc2b0') : state === 10 ? WHITE : state === 18 && !big ? col.set('#8fb0ff') : held ? col.set('#a9d8ff') : state === 3 ? col.set('#d0ecff') : state === 1 || state === 9 && now % 300 < 150 ? col.set(type === FIRST_BOSS + YETI ? '#8fd0ff' : '#ffb0a0') : off ? col.set('#8a93a0') : state === 8 ? col.set(now % 160 < 80 ? '#7fe9ff' : '#dffaff') : state === 5 ? col.set('#aab4d8') : WHITE });
       if (hit?.tags && !big && !off) stickers(id, x, y, yaw, size, hit.tags, (hit?.lie ?? 0) + (state === 21 ? 0.3 : 0));
       if (type >= COPY) extras(s, { id, x, y, type, state, n, size, yaw, r: t.r });
+      if (state === 30) relics.pirate(x, y, size, now);
       if (state === 11) stage.ice(x, y, yaw, size * 0.92); else if (state === 10) mark('ring', x, y, 26 * size, '#ffd21f', 0.9, 0.09);
       if (state === 2) item('film').at(x / U, 0, y / U, 0, yaw, 0, size);
       if (type === GIANT) { mark('ring', x, y, t.r * 1.5, '#ffd23f', 0.8, 0.04); if (state === 1) mark('disc', x, y, t.r * 1.5, '#ff4a30', 0.4, 0.04); }
@@ -290,8 +319,8 @@ export function createWorld(canvas, ground) {
   const hashed = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233 + 3) * 43758.5; return v - Math.floor(v); };
   // Zombies battus qui tombent, et éclats des coups.
   function fallen(s, view) {
-    const near = view.sees ?? ((x, y) => Math.abs(x - view.x) < view.vw * 0.75 + 80 && Math.abs(y - view.y) < view.vh * 1.1), style = s.map === SERVERS ? 0 : s.map;
-    for (const b of s.hits.bodies(s.now)) { if (!near(b.x, b.y)) continue; const t = ZOMBIES[b.type], size = b.type === DUCK || b.type === GIANT ? t.r / 12 : b.type === PALLET ? t.r / 17 : t.r / 14; if (b.t < 1.3) FX.stain.put(b.x, b.y, 30 * size, 0.55 * Math.min(1, (1.3 - b.t) * 3)); horde(b.type, b.n, style).put(b.x / U, b.h * size, b.y / U, b.yaw, size, { walk: 0.01, arms: b.t < 0.5 ? 'up' : undefined, lie: b.lie + b.roll, tilt: b.tilt, tint: col.setRGB(...b.tint) }); if (b.look === 4 && b.t < 1.2) for (let j = 0; j < 3; j++) { const f = (s.now / 700 + j / 3) % 1; puff(b.x + Math.sin(j * 4 + b.at) * 12, 0.3 + f * 1.3, b.y + Math.cos(j * 4) * 12, 0.13 * Math.sin(f * Math.PI), '#4a464a'); } }
+    const near = view.sees ?? ((x, y) => Math.abs(x - view.x) < view.vw * 0.75 + 80 && Math.abs(y - view.y) < view.vh * 1.1), look = style(s.map); if (side) deep = LANE.foes;
+    for (const b of s.hits.bodies(s.now)) { if (!near(b.x, b.y)) continue; const t = ZOMBIES[b.type], size = b.type === DUCK || b.type === GIANT ? t.r / 12 : b.type === PALLET ? t.r / 17 : t.r / 14; if (b.t < 1.3 && !low(b.x, b.y)) FX.stain.put(b.x, b.y, 30 * size, 0.55 * Math.min(1, (1.3 - b.t) * 3)); if (b.type === BARRIER) continue; horde(b.type, b.n, look).put(b.x / U, (side ? Math.max(0.2, b.h) : b.h) * size + low(b.x, b.y), b.y / U, b.yaw, side && b.t > 1 ? size * Math.max(0.01, 1 - (b.t - 1) / 0.6) : size, { walk: 0.01, arms: b.t < 0.5 ? 'up' : undefined, lie: b.lie + b.roll, tilt: b.tilt, tint: col.setRGB(...b.tint) }); if (b.look === 4 && b.t < 1.2) for (let j = 0; j < 3; j++) { const f = (s.now / 700 + j / 3) % 1; puff(b.x + Math.sin(j * 4 + b.at) * 12, 0.3 + f * 1.3, b.y + Math.cos(j * 4) * 12, 0.13 * Math.sin(f * Math.PI), '#4a464a'); } }
     for (const p of s.hits.specks(s.now)) if (near(p.x, p.y)) p.shape === 'puff' ? puff(p.x, p.h, p.y, p.r, p.color) : item('chunk').at(p.x / U, p.h, p.y / U, p.spin, p.spin * 0.7, 0, p.r, col.set(p.color));
   }
   // Ce qui distingue chaque combat : café fumant du vrai Samuel, bouclier et liens de Cryptophe, lueur des fantômes.
@@ -336,20 +365,21 @@ export function createWorld(canvas, ground) {
       let [x, y] = at(a.P, p); if (p[0] === me && mine?.alive) ({ x, y } = mine);
       const r = roster.get(p[0]), color = r?.color ?? '#999999', job = r?.job ?? 0, old = a.P.get(p[0]);
       const dx = p[0] === me ? dir.x : old ? p[1] - old[1] : 0, dy = p[0] === me ? dir.y : old ? p[2] - old[2] : 0, moving = Math.hypot(dx, dy) > 0.01, armed = !!p[9][UP.gun];
-      const yaw = turn('p' + p[0], moving ? Math.atan2(dx, dy) : armed ? yawOf(p[5]) : yaws.get('p' + p[0]) ?? 0, dt), X = x / U, Z = y / U;
+      const leg = side ? s.tw?.[8].find(q => q[0] === p[0]) : null, up = leg && leg[2] & 1, air = leg && !(leg[2] & 7); if (side) deep = s.tw && towers.inside(s.tw, x, y, leg) ? LANE.cabin : LANE.team + b.p.indexOf(p) * 0.03;
+      const yaw = side ? turn('p' + p[0], up ? Math.PI : dx ? facing(dx) : yaws.get('p' + p[0]) ?? facing(1), dt) : turn('p' + p[0], moving ? Math.atan2(dx, dy) : armed ? yawOf(p[5]) : yaws.get('p' + p[0]) ?? 0, dt), X = x / U, Z = y / U;
       out.push({ p, x, y, r }); const hidden = s.fps?.hide === p[0];
       if (p[10] === -1) { item('tomb').at(X, 0, Z, 0, 0.15, 0, 1); mark('thick', x, y, 26, color, 0.9); continue; }
       const kind = crowd('p' + job + color, () => employee(job, color), 8);
       if (!p[4] && hidden) continue;
-      if (!p[4]) { const fall = Math.min(1, (now - w.down) / 420) ** 2; kind.put(X, 0.32 * fall + Math.sin(fall * Math.PI) * 0.25, Z + 0.5 * fall, yaw, 1.12, { lie: -1.5 * fall, arms: fall < 1 ? 'up' : undefined, tint: col.set('#b9c0cc') }); mark('disc', x, y, 44, '#ff4a3a', 0.16 + Math.sin(now / 200) * 0.06); continue; }
+      if (!p[4]) { const fall = Math.min(1, (now - w.down) / 420) ** 2; kind.put(X, 0.32 * fall + Math.sin(fall * Math.PI) * 0.25, Z + (side ? 0 : 0.5 * fall), yaw, 1.12, { lie: -1.5 * fall, arms: fall < 1 ? 'up' : undefined, tint: col.set('#b9c0cc') }); mark('disc', x, y, 44, '#ff4a3a', 0.16 + Math.sin(now / 200) * 0.06); continue; }
       if (duels.person(p, x, y, now)) continue;
       const sat = p[13] === 2;
-      if (!hidden) kind.put(X, sat ? 0.42 : 0, Z, yaw, 1.12, { walk: moving && !sat ? now / 75 : 0, arms: armed ? 'aim' : null, hand: armed ? guns : null, lie: -0.3 * ouch * ouch, tilt: Math.sin(now / 28) * 0.07 * ouch, tint: ouch ? col.setRGB(1 + ouch * 1.2, 1 - ouch * 0.35, 1 - ouch * 0.4) : WHITE });
+      if (!hidden) kind.put(X, sat ? 0.42 : 0, Z, yaw, 1.12, { walk: up ? (dy ? now / 90 : 0.6) : air ? 0.9 : (side ? dx : moving) && !sat ? now / 75 : 0, arms: up ? { l: -2.6 + Math.sin(now / 90) * (dy ? 0.5 : 0), r: -2.6 - Math.sin(now / 90) * (dy ? 0.5 : 0), wide: 0.1 } : air && !armed ? { l: -2, r: -0.4, wide: 0.5 } : armed ? 'aim' : null, hand: armed && !up ? guns : null, lie: -0.3 * ouch * ouch, tilt: Math.sin(now / 28) * 0.07 * ouch, tint: ouch ? col.setRGB(1 + ouch * 1.2, 1 - ouch * 0.35, 1 - ouch * 0.4) : WHITE });
       if (!hidden) mark('thick', x, y, 25, color, 0.95, 0.035);
       if (p[13] === 3) item('film').at(X, 0, Z, 0, now / 900, 0, 1.12);
-      if (p[14]) { // le Canard en plastique doré trottine derrière son joueur
-        const pet = pets.get(p[0]) ?? { x: x - 30, y: y + 20 }, gap = Math.hypot(x - pet.x, y - pet.y), pull = gap > 400 ? 1 : gap > 38 ? 1 - Math.exp(-dt * 6) : 0, face = Math.atan2(x - pet.x, y - pet.y);
-        pet.x += (x - pet.x) * pull; pet.y += (y - pet.y) * pull; pets.set(p[0], pet); item('goldduck').at(pet.x / U, Math.abs(Math.sin(now / 110)) * (gap > 40 ? 0.2 : 0.04), pet.y / U, 0, face, 0, 0.95); mark('disc', pet.x, pet.y, 22, '#ffe14d', 0.35 + 0.15 * Math.sin(now / 250), 0.03, 0, null, true);
+      if (p[14]) { // l'objet unique suit son joueur
+        const pet = pets.get(p[0]) ?? { x: x - 30, y: y + 20 }, gap = Math.hypot(x - pet.x, y - pet.y), pull = gap > 400 ? 1 : gap > 38 ? 1 - Math.exp(-dt * 6) : 0, face = side ? facing(x - pet.x) : Math.atan2(x - pet.x, y - pet.y);
+        pet.x += (x - pet.x) * pull; pet.y = side ? y : pet.y + (y - pet.y) * pull; pets.set(p[0], pet); item(palOf(p[14])).at(pet.x / U, Math.abs(Math.sin(now / 110)) * (gap > 40 ? 0.2 : 0.04), pet.y / U, 0, face, 0, 0.95); mark('disc', pet.x, pet.y, 22, glowOf(p[14]), 0.35 + 0.15 * Math.sin(now / 250), 0.03, 0, null, true);
       }
       if (p[10] === -2) mark('ring', x, y, 38, '#ffe14d', 0.9, 0.04);
       if (b.p.length > 1 && JOBS[job].aura) mark('dash', x, y, AURA, '#ffd54f', 0.55, 0.03, now / 9000);
@@ -441,23 +471,25 @@ export function createWorld(canvas, ground) {
     if (ev?.[0] === EVENT.delivery) { const open = ev[5] >= ev[6]; item('crate').at(ev[2] / U, open ? Math.abs(Math.sin(now / 180)) * 0.25 : 0, ev[3] / U, 0, 0.2, 0, 1); mark('disc', ev[2], ev[3], 64, open ? '#6ff0a0' : '#ffb347', 0.3); mark('ring', ev[2], ev[3], 64 + Math.sin(now / 200) * 3, open ? '#6ff0a0' : '#ffb347', 1); if (open) beam(ev[2], 0, ev[3], ev[2], 7, ev[3], 0.5, '#2ee67a', '#0c4a28'); }
     for (const e of b.b) {
       const [x, y] = at(a.B, e), yaw = yawOf(e[3]); if (s.fps && Math.hypot(x - s.eye.x, y - s.eye.y) < 62) continue; // au ras de l'œil, un tir couvrirait l'écran
-      if (e[4] === 0) { item('label').at(x / U, 1.1, y / U, 0, yaw, 0, 1); beam(x - Math.cos(e[3]) * 26, 1.1, y - Math.sin(e[3]) * 26, x, 1.1, y, 0.05, '#ffb84a', '#fff0c0'); }
-      else if (e[4] === 1) item('plane').at(x / U, 1.1, y / U, 0, yaw, Math.sin(now / 150 + e[0]) * 0.15, 1.15);
-      else item('roll').at(x / U, 0.7, y / U, 0, now / 70, 0, 1 + Math.max(0, (e[5] || 10) - 10) / 22);
+      if (e[4] === 0) { item('label').at(x / U, 1.1, y / U, ...along(e[3]), 0, 1); beam(x - Math.cos(e[3]) * 26, 1.1, y - Math.sin(e[3]) * 26, x, 1.1, y, 0.05, '#ffb84a', '#fff0c0'); }
+      else if (e[4] === 1) item('plane').at(x / U, 1.1, y / U, ...along(e[3]), Math.sin(now / 150 + e[0]) * 0.15, 1.15);
+      else item('roll').at(x / U, 0.7, y / U, side ? Math.PI / 2 : 0, now / 70, 0, 1 + Math.max(0, (e[5] || 10) - 10) / 22);
     }
-    for (const e of b.h) { const [x, y] = at(a.H, e), k = e[4]; mark('disc', x, y, 19, '#ff2a20', 0.45); item('shot' + k).at(x / U, 0.85, y / U, k === 4 ? 0.9 : 0, k === 11 || k === 12 || k === 14 || k === 18 ? yawOf(e[3]) : k === 1 || k >= 5 && k < 8 || k === 9 || k === 13 || k === 16 || k === 19 ? s.fps ? Math.atan2(s.eye.x - x, s.eye.y - y) : 0 : k === 0 || k === 3 ? yawOf(e[3]) : now / 160, 0, 1.05); }
+    if (side) deep = LANE.shots; for (const e of b.h) { const [x, y] = at(a.H, e), k = e[4]; mark('disc', x, y, 19, '#ff2a20', 0.45); item('shot' + k).at(x / U, 0.85, y / U, k === 4 ? 0.9 : 0, k === 11 || k === 12 || k === 14 || k === 18 ? yawOf(e[3]) : k === 1 || k >= 5 && k < 8 || k === 9 || k === 13 || k === 16 || k === 19 || k === 21 ? s.fps ? Math.atan2(s.eye.x - x, s.eye.y - y) : 0 : k === 0 || k === 3 ? yawOf(e[3]) : k > 21 && k < 27 ? Math.sin(now / 170) * 0.6 : now / 160, 0, 1.05); }
   }
   function effects(s) {
     const { fx, rings, parts, dt, now } = s;
     for (const { f, life } of fx) {
+      if (side && duels.passing(f, life)) continue;
       const o = Math.min(1, life / 0.2);
       if (f[0] === 'z') for (let j = 1; j < f[1].length; j++) { const [ax, ay] = f[1][j - 1], [bx, by] = f[1][j]; let px = ax, py = ay, ph = 1.1; for (let q = 1; q <= 5; q++) { const w = q < 5 ? 1 : 0, nx = ax + (bx - ax) * q / 5 + (Math.random() - 0.5) * 26 * w, ny = ay + (by - ay) * q / 5 + (Math.random() - 0.5) * 26 * w, nh = 1 + (Math.random() - 0.5) * 0.7 * w; beam(px, ph, py, nx, nh, ny, 0.13 * o, '#2a86ff', '#eaf6ff'); px = nx; py = ny; ph = nh; } mark('disc', bx, by, 34, '#6ab8ff', 0.6 * o, 0.05, 0, null, true); light(1, bx, by, '#7cc4ff', 26 * o); }
       if (f[0] === 'c') { const g = fan(f[5]); mark(g, f[1], f[2], f[4], '#bfeeff', 0.4 * o, 0.5, -f[3]); mark(g, f[1], f[2], f[4] * (1.05 - life), '#ffffff', 0.25 * o, 0.6, -f[3]); }
+      if (f[0] === 'kx') roadside.blast(f[1], f[2], f[3] / 100, life / 0.6);
       if (f[0] === 'q') mark('square', f[1], f[2], f[3], '#8dffc0', 0.8 * o, 0.06, 0, null, true);
     }
     for (const q of rings) {
       const f = 1 - q.life / 0.35;
-      if (q.danger === 2 && !q.seen) { q.seen = true; if (booms.length < 14) { booms.push({ x: q.x, y: q.y, r: q.r, t: 0 }); FX.scar(q.x, q.y, q.r); } }
+      if (q.danger === 2 && !q.seen) { q.seen = true; if (booms.length < 14) { booms.push({ x: q.x, y: q.y, r: q.r, t: 0 }); if (!low(q.x, q.y)) FX.scar(q.x, q.y, q.r); } }
       if (q.danger === 3) { mark('disc', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ff9a30', (1 - f) * 0.4, 0.1, 0, null, true); mark('ring', q.x, q.y, q.r * (0.35 + 0.65 * f), '#ffe2a8', 1 - f, 0.12); for (let j = 0; j < 6; j++) { const t = j * 1.05 + q.x, d = q.r * f * 0.9; item('label').at((q.x + Math.cos(t) * d) / U, 0.6 + f * (1 - f) * 4, (q.y + Math.sin(t) * d) / U, t + f * 9, t, 0, 0.7); } }
       if (q.danger === 4) { for (const w of [1, 0.78, 0.56]) mark('thick', q.x, q.y, q.r * f * w, '#ffe14d', (1 - f) * w, 0.12); mark('disc', q.x, q.y, q.r * f, '#ffe14d', (1 - f) * 0.3, 0.1, 0, null, true); light(0, q.x, q.y, '#ffd23f', 60 * (1 - f)); }
       if (q.danger === 5) { mark('thick', q.x, q.y, q.r * (1 + f * 0.5), '#ffffff', 1 - f, 0.12); mark('disc', q.x, q.y, q.r, '#6fb0ff', (1 - f) * 0.6, 0.1, 0, null, true); }
@@ -474,15 +506,18 @@ export function createWorld(canvas, ground) {
     }
     for (const p of parts) { const t = 1 - p.life * 2; item('drop').at(p.x / U, 0.7 + t * (1 - t) * 3 - t * 0.55, p.y / U, 0, 0, 0, p.r / U * 1.7 * (1 - t * 0.6), col.set('#7ed04a')); }
   }
+  const towers = towerStage({ item, mark, beam, puff, light, chevron, U, depth: z => { deep = z; }, fx: FX });
+  const relics = relicStage({ item, mark, light, puff, U, size: (x, y, z) => v2.set(x, y, z) });
   const signs = signStage({ item, mark, beam, puff, light, U });
   stage = coldStage({ item, mark, beam, puff, light, horde, scene, U });
-  const duels = duelStage({ item, mark, beam, puff, light, flake: (...a) => stage.flake(...a), chevron, signs, U }), RADIO = { l: -2.3, r: -1.2, wide: 0.05 };
+  const duels = duelStage({ item, mark, beam, puff, light, flake: (...a) => stage.flake(...a), chevron, signs, U, depth: z => { deep = z; } }), RADIO = { l: -2.3, r: -1.2, wide: 0.05 };
+  const roadside = roadStage({ mark, puff, light, beam, chevron, U });
   const cavern = cavernStage({ item, mark, beam, puff, light, chevron, signs, U });
-  function light(i, x, y, color, power) { const l = flashes[i]; if (level < 1 || power < l.intensity) return; l.color.set(color); l.position.set(x / U, 2.4, y / U); l.intensity = power; }
+  function light(i, x, y, color, power) { const l = flashes[i]; if (level < 1 || power < l.intensity) return; l.color.set(color); side ? l.position.set(x / U, FEET - y / U + 1.6, 4) : l.position.set(x / U, 2.4, y / U); l.intensity = power; }
 
   function draw(s) {
-    leave(); bubble.visible = false; step = s.dt; air = s.map === SERVERS ? 0.3 + 0.7 * power : night; sunlight(s.map === 0 ? night : 0);
-    cam = s.fps ? eyes : top; resize(s.W, s.H, s.dpr); const view = s.fps ? lookFirst(s.eye, s.fps) : look(s.eye); let heads = [], team = [];
+    leave(); side = wall = !!MAPS[s.map].side; FX.side(side ? { up: FEET, z: LANE.team } : null); deep = LANE.things; bubble.visible = false; step = s.dt; air = s.map === SERVERS ? 0.3 + 0.7 * power : night; sunlight(s.map === 0 ? night : 0);
+    onRoad = s.map === ROUTE; trailer = onRoad ? s.ft?.[7]?.find(q => q[1] === THING.trailer) : null; cam = s.fps ? eyes : onRoad ? rear : top; resize(s.W, s.H, s.dpr); const view = s.fps ? lookFirst(s.eye, s.fps) : onRoad ? lookBack(s.eye, s.rd, s.now, s.ft?.[7]?.find(q => q[1] === THING.spikes)?.[5], s.b.z.find(e => e[3] >= FIRST_BOSS)?.[3] - FIRST_BOSS) : look(s.eye); let heads = [], team = [];
     for (let i = 0; i < MAPS.length; i++) if (i === s.map || maps[i]) mapAt(i).visible = i === s.map;
     if (s.ev?.[0] === EVENT.drill) burn(s.ev[2], s.ev[3], s.ev[4], s.ev[7], view, s.now); else if (s.ft?.[3]) burn(...s.ft[3], view, s.now, true); else blaze.visible = flames.visible = false;
     for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
@@ -491,23 +526,25 @@ export function createWorld(canvas, ground) {
     sky.color.set(s.map === ARENA ? '#d8ccff' : s.map === CAVE ? '#c9b3ff' : '#cfe0ff'); if (s.map === CAVE) { sun.color.set('#ffd2a0'); sun.intensity = 2.5; maps[CAVE].userData.shut.visible = true; } if (s.map === ARENA) { const held = s.ft?.[0] === TIP.stopped; frozen += ((held ? 1 : 0) - frozen) * Math.min(1, s.dt * 8); sun.color.lerp(CHILL, frozen); sun.intensity *= 1 - 0.45 * frozen; if (!held) flow += s.dt; const h = s.b ? duels.hands(s) : null; maps[ARENA].userData.tick(flow, h?.a, h?.up); }
     const calm = maps[s.map].userData.floor; if (calm) { hush += ((loud(s.ft?.[7]) ? 0.36 : 1) - hush) * Math.min(1, s.dt * 6); calm.color.setScalar(hush); } // les signaux ressortent sur un sol assombri
     maps[s.map].userData.shine.color.setScalar(night);
-    const room = s.map === SERVERS; torch.visible = room; scene.fog = room ? FOG : null; for (const c of cones) c.visible = false;
+    if (side) { const light = towers.air(s); sun.color.set(light.sun); sun.intensity = light.power * night; sky.color.set(light.sky); sky.intensity = light.soft * night; scene.environmentIntensity = 0.36 * night; maps[TOUR].userData.set(s.tw, s.now, s.dt, night); }
+    const room = s.map === SERVERS; torch.visible = room; scene.fog = room ? FOG : onRoad ? HAZE : null; scene.background = onRoad ? HAZE.color : BACK;
+    if (onRoad) { HAZE.color.copy(DAY).multiplyScalar(night); sky.color.set('#dcebff'); sun.color.set('#fff0d0'); maps[ROUTE].userData.tick({ off: s.rd?.[0] ?? 0, curve: bendOf(s.rd?.[4]), states: s.rd?.[3], danger: s.rd?.[4], now: s.now, dock: s.rd?.[5] }); if (s.rd) roadside.draw(s.rd, s.mine?.alive && s.mine, s.now); } for (const c of cones) c.visible = false;
     if (room) { // panne : la lumière vacille, puis il ne reste que les lampes de poche
       const out = s.sv?.[0] ?? 0, goal = out === 2 ? 0 : out === 1 && Math.floor(s.now / 70) % 3 ? 0.25 : 1; power += (goal - power) * Math.min(1, s.dt * (out === 1 ? 30 : 9));
       sun.color.set('#dbe9ff'); sun.intensity = 1.5 * power; sky.color.set('#b9d2ff'); sky.intensity = 0.09 + 0.88 * power; scene.environmentIntensity = 0.015 + 0.25 * power; torch.intensity = 42 * (1 - power); FOG.color.lerpColors(DIM, LIT, power); maps[SERVERS].userData.light(power, s.now); maps[SERVERS].userData.roof.visible = !!s.fps; maps[s.map].userData.shine.color.setScalar(0.35 + 0.65 * power);
       if (s.sv) sparks(s.sv[2], s.now, { mark, beam, light }, s.eye);
     }
-    if (s.b) { s.view = view; devices(s); items(s); bubble.visible = false; if (s.ft?.[4]?.[2]) { const [, , , x, y] = s.ft[4]; item('cup').at(x / U, 0, y / U, 0, 0.4, 0, 1); mark('ring', x, y, 42 + Math.sin(s.now / 200) * 3, '#ffb36a', 0.8, 0.04); wisps(x, y, 0.9, 1.7, 0.24, s.now); }
-      if (s.ft?.[2]) meetingRoom(s.ft[2], s.now); if (s.ft?.[5]) desks(s.ft[5], s.me, s.now); team = people(s); if (s.cd) stage.draw({ cd: s.cd, now: s.now, view, wind: s.ft?.[6]?.[1], players: team.filter(o => o.p[4] && o.p[17] >= 0).map(o => ({ x: o.x, y: o.y, frozen: true, crack: o.p[17] > 0 })) }); heads = zombies(s, view); if (s.hits) fallen(s, view); if (s.ft?.[7]?.length) { const boss = heads.find(h => h.type >= FIRST_BOSS); duels.things(s.ft[7], boss, s.now, s.fps && s.eye); if (s.map === CAVE) cavern.things(s.ft[7], boss, s.now); } duels.duties(s.ft?.[8], team, s.now); cavern.duties(s.ft?.[8], team, s.now); effects(s); const deep = level ? 0.62 : 0.8; for (const t of team) if (t.p[0] !== s.fps?.hide) FX.stain.put(t.x, t.y + 2, t.p[4] ? 27 : 36, deep); for (const h of heads) FX.stain.put(h.x, h.y + 2, h.type === GIANT || h.type === PALLET ? ZOMBIES[h.type].r * 1.5 : 23 * h.size, deep); }
+    if (s.b) { s.view = view; if (side) { s.first = FIRST_BOSS; towers.draw(s); } deep = LANE.things; devices(s); items(s); bubble.visible = false; if (s.ft?.[4]?.[2]) { const [, , , x, y] = s.ft[4]; item('cup').at(x / U, 0, y / U, 0, 0.4, 0, 1); mark('ring', x, y, 42 + Math.sin(s.now / 200) * 3, '#ffb36a', 0.8, 0.04); wisps(x, y, 0.9, 1.7, 0.24, s.now); }
+      if (s.ft?.[2]) meetingRoom(s.ft[2], s.now); if (s.ft?.[5]) desks(s.ft[5], s.me, s.now); laid = true; team = people(s); laid = false; deep = LANE.team; if (s.b.rl) relics.draw(s.b.rl, id => { const q = team.find(o => o.p[0] === id); return q && [q.x, q.y]; }, id => s.b.Z.has(id) ? s.at(s.a.Z, s.b.Z.get(id)) : null, e => s.at(s.a.R, e), s.now); if (s.cd) stage.draw({ cd: s.cd, now: s.now, view, wind: s.ft?.[6]?.[1], players: team.filter(o => o.p[4] && o.p[17] >= 0).map(o => ({ x: o.x, y: o.y, frozen: true, crack: o.p[17] > 0 })) }); laid = true; heads = zombies(s, view); laid = false; if (s.hits) fallen(s, view); if (s.ft?.[7]?.length) { const boss = heads.find(h => h.type >= FIRST_BOSS); duels.things(s.ft[7], boss, s.now, s.fps && s.eye); if (s.map === CAVE) cavern.things(s.ft[7], boss, s.now); } duels.duties(s.ft?.[8], team, s.now); cavern.duties(s.ft?.[8], team, s.now); deep = LANE.fx; effects(s); const force = level ? 0.62 : 0.8; for (const t of team) if (t.p[0] !== s.fps?.hide) FX.stain.put(t.x, t.y + 2, t.p[4] ? 27 : 36, force); for (const h of heads) if (!low(h.x, h.y)) FX.stain.put(h.x, h.y + 2, h.type === GIANT || h.type === PALLET ? ZOMBIES[h.type].r * 1.5 : 23 * h.size, force); }
     if (yaws.size > 900) yaws.clear();
     if (s.fps) hold(s, s.fps);
     if (s.sv?.[0] === 2) for (const [i, t] of team.entries()) if (t.p[4] && t.p[0] !== s.fps?.hide && cones[i]) { const m = cones[i], a = t.p[5]; m.visible = true; m.position.set(t.x / U + Math.cos(a) * 0.5, 1.35, t.y / U + Math.sin(a) * 0.5); m.rotation.y = Math.PI / 2 - a; mark('disc', t.x + Math.cos(a) * 150, t.y + Math.sin(a) * 150, 70, '#ffe9bf', 0.07, 0.03, 0, null, true); }
     flush();
-    R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show();
+    R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show(); side = false;
     return { team, heads, view };
   }
   let step = 0, air = 1; // temps écoulé et clarté, pour les fumées
-  const show = () => { R.render(scene, cam); if (options.light && level > 0 && cam === top) (shining ??= halo(R))(scene, cam); };
+  const show = () => { R.render(scene, cam); if (options.light && level > 0 && cam !== eyes) (shining ??= halo(R))(scene, cam); };
   function flush() {
     for (const c of made.values()) c.end(); for (const p of Object.values(props)) p.end(); guns.end(); arm.end(); hand.end(); flashlight.end(); stage.end();
     for (const [k, pool] of [plain, printed].entries()) for (let i = taken[k]; i < pool.length; i++) pool[i].visible = false;
@@ -518,9 +555,10 @@ export function createWorld(canvas, ground) {
 
   // --- Introduction : la salle de réunion, montée loin des cartes le temps de la scène.
   const FAR = -400, rooms = {};
-  function intro({ W: w, H: h, dpr, t, team, tale }) { // tale : introduction ou cinématique de victoire, voir src/story.js
+  function intro({ W: w, H: h, dpr, t, team, tale }) { wall = side = false; FX.side(null); // tale : introduction ou cinématique de victoire, voir src/story.js
     if (tale.key === 'servers') return firstPerson({ w, h, dpr, t, team, o: tale.scene(t) });
-    const arena = tale.key === 'arena' || tale.key === 'freedom', name = arena ? 'arena' : tale.key; cam = top; plainAir(); resize(w, h, dpr); const room = rooms[name] ??= (() => { const g = { depot: buildDepot, cold: buildFreezer, meeting: buildMeeting, arena: buildSet, cave: () => new T.Group() }[name](); g.position.x = FAR; scene.add(g); return g; })(); leave();
+    if (tale.key === 'trip') return roadside3d({ w, h, dpr, t, team, o: tale.scene(t) });
+    const arena = tale.key === 'arena' || tale.key === 'freedom', name = arena ? 'arena' : tale.key; cam = top; plainAir(); resize(w, h, dpr); const room = rooms[name] ??= (() => { const g = { depot: buildDepot, cold: buildFreezer, meeting: buildMeeting, arena: buildSet, lift: buildLift, cave: () => new T.Group() }[name](); g.position.x = FAR; scene.add(g); return g; })(); leave();
     for (const m of maps) if (m) m.visible = false; room.visible = true; blaze.visible = flames.visible = false;
     for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
     const o = tale.scene(t), [cx, cy, cz, far, tip] = o.cam, wide = far * Math.max(1, 1.45 / (w / h)), jolt = Math.sin(t * 70) * 0.05 * o.shake + (o.burst !== null ? Math.sin(t * 90) * 0.1 * (1 - o.burst) : 0);
@@ -530,6 +568,7 @@ export function createWorld(canvas, ground) {
     if (arena) { const heads = arenaTale(o, t, team, { office: mapAt(0), dial: mapAt(ARENA), set: room }, { crowd, chief, item, mark, puff, beam, light, head, FAR, U }); if (o.place === 'dial') sky.color.set('#d8ccff'); flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show(); sky.color.set('#cfe0ff'); return { state: o, heads }; }
     if (tale.key === 'cave') { sky.color.set('#c9b3ff'); sun.color.set('#ffd2a0'); sun.intensity = 2.1; const heads = cavernTale(o, t, team, mapAt(CAVE), { crowd, chief, item, mark, puff, beam, light, head, FAR, U }); flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show(); sky.color.set('#cfe0ff'); return { state: o, heads }; }
     if (tale.key === 'depot') return { state: o, heads: depot(o, t, team, room, head) };
+    if (tale.key === 'lift') { sun.color.set('#fff0d2'); sun.intensity = 2.2 * o.light; sky.intensity = 0.95 * o.light; const heads = liftTale(o, t, team, room, { crowd, horde, item, puff, beam, light, head, FAR, U }); flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show(); return { state: o, heads }; }
     if (tale.key === 'cold') { const heads = coldTale(o, t, team, room, { crowd, horde, item, mark, puff, beam, light, stage, head, FAR, U }); flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show(); return { state: o, heads }; }
     team.forEach(({ job, color }, i) => { const [x, z, yaw] = SEATS[i], up = o.scare; crowd('p' + job + color, () => employee(job, color), 8).put(FAR + x, 0.2 + up * (0.25 + Math.abs(Math.sin(t * 9 + i)) * 0.3), z + (z < 0 ? -0.35 : 0.35) * up, yaw + Math.sin(t * 0.8 + i * 2) * 0.14 * (1 - up), 1.12, { sit: up < 0.3, arms: up > 0.3 ? 'up' : null, tilt: Math.sin(t * 1.3 + i * 1.7) * 0.02 }); });
     const { bruno: c, baker: k } = o;
@@ -543,6 +582,15 @@ export function createWorld(canvas, ground) {
     if (o.burst !== null) { mark('thick', (FAR + c.x) * U, c.z * U, 40 + o.burst * 190, '#d8ff8a', 1 - o.burst, 0.08); for (let j = 0; j < 10; j++) item('chunk').at(FAR + c.x + Math.cos(j) * o.burst * 3, 1 + o.burst * (1 - o.burst) * 6, c.z + Math.sin(j) * o.burst * 3, j + o.burst * 9, j, 0, 0.16); }
     flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show();
     return { state: o, heads: { bruno: head(c.x, o.zombie ? 3.9 : 2.75, c.z), baker: head(k.x, 2.75, k.z) } };
+  }
+  // Tournée de livraison : la scène se joue sur la vraie route, avec le camion encore arrêté.
+  function roadside3d({ w, h, dpr, t, team, o }) {
+    leave(); plainAir(); cam = rear; resize(w, h, dpr); const room = mapAt(ROUTE), set = rooms.trip ??= (() => { const g = buildVerge(); scene.add(g); return g; })(), [x, y, z, u, v, q] = o.cam, jolt = Math.sin(t * 70) * 0.12 * o.shake;
+    for (const m of maps) if (m) m.visible = false; room.visible = set.visible = true; place(room, 0, 0); bubble.visible = blaze.visible = flames.visible = false; for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
+    room.userData.tick({ off: o.run * U, now: t * 1000 }); rear.fov = Math.min(75, 42 * Math.max(1, 1.45 / (w / h))); rear.up.set(0, 1, 0); rear.position.set(x + jolt, y + jolt * 0.6, z); rear.lookAt(u + jolt, v, q); rear.updateProjectionMatrix(); rear.updateMatrixWorld();
+    scene.fog = HAZE; HAZE.color.copy(DAY); scene.background = HAZE.color; sky.color.set('#dcebff'); sky.intensity = 0.9; sun.color.set('#fff0d0'); sun.intensity = 2.6; scene.environmentIntensity = 0.34; sun.target.position.set(u, 0, q); sun.position.copy(sun.target.position).add(SUN);
+    const heads = tripTale(o, t, team, set, { crowd, horde, item, puff, light, spot, U });
+    flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show(); sky.color.set('#cfe0ff'); return { state: o, heads };
   }
   // Salle des serveurs : la scène se joue dans la vraie carte, par les yeux du premier joueur.
   function firstPerson({ w, h, dpr, t, team, o }) {
@@ -571,7 +619,7 @@ export function createWorld(canvas, ground) {
     flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show();
     const first = o.crew(0); return { duck: head(o.duck.x, o.duck.y + 0.9, o.duck.z), worker: head(o.worker.x, 2.75, o.worker.z), team: first.seen ? head(first.x, 2.75, first.z) : head(o.car.x, 2.7, o.car.z) };
   }
-  const plainAir = () => { scene.fog = null; torch.visible = false; for (const c of cones) c.visible = false; };
+  const plainAir = () => { onRoad = false; scene.background = BACK; scene.fog = null; torch.visible = false; for (const c of cones) c.visible = false; };
   const leave = () => { for (const r of Object.values(rooms)) r.visible = false; };
 
   // --- Studio : portraits des personnages, sur fond transparent, recopiés dans les pages du menu.
@@ -591,9 +639,10 @@ export function createWorld(canvas, ground) {
   const foe = (type, o) => ({ key: 'z' + type, make: () => zombie(type), arms: 'zombie', ...o });
   // Vue d'ensemble d'une carte, pour sa vignette.
   function thumb(target, i) {
-    const w = Math.min(target.width, canvas.width), t = Math.min(target.height, canvas.height), shown = maps.map(m => m?.visible); for (const [j, m] of maps.entries()) if (m) m.visible = j === i; mapAt(i).visible = true; place(mapAt(i), 0, 0); plainAir(); if (i === SERVERS) { mapAt(i).userData.light(1, 0); mapAt(i).userData.roof.visible = false; }
-    const c = new T.PerspectiveCamera(24, target.width / target.height, 4, 300), round = !!MAPS[i].arena, x = round ? DIAL.x : i ? 26 : 30, z = round ? DIAL.z + 1 : i ? 17 : 20, far = round ? 1.6 : 1; c.position.set(x, 44 * far, z + 40 * far); c.lookAt(x, 0, z); sun.target.position.set(x, 0, z); sun.position.copy(sun.target.position).add(SUN);
-    R.setScissorTest(true); R.setScissor(0, 0, w, t); R.setViewport(0, 0, w, t); R.render(scene, c); R.setScissorTest(false);
+    const w = Math.min(target.width, canvas.width), t = Math.min(target.height, canvas.height), shown = maps.map(m => m?.visible); for (const [j, m] of maps.entries()) if (m) m.visible = j === i; mapAt(i).visible = true; place(mapAt(i), 0, 0); plainAir(); if (i === TOUR) mapAt(i).userData.set(null, 0, 0, 1); if (i === SERVERS) { mapAt(i).userData.light(1, 0); mapAt(i).userData.roof.visible = false; }
+    if (i === ROUTE) { scene.fog = HAZE; scene.background = HAZE.color.copy(DAY); }
+    const c = new T.PerspectiveCamera(24, target.width / target.height, 4, 300), round = !!MAPS[i].arena, x = round ? DIAL.x : i ? 26 : 30, z = round ? DIAL.z + 1 : i ? 17 : 20, far = round ? 1.6 : 1; c.position.set(x, 44 * far, z + 40 * far); c.lookAt(x, 0, z); if (i === ROUTE) { c.position.set(41, 15, 52); c.lookAt(29, 0, 15); } sun.target.position.set(x, 0, z); sun.position.copy(sun.target.position).add(SUN); if (i === TOUR) frameTower(c, sun, target.width, target.height, null, true);
+    R.setScissorTest(true); R.setScissor(0, 0, w, t); R.setViewport(0, 0, w, t); R.render(scene, c); R.setScissorTest(false); scene.fog = null; scene.background = BACK;
     target.getContext('2d').drawImage(canvas, 0, canvas.height - t, w, t, 0, 0, target.width, target.height); for (const [j, m] of maps.entries()) if (m) m.visible = shown[j] ?? false;
   }
   setQuality(2); mapAt(0);

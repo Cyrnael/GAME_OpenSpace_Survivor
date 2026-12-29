@@ -1,5 +1,6 @@
 // Les événements surprises. Chacun arrive une fois avant que l'un d'eux ne revienne, jamais pendant un boss.
 import { PLAYER, WORLD, clamp } from './shared.js';
+import { spotIn } from './tour.js';
 
 export const EVENT = { wifi: 0, blackout: 1, inventory: 2, delivery: 3, drill: 4, coffee: 5 };
 export const EVENTS = [
@@ -33,6 +34,7 @@ export const firstDelay = () => FIRST;
 
 // Un point libre, à une distance donnée d'un joueur debout pris au hasard.
 function spot(g, alive, min, max, r) {
+  if (g.tw) return spotIn(g, r);
   const p = alive[(g.random() * alive.length) | 0];
   for (let i = 0; i < 30; i++) {
     const a = g.random() * Math.PI * 2, d = min + g.random() * (max - min);
@@ -86,7 +88,7 @@ const REWARD = {
 };
 
 // Sans arme de secours, une panne de Wi-Fi laisserait un joueur sans défense : elle attend.
-const allowed = (g, kind, alive, UP, weapons) => !(g.srv && (kind === EVENT.blackout || kind === EVENT.drill)) && (kind !== EVENT.wifi || alive.every(p => weapons.some(k => !RFID.includes(k) && p.up[UP[k]])));
+const allowed = (g, kind, alive, UP, weapons) => !(g.tw && [EVENT.blackout, EVENT.delivery, EVENT.drill].includes(kind)) && !(g.road && kind !== EVENT.wifi && kind !== EVENT.coffee) && !(g.srv && (kind === EVENT.blackout || kind === EVENT.drill)) && (kind !== EVENT.wifi || alive.every(p => weapons.some(k => !RFID.includes(k) && p.up[UP[k]])));
 
 export function startEvent(g, kind, alive) {
   g.event = { kind, left: EVENTS[kind].time };
@@ -96,7 +98,7 @@ export function startEvent(g, kind, alive) {
 export function stepEvents(g, alive, dt, UP, weapons) {
   const e = g.event;
   if (!e) {
-    if (g.boss || g.bossDue >= 0 || (g.eventIn -= dt) > 0) return;
+    if (g.boss || g.tw?.exit > 0 || g.bossDue >= 0 || (g.eventIn -= dt) > 0) return;
     if (!g.eventBag.length) g.eventBag = EVENTS.map((_, i) => i).map(i => [g.random(), i]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
     const at = g.eventBag.findIndex(k => allowed(g, k, alive, UP, weapons));
     if (at < 0) { g.eventIn = 5; g.eventBag = []; return; }

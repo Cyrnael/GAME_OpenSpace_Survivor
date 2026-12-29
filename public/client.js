@@ -1,6 +1,6 @@
-import { VERSION, TICK, WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, BONE, COPY, GUARD, GHOST, FIRST_BOSS, terminals, moveCircle, through, clamp } from '../src/shared.js';
+import { VERSION, TICK, WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, BONE, COPY, GUARD, GHOST, BARRIER, FIRST_BOSS, terminals, moveCircle, through, clamp } from '../src/shared.js';
 import { BOSSES, RARE, YETI, lastBoss } from '../src/bosses.js';
-import { TIP, ORDERS, HINTS, SOON_NAMES, DAYS, LAST, HOURS, TASKS, bump } from '../src/fights.js';
+import { TIP, HINTS, advice, SOON_NAMES, DAYS, LAST, HOURS, TASKS, bump } from '../src/fights.js';
 import { icon } from './icons.js';
 import { hear, listen, silence } from './audio.js';
 import { DEVICE } from '../src/devices.js';
@@ -22,31 +22,44 @@ import { grip, CHAIN } from '../src/cold.js';
 import { YETI_FIGHT } from '../src/yeti.js';
 import { frostGround, frostFurniture, coldMarks, degrees, tagShot2d, burning2d, iceBlock2d, coldGround2d, coldThings2d, coldAir2d, coated, parka2d, yeti2d, yetiMood2d } from './cold.js';
 import { serverHud2d } from './duels-serveurs2d.js';
+import { tripTale2d, gpsCloseUp } from './story-tournee2d.js';
 import { serverTale2d, updateCloseUp } from './story-serveurs2d.js';
 import { VIRUS } from '../src/bosses.js';
 import { VIRUS as VIRUS_FIGHT } from '../src/fights-serveurs.js';
 import { guide } from '../src/guide.js';
-import { steer as lead, zone2d } from './signs2d.js';
+import { steer as lead, zone2d, aids } from './signs2d.js';
 import { chief2d, duels2d, shotDuel2d, duties } from './duels2d.js';
 import { HELD, DUTY } from '../src/fight-kit.js';
+import { ROUTE } from '../src/maps.js';
+import { DANGER, PART, PARTS, SPOTS, pushAt, withDeck } from '../src/road.js';
+import { bendOf } from './3d/road.js';
+import { road2d, roadGround2d, bridge2d, barrier2d, blast2d, roadMarks, roadAlert, dazzle } from './road2d.js';
 import { WIRE, OUTAGE, PATCH, TOOLS } from '../src/servers.js';
+import { RELICS } from '../src/relics.js';
+import { relicIcon, pal2d, relics2d, pirate2d } from './relics2d.js';
 import { createAim, drawFps } from './fps.js';
 import { createImpacts } from './impacts.js';
 import { shooter, shooterTick, clearShooter } from './shooter.js';
 import { createWorld } from './3d/world.js';
+import { TOUR } from '../src/maps.js';
+import { STAGES, VIEW, FOOT, SAY, RIDE as TRIP, solidsOf, walk as stroll, newLegs } from '../src/tour.js';
+import { stageFloor, thumbTour, tour2d, nacelle2d, wash2d, fx2d, liftTag, trip2d } from './tour2d.js';
 import { TALES, FINALES, SEATS, DOOR } from '../src/story.js';
+import { liftTale2d, stairsCloseUp } from './story-tour2d.js';
 import { coldTale2d, pdaCloseUp } from './story-cold2d.js';
 import { HORDE as INVADERS, PORT, CRATE } from '../src/story-depot.js';
 
 const $ = id => document.getElementById(id);
-const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
+let via = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'host' : location.protocol === 'https:' ? 'net' : 'lan', net = null; // d'où vient cette page : PC de l'hôte, réseau local ou internet ; état du lien internet
+const delay = () => via === 'net' ? 160 : 90; // ms de retard d'affichage, pour lisser les mouvements reçus ; internet est moins régulier
 let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false, job = 0, map = 0, hard = CDI, ranked = null, opened = false, setup = false, wish = [0, CDI]; // wish : carte et difficulté choisies pour la prochaine partie
+let tower = false; // vue de côté : la tour
 let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [], fx = [], picking = false, arenaOpen = false, film = false; // film : cinématique de victoire à l'écran
 
 // --- Connexion -------------------------------------------------------------
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => { note(''); send({ t: 'join', name, mode, job, map, hard, v: VERSION }); };
+  ws.onopen = () => { note(''); send({ t: 'join', name, mode, job, map, hard, code: via === 'net' ? $('code').value : undefined, v: VERSION }); };
   ws.onmessage = e => receive(JSON.parse(e.data));
   ws.onclose = () => {
     if (!joined) return note("Impossible de joindre l'hôte. Vérifie que son programme est ouvert.");
@@ -69,19 +82,21 @@ function goHome(message = '') {
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 
 function receive(m) {
+  if (m.t === 'code') { goHome("Ce code n'est pas le bon. Vérifie-le dans l'invitation."); $('code').select(); return; }
+  if (m.t === 'net') { net = m.net; return invite(); }
   if (m.t === 'full') return goHome('La partie est complète : 8 joueurs au maximum.');
   if (m.t === 'menu') return goHome("L'équipe est revenue au menu.");
   if (m.t === 'stay') return announce('Pas de majorité pour revenir au menu : la partie continue.');
   // L'hôte a changé de version pendant que cet onglet était ouvert : on recharge, une seule fois par version.
   if (m.t === 'you' && m.v !== VERSION && sessionStorage.getItem('version') !== m.v) { sessionStorage.setItem('version', m.v); return location.reload(); }
   if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lastMove = ''; }
-  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; hard = m.hard; wish = m.next; unlock(m.arena); renderLobby(); }
+  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; hard = m.hard; tower = !!MAPS[map].side; aids.level = LEVELS[hard].aid; wish = m.next; unlock(m.arena); renderLobby(); }
   if (m.t === 'chat') return m.all ? showChat(m.all) : hearChat(m.line);
   if (m.t === 'arena') { opened = true; unlock(true); renderLobby(); }
   if (m.t === 'rank') { ranked = m; renderLobby(); }
   if (m.t !== 's') return;
-  const s = { ...m, map, at: clockAt(m.n, performance.now()), P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d) };
-  for (const f of m.f) if (!news(f)) fx.push({ f, life: LASTS[f[0]] ?? (f[0] === 'h' || f[0] === 'a' || f[0] === 'ho' || f[0] === 'hu' ? 0.9 : f[0] === 'hn' ? 1.4 : f[0] === 'j' || f[0] === 'k' || f[0] === 'ha' ? 2.6 : 0.3) });
+  const s = { ...m, map, at: clockAt(m.n, performance.now()), P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d), R: index(m.rl ?? []) };
+  for (const f0 of m.f) if (!news(f0)) { const f = f0[0] === 'yk' || f0[0] === 'yf' ? [f0[0], SPOTS[f0[1]].x, SPOTS[f0[1]].y, f0[1]] : f0; fx.push({ f, life: LASTS[f[0]] ?? (f[0] === 'h' || f[0] === 'a' || f[0] === 'ho' || f[0] === 'hu' ? 0.9 : f[0] === 'hn' ? 1.4 : f[0] === 'j' || f[0] === 'k' || f[0] === 'ha' ? 2.6 : 0.3) }); }
   for (const [x, y, r, danger] of m.e) rings.push({ x, y, r, danger, life: 0.35 });
   const prev = snaps.at(-1);
   if (prev) for (const z of prev.z) if (!s.Z.has(z[0]) && m.phase === 'play' && z[3] !== BONE && z[3] !== COPY && z[3] !== GHOST && !(s.ft?.[4]?.[2] && z[3] >= FIRST_BOSS)) for (let n = z[3] >= FIRST_BOSS ? 8 : 1; n--;) splat(z[1], z[2], ZOMBIES[z[3]].r);
@@ -96,6 +111,7 @@ function receive(m) {
     if (lastHp - p[3] >= 8 && !calm.matches) shake = 1; // seulement pour les gros coups
     lastHp = p[3];
     if (!mine || !p[4] || Math.hypot(mine.x - p[1], mine.y - p[2]) > 90) mine = { x: p[1], y: p[2], vx: 0, vy: 0 };
+    if (s.tw) feet(s.tw);
     mine.sx = p[1]; mine.sy = p[2]; mine.seen = s.at; mine.alive = !!p[4]; mine.speed = p[7];
   }
   if (m.phase !== 'play') met.clear();
@@ -107,7 +123,7 @@ function receive(m) {
   if (film !== !!m.outro) { film = !!m.outro; if (!film && m.won) hear('win'); renderLobby(); }
   if (paused !== m.paused) { paused = m.paused; menu(paused); }
   if (mode !== 'solo' && (phase !== 'play' || s.vote) && !$('pause').hidden) menu(false);
-  tale(s); vote(s.vote); hud(s); choice(s); dice(s); styles(s);
+  if (s.tw && m.phase === 'play') towerTalk(s.tw); tale(s); vote(s.vote); hud(s); choice(s); dice(s); styles(s);
 }
 // Menu de la touche Échap. En solo il met la partie en pause ; à plusieurs elle continue, et quitter se vote.
 function menu(on) {
@@ -159,7 +175,7 @@ function person(id) {
   li.append(dot, nm);
   return li;
 }
-const help = () => { $('how').textContent = MAPS[map].fps ? 'pour bouger, la souris pour viser, clic gauche pour tirer, A pour faire demi-tour.' : 'ou les flèches pour bouger. Tes armes attaquent toutes seules.'; };
+const help = () => { $('how').textContent = MAPS[map].side ? 'ou les flèches pour bouger et grimper, Espace pour sauter. Tes armes attaquent toutes seules.' : MAPS[map].fps ? 'pour bouger, la souris pour viser, clic gauche pour tirer, A pour faire demi-tour.' : 'ou les flèches pour bouger. Tes armes attaquent toutes seules.'; };
 function renderLobby() {
   $('join').hidden = joined; $('lobby').hidden = !joined;
   $('panel').hidden = (phase === 'play' || film) && joined; $('hud').hidden = !joined || phase !== 'play';
@@ -191,20 +207,39 @@ function renderLobby() {
   $('start').disabled = !solo && waited.length > 0;
   const plan = again ? `${MAPS[pickedMap].name}, en ${LEVELS[pickedHard].name}. ` : '';
   $('waiting').textContent = plan + (solo ? '' : waited.length ? `On attend : ${waited.join(', ')}.` : 'Tout le monde est prêt.');
-  $('urls').replaceChildren(...(urls.length ? urls : ['Aucun réseau détecté : connecte ce PC au réseau, puis reviens au menu.']).map(u => Object.assign(document.createElement('div'), { textContent: u })));
+  invite();
   const s = snaps.at(-1);
   $('panel').classList.toggle('after', joined && again); $('panel').classList.toggle('many', joined && again && s?.board?.length > 4); // grande équipe : lignes plus serrées, pour garder la suite à l'écran
   $('result').hidden = !again; $('start-text').textContent = again && pickedMap === map && pickedHard === hard ? 'Rejouer' : 'Lancer la partie';
   if (phase === 'over' && s) {
     const k = s.p.reduce((n, p) => n + p[6], 0);
-    $('result').textContent = s.won ? `${BOSSES[lastBoss(map)].name} est ${BOSSES[lastBoss(map)].name.startsWith('La ') ? 'battue' : 'battu'} et ${MAPS[map].saved}. En ${clock(s.time)}, ${solo ? 'tu as' : "l'équipe a"} éliminé ${k} zombies.` : `${solo ? 'Tu as' : "L'équipe a"} tenu ${clock(s.time)}, ${MAPS[map].arena ? `et ${BOSSES[lastBoss(map)].name} a gardé ${s.boss?.[1] ?? 100}\u00a0% de sa vie` : `jusqu'à la vague ${s.wave} et au niveau ${s.lvl}`}. ${solo ? 'Tu as' : 'Elle a'} éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
-    if (s.won) $('result').prepend(Object.assign(document.createElement('strong'), { id: 'last-word', textContent: `«\u00a0${BOSSES[lastBoss(map)].last}\u00a0»` }));
+    const last = BOSSES[lastBoss(map)]; $('result').textContent = s.won && MAPS[map].key === 'tournee' && !last ? `Mission accomplie : ${MAPS[map].saved}. En ${clock(s.time)}, ${solo ? 'tu as' : "l'équipe a"} éliminé ${k} zombies.` : s.won && lastBoss(map) === undefined ? `${solo ? 'Tu as' : "L'équipe a"} nettoyé les cinq étages et ${MAPS[map].saved}. En ${clock(s.time)}, ${solo ? 'tu as' : "l'équipe a"} éliminé ${k} zombies.` : s.won ? `${BOSSES[lastBoss(map)].name} est ${BOSSES[lastBoss(map)].name.startsWith('La ') ? 'battue' : 'battu'} et ${MAPS[map].saved}. En ${clock(s.time)}, ${solo ? 'tu as' : "l'équipe a"} éliminé ${k} zombies.` : `${solo ? 'Tu as' : "L'équipe a"} tenu ${clock(s.time)}, ${MAPS[map].arena ? `et ${BOSSES[lastBoss(map)].name} a gardé ${s.boss?.[1] ?? 100}\u00a0% de sa vie` : `jusqu'à la vague ${s.wave} et au niveau ${s.lvl}`}. ${solo ? 'Tu as' : 'Elle a'} éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
+    if (s.won && last) $('result').prepend(Object.assign(document.createElement('strong'), { id: 'last-word', textContent: `«\u00a0${BOSSES[lastBoss(map)].last}\u00a0»` }));
     $('result').append(` Difficulté : ${LEVELS[hard].name}.`);
     if (opened) $('result').append(el('b', 'rank new', `Nouvelle carte ouverte : ${MAPS[ARENA].name}. Le maître de Gryzzly ${mode === 'solo' ? "t'y" : 'vous y'} attend.`));
     if (ranked) $('result').append(el('b', ranked.place ? 'rank new' : 'rank', rankText(ranked)));
     if (s.board) scores(s.board);
   }
 }
+// Comment inviter : l'adresse du réseau local, ou le lien internet et son code.
+function invite() {
+  const n = net, ready = n?.state === 'ready', busy = n?.state === 'load' || n?.state === 'open', bad = n?.state === 'error';
+  $('invite').hidden = via === 'net' && !n;
+  $('invite-text').textContent = !n ? 'Pour rejoindre, tes collègues ouvrent cette adresse sur le même réseau :' : ready ? 'Pour inviter, envoie ce lien et ce code :' : bad ? n.text
+    : n.state === 'load' ? `Première fois : téléchargement de l'outil de connexion de Cloudflare, ${n.pct} %` : 'Création du lien internet. Cela peut prendre une minute.';
+  const lines = !n ? urls.length ? urls : ['Aucun réseau détecté : connecte ce PC au réseau, puis reviens au menu.'] : ready ? [n.url] : [];
+  $('urls').replaceChildren(...lines.map(u => el('div', '', u))); $('urls').classList.toggle('long', ready);
+  $('net').hidden = !n; $('net-bar').hidden = !busy; $('net-bar').classList.toggle('wait', n?.state === 'open'); $('net-bar').firstElementChild.style.width = n?.state === 'load' ? n.pct + '%' : '';
+  $('net-code').hidden = $('copy').hidden = !ready; $('net-code').lastElementChild.textContent = n?.code ?? ''; $('retry').hidden = !bad || via !== 'host';
+}
+$('retry').onclick = () => send({ t: 'online' });
+$('copy').onclick = async () => {
+  const text = `Viens jouer à Open Space Survivor avec moi !\nOuvre ce lien : ${net.url}\nCode de la partie : ${net.code}`;
+  try { await navigator.clipboard.writeText(text); } catch { // presse-papiers réservé aux pages sûres : l'ancienne méthode marche partout
+    const box = document.body.appendChild(Object.assign(document.createElement('textarea'), { value: text })); box.select(); document.execCommand('copy'); box.remove();
+  }
+  $('copy').textContent = 'Invitation copiée !'; setTimeout(() => { $('copy').textContent = "Copier l'invitation"; }, 2500);
+};
 // Résultat de la partie face au classement gardé par l'hôte.
 function rankText({ place, best }) {
   const mineOnly = mode === 'solo', was = best && (best.won ? `victoire en ${clock(best.time)}` : MAPS[map].arena ? `boss entamé à ${best.wave}\u00a0%` : `vague ${best.wave}`) + ` en ${LEVELS.find(l => l.key === best.level)?.name ?? best.level}`;
@@ -277,7 +312,7 @@ function choice(s) {
     b.classList.toggle('ultimate', last);
     if (last && UPGRADES[u].ultimate) {
       const power = document.createElement('span'), title = document.createElement('b');
-      power.className = 'power'; title.textContent = 'Pouvoir ultime'; power.append(title, powerOf(UPGRADES[u], mode === 'solo')); b.append(power); t.hidden = !t.textContent;
+      power.className = 'power'; title.textContent = 'Pouvoir ultime'; power.append(title, tower && u === UP.shoes ? 'Tu sautes une deuxième fois en l\'air, et tu accélères quand on te touche.' : powerOf(UPGRADES[u], mode === 'solo')); b.append(power); t.hidden = !t.textContent;
     }
     if (u !== UP.snack) b.append(steps(next, max));
     b.onclick = () => { hear(last ? 'ultimate' : 'pick'); send({ t: 'pick', i }); };
@@ -287,19 +322,18 @@ function choice(s) {
 addEventListener('keydown', e => { const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code); if (m && picking && !paused) $('cards').children[m[1] - 1]?.click(); });
 
 // --- Lancer de dé pour l'objet unique ---------------------------------------
-const DUCK_SVG = '<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="22" cy="31" rx="17" ry="12" fill="#ffc917"/><path d="M8 28 2 17l13 5z" fill="#ffc917"/><circle cx="31" cy="17" r="10" fill="#ffd54f"/><path d="m39 13 9 4-9 4z" fill="#ee7d1f"/><circle cx="33" cy="15" r="2.2" fill="#1c2226"/><path d="M14 30q8 7 15-1" fill="none" stroke="#d99a00" stroke-width="2.5" stroke-linecap="round"/></svg>';
 const D20_SVG = '<svg viewBox="0 0 100 110" aria-hidden="true"><path class="edge" d="M50 3 96 29v52L50 107 4 81V29z"/><path class="face" d="M50 24 80 76H20z"/><path class="line" d="M50 3v21M96 29 50 24 4 29M96 29 80 76l16 5M4 29l16 47L4 81M80 76 50 107 20 76"/></svg>';
-function goldIcon() { const s = document.createElement('span'); s.className = 'icon'; s.innerHTML = DUCK_SVG; return s; }
 let diceKey = '', rolled = new Map(); // joueur -> { n, at } : le dé tourne un instant avant de montrer son score
 const SPIN = 1100;
 function dice(s) {
   const d = s.phase === 'play' ? s.dice : null; $('dice').hidden = !d;
   if (!d) { diceKey = ''; rolled.clear(); return; }
-  const [left, round, win, rows] = d, now = performance.now();
+  const [left, round, win, rows, what = 1] = d, prize = RELICS[what], now = performance.now();
   for (const [id, n] of rows) { if (!n) rolled.delete(id); else if (!rolled.has(id)) rolled.set(id, { n, at: calm.matches ? 0 : now }); }
   const shown = id => { const q = rolled.get(id); return q ? now - q.at > SPIN ? q.n : -1 : 0; }, mineRow = rows.find(q => q[0] === me), can = win === null && mineRow?.[2] && !mineRow[1], name = id => id === me ? 'Toi' : roster.get(id)?.name ?? 'Un collègue';
-  $('dice-text').textContent = win !== null ? (win === me ? 'Il est à toi ! Il te suit partout et pousse un énorme « COIN ! » qui repousse les zombies.' : `${name(win)} le remporte ! Son « COIN ! » repousse les zombies.`)
-    : round > 1 ? 'Égalité ! Les ex æquo relancent.' : 'Le plus gros score le gagne.';
+  $('dice-title').textContent = `Objet unique : ${prize.the}`; if ($('dice-item').dataset.n !== String(what)) { $('dice-item').dataset.n = what; $('dice-item').replaceChildren(relicIcon(what)); }
+  $('dice-text').textContent = win !== null ? (win === me ? prize.won : `${name(win)} remporte l'objet ! ${prize.seen}`)
+    : round > 1 ? 'Égalité ! Les ex æquo relancent.' : "Le plus gros score gagne l'objet.";
   $('dice-roll').hidden = !can; $('dice-left').textContent = win === null && rows.some(q => q[2] && !q[1]) ? `Lancer automatique dans ${left} s` : ' ';
   const key = JSON.stringify([win, rows.map(q => [q[0], shown(q[0]), q[2]])]); if (key === diceKey) return; diceKey = key;
   $('dice-rows').replaceChildren(...rows.map(([id, , inRace]) => {
@@ -328,16 +362,17 @@ function ownTip(ft) {
 }
 // La consigne du moment, en grand : un ordre et sa couleur, l'explication, les secondes qui restent, et une coche quand on est bien placé.
 const SIGN = { danger: '<path d="M12 2 23 21H1Z"/><path class="in" d="M11 9h2v6h-2zM11 16.5h2v2h-2z"/>', go: '<path d="M2 9h10V3l10 9-10 9v-6H2z"/>', team: '<circle cx="7" cy="7" r="4"/><circle cx="17" cy="7" r="4"/><path d="M0 21c0-6 3-9 7-9s5 2 5 2 1-2 5-2 7 3 7 9z"/>', hit: '<path d="M13 1 3 14h7l-2 9 12-14h-8z"/>', info: '<circle cx="12" cy="12" r="11"/><path class="in" d="M11 10h2v8h-2zM11 6h2v2h-2z"/>' };
-let order = '', placed = -1e9;
+let order = '', placed = -1e9, metAt = 0; // metAt : arrivée du boss
 function orderHud(s, b) {
-  const box = $('boss-tip'), [tip, left] = s.ft ?? [0, 0], own = ownTip(s.ft), [kind, title, text] = own ?? (tip ? ORDERS[tip] : HINTS[b[0]] ? ['info', 'À RETENIR', HINTS[b[0]]] : ['', '', '']), key = title + text;
-  const spot = mine?.alive && !MAPS[map].fps ? guideNow(s, { id: me, x: mine.x, y: mine.y }) : null; if (spot?.ok) placed = performance.now();
-  box.hidden = !title; if (order !== key) { order = key; box.className = kind; box.replaceChildren(); if (title) { box.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SIGN[kind]}</svg><b></b><span></span><i></i><em>✓ Bien placé</em>`; box.children[1].textContent = title; box.children[2].textContent = text; if (kind !== 'info') { void box.offsetWidth; box.classList.add('new'); } } }
+  const box = $('boss-tip'), [tip, left] = s.ft ?? [0, 0], aid = aids.level, [kind, title, text] = advice(aid, tip, ownTip(s.ft)) ?? (!tip && HINTS[b[0]] && (aid > 1 || aid && performance.now() - metAt < 14000) ? ['info', 'À RETENIR', HINTS[b[0]]] : ['', '', '']), key = title + text;
+  const spot = aid > 1 && mine?.alive && !MAPS[map].fps ? guideNow(s, { id: me, x: mine.x, y: mine.y }) : null; if (spot?.ok) placed = performance.now();
+  box.hidden = !title; if (order !== key) { order = key; box.className = title && !text ? kind + ' bare' : kind; box.replaceChildren(); if (title) { box.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SIGN[kind]}</svg><b></b><span></span><i></i><em>✓ Bien placé</em>`; box.children[1].textContent = title; box.children[2].textContent = text; if (kind !== 'info') { void box.offsetWidth; box.classList.add('new'); } } }
+  $('boss').classList.toggle('low', b[0] === 35); // le Péage est tout en haut : la consigne passe à gauche
   if (title) { box.children[3].textContent = tip && left ? left : ''; box.classList.toggle('last', left > 0 && left < 3); box.classList.toggle('ok', performance.now() - placed < 220); }
-  const next = s.ft?.[9], soon = next ? `À suivre : ${SOON_NAMES[next[0]]}${next[1] && !(tip && left) ? ` dans ${next[1]} s` : ''}` : ''; $('boss-soon').hidden = !soon; if ($('boss-soon').textContent !== soon) $('boss-soon').textContent = soon;
+  const next = s.ft?.[9], soon = next && aid > 1 ? `À suivre : ${SOON_NAMES[next[0]]}${next[1] && !(tip && left) ? ` dans ${next[1]} s` : ''}` : ''; $('boss-soon').hidden = !soon; if ($('boss-soon').textContent !== soon) $('boss-soon').textContent = soon;
 }
 // Où aller, d'après la consigne du moment.
-const guideNow = (s, at) => guide({ ft: s.ft, zones: s.w, zombies: s.z, team: s.p.filter(p => p[4]).map(p => p[0] === me ? at : { id: p[0], x: p[1], y: p[2] }), me, at, obstacles: MAPS[map].obstacles });
+const guideNow = (s, at) => guide({ ft: s.ft, zones: s.w, zombies: s.z, team: s.p.filter(p => p[4]).map(p => p[0] === me ? at : { id: p[0], x: p[1], y: p[2] }), me, at, obstacles: withDeck(MAPS[map].obstacles, s.rd?.[5]), rd: s.rd, tw: s.tw });
 let introFor = -1, introTimer;
 function bossHud(s) {
   const b = s.phase === 'play' ? s.boss : null, info = b && BOSSES[b[0]];
@@ -349,7 +384,7 @@ function bossHud(s) {
   $('boss-week').hidden = !week; if (week && $('boss-week').dataset.page !== page) { $('boss-week').dataset.page = page; $('boss-week').replaceChildren(...[`Semaine ${week[1]}`, ...DAYS].map((d, i) => { const e = document.createElement('span'); e.textContent = d; e.className = i ? i - 1 === week[0] ? 'today' : i - 1 < week[0] ? 'past' : '' : 'week'; return e; })); }
   $('boss-hp').style.width = b[1] + '%'; $('boss-hp').style.background = info.color;
   if (introFor === b[0]) return;
-  introFor = b[0]; quote(b[0], 'line');
+  introFor = b[0]; metAt = performance.now(); quote(b[0], 'line');
 }
 const hush = () => { $('intro').hidden = true; $('hud').classList.remove('speech', 'farewell'); $('hud').style.removeProperty('--shout'); };
 // Le mot du boss quand il arrive (line) ou quand il est battu (last).
@@ -381,7 +416,7 @@ let eventFor = -1;
 function eventHud(s) {
   const e = s.phase === 'play' ? s.ev : null, box = $('event'), ring = s.phase === 'play' && s.ft?.[3] || (e?.[0] === EVENT.drill ? [e[2], e[3], e[4], e[7]] : null), hot = ring && mine?.alive && inFire(safeArea(...ring), mine.x, mine.y);
   $('burn').hidden = !hot; if (hot && performance.now() - scorch > 420) { scorch = performance.now(); hear('burn'); }
-  const alert = s.phase === 'play' && s.cd?.[3], srv = s.phase === 'play' && !e && s.sv && (s.sv[0] && s.sv[1] || s.sv[3] > 0); box.hidden = !e && !alert && !srv;
+  const alert = s.phase === 'play' && s.cd?.[3], srv = s.phase === 'play' && !e && s.sv && (s.sv[0] && s.sv[1] || s.sv[3] > 0); const way = s.phase === 'play' && roadAlert(s.rd); box.hidden = !e && !alert && !srv && !way; if (way) return roadHud(box, way);
   if (srv) return serverHud(box, s.sv);
   if (!e && alert) return chainHud(box, alert);
   if (!e) { eventFor = -1; return; }
@@ -406,6 +441,11 @@ function chainHud(box, alert) {
 }
 
 // Salle des serveurs : panne de courant, ou mise à jour forcée d'une arme.
+function roadHud(box, [key, name, text, left, part]) {
+  if (eventFor !== key) { eventFor = key; $('event-icon').replaceChildren(icon(key)); $('event-name').textContent = name; box.style.animation = 'none'; void box.offsetWidth; box.style.animation = ''; }
+  if ($('event-name').textContent !== name) $('event-name').textContent = name; if ($('event-text').textContent !== text) $('event-text').textContent = text;
+  $('event-left').textContent = left; $('event-bar').style.width = Math.max(0, Math.min(1, part)) * 100 + '%'; box.classList.toggle('late', key === 'bridge' || key === 'block' && parseInt(left) < 4);
+}
 function serverHud(box, sv) {
   const dark = !!sv[0], blocked = sv[4].find(r => r[0] === me)?.[1] ?? -1, left = dark ? sv[1] : sv[3], total = dark ? OUTAGE.last : PATCH.last, kind = dark ? 'dark' : 'patch';
   if (eventFor !== kind) { eventFor = kind; $('event-icon').replaceChildren(icon(dark ? 'event1' : 'patch')); $('event-name').textContent = dark ? 'Panne de courant !' : 'Mise à jour en cours'; box.style.animation = 'none'; void box.offsetWidth; box.style.animation = ''; }
@@ -417,10 +457,10 @@ function serverHud(box, sv) {
 let hudKey = '', scorch = 0;
 function hud(s) {
   bossHud(s); eventHud(s); const stuck = s.sv?.[3] > 0 ? s.sv[4].find(r => r[0] === me)?.[1] ?? -1 : -1; // arme en pleine mise à jour
-  const key = JSON.stringify([s.phase, s.wave, s.left, s.lvl, s.xp, roster.size, !!s.boss, s.lives, stuck, s.sv ? s.z.length : 0, s.p.map(p => [p[0], p[3], p[6], p[8], p[9], p[10], p[14]])]);
+  const key = JSON.stringify([s.phase, s.wave, s.left, s.lvl, s.xp, roster.size, !!s.boss, s.lives, stuck, s.tw && [s.tw[0], s.tw[5]], s.sv ? s.z.length : 0, s.p.map(p => [p[0], p[3], p[6], p[8], p[9], p[10], p[14]])]);
   if (key === hudKey) return;
   hudKey = key;
-  $('wave').textContent = MAPS[map].arena ? MAPS[map].name : s.boss ? `Vague ${s.wave} · battez le boss !` : `Vague ${s.wave} · prochaine dans ${s.left} s`;
+  $('wave').textContent = s.tw && s.tw[5] ? `Tous à l'ascenseur ! ${s.tw[5]} s` : s.tw ? `${STAGES[s.tw[0]].name} · vague ${s.wave} · ${s.boss ? 'battez le boss !' : `prochaine dans ${s.left} s`}` : MAPS[map].arena ? MAPS[map].name : s.boss ? `Vague ${s.wave} · battez le boss !` : `Vague ${s.wave} · prochaine dans ${s.left} s`;
   $('hud').classList.toggle('fps', !!MAPS[map].fps); if (MAPS[map].fps && s.sv) { const n = s.z.filter(z => ZOMBIES[z[3]].dmg).length, t = n > 1 ? `${n} zombies dans la salle` : n ? 'Un zombie dans la salle' : 'La salle est vide'; $('foes').textContent = t; } $('foes').hidden = !!s.boss;
   $('team').replaceChildren(...s.p.map(p => {
     const li = person(p[0]), k = document.createElement('span');
@@ -433,7 +473,7 @@ function hud(s) {
   $('lives').textContent = `♥ ${s.lives} vie${s.lives > 1 ? 's' : ''} de groupe`; $('lives').hidden = !s.lives;
   const p = s.P.get(me);
   $('xp').firstElementChild.style.width = s.xp + '%'; $('level').textContent = `Niveau ${s.lvl}`;
-  const gold = () => { const li = document.createElement('li'); li.className = 'full'; li.append(goldIcon(), 'Canard en plastique doré'); return [li]; };
+  const gold = () => { const li = document.createElement('li'); li.className = 'full'; li.append(relicIcon(p[14]), RELICS[p[14]].name); return [li]; };
   $('gear').replaceChildren(...p?.[14] && !MAPS[map].fps ? gold() : [], ...UPGRADES.flatMap((u, i) => {
     if (!p?.[9][i] || i === UP.snack || u.weapon && MAPS[map].fps) return []; // dans la salle des serveurs, les armes ont leur propre barre
     const li = document.createElement('li'); const full = p[9][i] === u.max; li.append(icon(u.key), `${u.name} ${full ? 'MAX' : `${p[9][i]}/${u.max}`}`); li.classList.toggle('full', full); li.classList.toggle('stuck', i === stuck); return [li];
@@ -460,13 +500,19 @@ $('jobs').append(...JOBS.map((j, i) => {
 showJob();
 $('name').value = localStorage.getItem('nom') ?? '';
 $('name').focus();
-// Les collègues qui ouvrent l'adresse de l'hôte viennent surtout pour jouer à plusieurs.
-if (!['localhost', '127.0.0.1'].includes(location.hostname)) $('modes').prepend($('multi'));
+// Ceux qui ouvrent l'adresse de l'hôte viennent rejoindre sa partie ; d'internet, il leur faut le code.
+function entrance() {
+  const guest = via !== 'host', far = via === 'net';
+  $('online').hidden = $('online').disabled = guest; $('solo').hidden = $('solo').disabled = far; $('code-box').hidden = !far; $('code').required = far;
+  $('multi-name').textContent = guest ? 'Rejoindre la partie' : 'Multijoueur local'; $('multi-text').textContent = guest ? "Jusqu'à 8 joueurs" : "Jusqu'à 8 sur le même réseau";
+  if (guest) $('solo').before($('multi')); $('modes').dataset.via = via;
+}
+entrance(); $('code').value = sessionStorage.getItem('code') ?? '';
 $('join').onsubmit = e => {
   e.preventDefault();
   if (ws && ws.readyState < 2) return; // connexion déjà en cours
   mode = e.submitter?.value ?? $('modes').firstElementChild.value;
-  name = $('name').value.trim(); localStorage.setItem('nom', name); note(''); connect();
+  name = $('name').value.trim(); localStorage.setItem('nom', name); sessionStorage.setItem('code', $('code').value); net = null; note(''); connect();
 };
 $('ready').onchange = e => { e.target.blur(); send({ t: 'ready', on: e.target.checked }); };
 $('start').onclick = e => { e.target.blur(); send({ t: 'start' }); };
@@ -506,18 +552,21 @@ addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && joine
 // --- Clavier (positions physiques : ZQSD en AZERTY, WASD en QWERTY) ----------
 const keys = new Set(), DIR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 let dir = { x: 0, y: 0 }, walk = dir, lastMove = '';
+const jumping = () => tower && joined && phase === 'play' && !picking && !paused && $('tale').hidden && $('dice').hidden && $('vote').hidden;
 function steer() {
   let x = 0, y = 0;
   const fps = joined && phase === 'play' && MAPS[map].fps;
-  for (const k of keys) { if (!fps || flat || !DIR[k][0] || !k.startsWith('Arrow')) x += DIR[k][0]; y += DIR[k][1]; } // vue du personnage : ces flèches le font tourner
+  for (const k of keys) { if (k === 'Space') continue; if (!fps || flat || !DIR[k][0] || !k.startsWith('Arrow')) x += DIR[k][0]; y += DIR[k][1]; } // vue du personnage : ces flèches le font tourner
   x = Math.sign(x); y = Math.sign(y);
   const l = Math.hypot(x, y) || 1;
   walk = { x: x / l, y: y / l }; if (fps) return void (lastMove = ''); // la visée envoie tout, voir fps.js
+  if (joined && tower) walk = { x, y, j: keys.has('Space') }; // vue de côté : haut et bas ne ralentissent pas la course
   dir = walk;
-  const m = x + ',' + y;
+  const m = x + ',' + y + ',' + !!dir.j;
   if (joined && m !== lastMove) { lastMove = m; send({ t: 'move', ...dir }); }
 }
 addEventListener('keydown', e => { if (DIR[e.code] && e.target.tagName !== 'INPUT') { keys.add(e.code); steer(); e.preventDefault(); } });
+addEventListener('keydown', e => { if (e.code === 'Space' && jumping() && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) { keys.add('Space'); steer(); e.preventDefault(); } });
 addEventListener('keyup', e => { if (keys.delete(e.code)) steer(); });
 addEventListener('blur', () => { keys.clear(); steer(); });
 
@@ -537,16 +586,17 @@ function knocks(s, prev) {
   const at = performance.now(), blows = [], gentle = s.ft?.[4]?.[2];
   for (const z of prev.z) {
     const [id, x, y, type, hp, , n] = z, next = s.Z.get(id); if (next && next[4] >= hp || type === BONE || type === COPY || type === GHOST) continue;
+    if (type === BARRIER) continue;
     if (type >= FIRST_BOSS) { if (!next && !gentle && world) world.dust(x, y, ZOMBIES[type].r * 2.2); continue; }
     if (next && at - (struck.get(id) ?? -1e9) < 260) continue; struck.set(id, at);
     const bang = s.e.find(q => q[3] === 2 && Math.hypot(q[0] - x, q[1] - y) < q[2] + 30); let from = bang && { x: bang[0], y: bang[1] };
     if (!from) { let best = Infinity; for (const p of s.p) { const d = (p[1] - x) ** 2 + (p[2] - y) ** 2; if (p[4] && d < best) { best = d; from = { x: p[1], y: p[2] }; } } }
-    blows.push([id, x, y, from ? Math.atan2(y - from.y, x - from.x) : 0, bang ? KNOCK.blast : next ? KNOCK.hit : id % 3 ? KNOCK.cut : KNOCK.heavy, -1, 0, next ? 0 : 1, type, n ?? 0]);
+    blows.push([id, x, y, from ? tower ? x < from.x ? Math.PI : 0 : Math.atan2(y - from.y, x - from.x) : 0, bang ? KNOCK.blast : next ? KNOCK.hit : id % 3 ? KNOCK.cut : KNOCK.heavy, -1, 0, next ? 0 : 1, type, n ?? 0]);
   }
   hits.add(blows, at, me); hits.prune(s.Z); if (struck.size > 500) struck.clear();
 }
 function feel(s, prev) {
-  { const at = performance.now(), load = s.sv[4].find(r => r[0] === me); hits.add(s.sv[5] ?? [], at, me); hits.prune(s.Z); shooter({ p: s.P.get(me), load: load?.[5], stuck: s.sv[3] > 0 ? load?.[1] ?? -1 : -1, blows: s.sv[5], names: id => roster.get(id), now: at, goldIcon }); }
+  { const at = performance.now(), load = s.sv[4].find(r => r[0] === me); hits.add(s.sv[5] ?? [], at, me); hits.prune(s.Z); shooter({ p: s.P.get(me), load: load?.[5], stuck: s.sv[3] > 0 ? load?.[1] ?? -1 : -1, blows: s.sv[5], names: id => roster.get(id), now: at, goldIcon: relicIcon }); }
   const row = q => q?.sv?.[4].find(r => r[0] === me), r = row(s), old = row(prev), now = performance.now(); if (!r || !old) return;
   if (r[2] !== old[2]) hitAt = now; if (r[3] !== old[3]) { hurt = { at: now, from: r[4] }; if (!calm.matches) { aim.flinch = 1; aim.tilt = Math.sin(r[4] - aim.yaw) >= 0 ? -1 : 1; } }
   if (mine) { if (s.b.some(e => !prev.B.has(e[0]) && Math.hypot(e[1] - mine.x, e[2] - mine.y) < 75)) aim.kick = 1; if (s.f.some(f => f[0] === 'sz' && Math.hypot(f[1] - mine.x, f[2] - mine.y) < 40)) shockAt = now; }
@@ -631,7 +681,7 @@ const GROUND = {
   serveurs(c) {
     for (let y = 0; y < WORLD.h; y += 64) for (let x = 0; x < WORLD.w; x += 64) { c.fillStyle = ['#566173', '#5b6679', '#515c6d'][(x / 64 * 7 + y / 64 * 3) % 3]; c.fillRect(x, y, 64, 64); if ((x / 64 + y / 32) % 7 === 1) { c.fillStyle = '#2f3745'; for (let u = 0; u < 5; u++) for (let v = 0; v < 5; v++) c.fillRect(x + 9 + u * 10, y + 9 + v * 10, 5, 5); } c.strokeStyle = '#414b5b'; c.lineWidth = 2; c.strokeRect(x, y, 64, 64); }
   },
-  froid: frostGround, arene: arenaGround2d, caverne: cavernGround2d,
+  tournee: roadGround2d, froid: frostGround, arene: arenaGround2d, caverne: cavernGround2d,
   bureau(c) {
     for (let y = 0; y < WORLD.h; y += 80) for (let x = 0; x < WORLD.w; x += 80) { c.fillStyle = (x + y) / 80 % 2 ? '#76858c' : '#707f86'; c.fillRect(x, y, 80, 80); }
     box(c, 1000, 670, 400, 260, 14, '#8a7f6c');
@@ -656,7 +706,7 @@ const GROUND = {
     for (const [w, k] of [[104, '#e3b72f'], [92, '#2f373c']]) for (const { parts } of TRACKS) { c.strokeStyle = k; c.lineWidth = w; c.lineJoin = 'miter'; c.beginPath(); c.moveTo(parts[0].x, parts[0].y); for (const p of parts) c.lineTo(p.x + p.dx * p.len, p.y + p.dy * p.len); c.stroke(); }
   },
 };
-const floors = MAPS.map(m => paintFloor(m.obstacles, GROUND[m.key]));
+const floors = MAPS.map((m, i) => m.side ? null : paintFloor(i === ROUTE ? [] : m.obstacles, GROUND[m.key]));
 
 // --- Qualité de l'image ------------------------------------------------------
 // auto : figurines 3D, allégées tout seul si l'ordinateur peine. flat : affichage 2D, aussi utilisé quand la 3D manque.
@@ -679,7 +729,7 @@ function setImage(q) {
 function refreshImage() {
   $('gl').hidden = flat;
   for (const [i, c] of [...document.querySelectorAll('.portrait')].entries()) portrait(c, i, '#4f86c6');
-  for (const [i, c] of [...document.querySelectorAll('#maps canvas')].map(c => [+c.parentElement.querySelector('input').value, c])) if (flat) c.getContext('2d').drawImage(floors[i], 0, 0, c.width, c.height); else world.thumb(c, i);
+  for (const [i, c] of [...document.querySelectorAll('#maps canvas')].map(c => [+c.parentElement.querySelector('input').value, c])) if (flat) c.getContext('2d').drawImage(floors[i] ??= thumbTour(), 0, 0, c.width, c.height); else world.thumb(c, i);
   if (joined) renderLobby();
 }
 $('image').onchange = () => { localStorage.setItem('image', $('image').value); autoLevel = NaN; localStorage.removeItem('image-auto'); setImage($('image').value); refreshImage(); $('image').blur(); };
@@ -719,7 +769,7 @@ function unlock(open) {
   arenaOpen = open; const input = $('maps').querySelector(`input[value="${ARENA}"]`), label = input.parentElement; label.classList.toggle('locked', !open); input.disabled = !open; label.querySelector('span').textContent = open ? MAPS[ARENA].name : 'Bats Gryzzly pour ouvrir';
   label.title = open ? '' : `${MAPS[ARENA].name} : bats d'abord Gryzzly dans sa caverne.`; if (!open && map === ARENA && !joined) { map = 0; $('maps').querySelector('input').checked = true; mark('maps'); }
 }
-$('maps').append(...[0, 1, 2, SERVERS, CAVE, ARENA].map(i => [MAPS[i], i]).map(([m, i]) => {
+$('maps').append(...[0, 1, 2, SERVERS, TOUR, ROUTE, CAVE, ARENA].map(i => [MAPS[i], i]).map(([m, i]) => {
   const label = document.createElement('label'), radio = document.createElement('input'), view = document.createElement('canvas'), nm = document.createElement('span');
   Object.assign(radio, { type: 'radio', name: 'map', value: i, checked: i === map });
   radio.onchange = () => { if (phase !== 'over') map = i; wish = [i, wish[1]]; localStorage.setItem('carte', i); renderLobby(); send({ t: 'map', map: i }); };
@@ -728,7 +778,7 @@ $('maps').append(...[0, 1, 2, SERVERS, CAVE, ARENA].map(i => [MAPS[i], i]).map((
   return label;
 }));
 mark('maps'); unlock(false); map = validMap(+(localStorage.getItem('carte') ?? 0));
-fetch('./arene').then(r => r.json()).then(({ open }) => { if (joined) return; unlock(open); for (const r of $('maps').querySelectorAll('input')) r.checked = +r.value === map; mark('maps'); }).catch(() => {});
+fetch('./arene').then(r => r.json()).then(({ open, via: from }) => { if (from) { via = from; entrance(); } if (joined) return; unlock(open); for (const r of $('maps').querySelectorAll('input')) r.checked = +r.value === map; mark('maps'); }).catch(() => {});
 hard = validLevel(+(localStorage.getItem('difficulte') ?? CDI));
 $('levels').append(...LEVELS.map((l, i) => {
   const label = el('label'), radio = document.createElement('input');
@@ -757,7 +807,7 @@ function showTop() {
 }
 for (const b of document.querySelectorAll('.top-open')) b.onclick = async () => {
   topMap = map; if (joined) topSolo = roster.size < 2;
-  try { games = await (await fetch('./classement')).json(); } catch { return note("Le classement n'a pas pu être lu."); }
+  try { games = await (await fetch('./classement', { headers: via === 'net' ? { 'x-code': $('code').value } : {} })).json(); } catch { return note(via === 'net' ? 'Entre le code de la partie pour voir le classement.' : "Le classement n'a pas pu être lu."); }
   if (!joined && !games.some(r => r.names.length === 1) && games.length) topSolo = false;
   showTop(); $('top').showModal();
 };
@@ -851,9 +901,9 @@ function depotGag2d([kind, x, y, r, on, left, tx, ty], now, over) {
 }
 // Le Canard en plastique doré.
 const pets = new Map();
-function pet2d(id, x, y, now) {
+function pet2d(id, x, y, now, n = 1) {
   const p = pets.get(id) ?? { x: x - 30, y: y + 20 }, gap = Math.hypot(x - p.x, y - p.y), pull = gap > 400 ? 1 : gap > 38 ? 0.1 : 0; p.x += (x - p.x) * pull; p.y += (y - p.y) * pull; pets.set(id, p);
-  disc(g, p.x, p.y + 4, 21, '#ffe14d44'); duck(p.x, p.y, 14, x > p.x, false, now / 90);
+  disc(g, p.x, p.y + 4, 21, RELICS[n].color + '44'); if (n > 1) return pal2d(g, n, p.x, p.y, now); duck(p.x, p.y, 14, x > p.x, false, now / 90);
 }
 // Les surprises rares du bureau.
 function gag2d([kind, x, y, r, on, left], now) {
@@ -979,11 +1029,11 @@ function bone(x, y, a, l) {
   g.restore();
 }
 // Personnages inventés : chaque boss se reconnaît à son accessoire, pas à un visage.
-function boss2d(x, y, n, now, right, charging, r = BOSSES[n].r, label = BOSSES[n].name) {
+function boss2d(x, y, n, now, right, charging, r = BOSSES[n].r, label = BOSSES[n].name, dazed = false) {
   const f = right ? 1 : -1, bob = Math.sin(now / 180) * 2;
   if (charging) x += (Math.random() - 0.5) * 7;
   if (n === BEAR) { bear2d(x, y, r, f, bob, charging, true); nightcap2d(g, x, y, r, f, bob); return nameTag(label, x, y - r * 2.5); }
-  if (n > YETI) { chief2d(g, n, x, y, r, f, bob, charging); return nameTag(label, x, y - r * 2.9); }
+  if (n > YETI) { chief2d(g, n, x, y, r, f, bob, charging, dazed); return nameTag(label, x, y - r * 2.9); }
   if (n === YETI) { yeti2d(g, x, y, r, f, bob, charging); return nameTag(label, x, y - r * 2); }
   if (n === RARE) { bear2d(x, y, r, f, bob, charging); return nameTag(label, x, y - r * 2.3); }
   if (n === 4) { g.fillStyle = '#4b1f33'; g.beginPath(); g.moveTo(x - r * 0.5, y - r * 0.4); g.lineTo(x + r * 0.5, y - r * 0.4); g.lineTo(x + r * 1.05, y + r * 0.95); g.lineTo(x - r * 1.05, y + r * 0.95); g.fill(); }
@@ -1032,6 +1082,7 @@ function boss2d(x, y, n, now, right, charging, r = BOSSES[n].r, label = BOSSES[n
 }
 function nameTag(label, x, y) {
   if (!$('tale').hidden) return;
+  if (MAPS[map].side) { const half = VIEW.w / 2 - 95; x = Math.max(VIEW.x - half, Math.min(VIEW.x + half, x)); }
   g.font = '700 17px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#20262b'; g.fillStyle = '#ffe14d';
   g.strokeText(label, x, y); g.fillText(label, x, y);
 }
@@ -1089,7 +1140,7 @@ function fighter2d([id, , , type, hp, state, n], x, y, now, right, all) {
   if (state === 7) y += Math.sin(now / 60) * 3;
   if (b === BEAR && state === 20) bearMood2d(g, x, y, R, state, now);
   if (b === BEAR && state === 5) { for (let j = 0; j < 26; j++) { const a = j * 2.4, d = Math.sqrt(j / 26) * R * 2.2; g.save(); g.translate(x + Math.cos(a) * d, y + R * 0.5 + Math.sin(a) * d * 0.5); g.rotate(j); box(g, -13, -16, 26, 32, 2, j % 3 ? '#f6f3ff' : '#d9cfee'); box(g, -9, -9, 18, 3, 0, '#a08af5'); g.restore(); } sleeper2d(g, x, y, R, Math.sin(now / 700)); }
-  else if (b === MASTER && n) { chief2d(g, MASTER, x, y, R, f, Math.sin(now / 180) * 2, state === 1); dayTag(g, x, y - R * 3.1, 1, DAY[n - 2], type !== COPY, now); } else if (type === COPY && n) { chief2d(g, b === VIRUS ? VIRUS : 99, x, y, R, f, Math.sin(now / 180) * 2); nameTag(BOSSES[b].name, x, y - R * 2.9); } else boss2d(x, y, b, state === 5 ? 0 : now, right, state === 1 || state === 9, R, type === GHOST ? spirit(n) : b === MASTER || b === BEAR ? '' : BOSSES[b].name); g.restore();
+  else if (b === MASTER && n) { chief2d(g, MASTER, x, y, R, f, Math.sin(now / 180) * 2, state === 1); dayTag(g, x, y - R * 3.1, 1, DAY[n - 2], type !== COPY, now); } else if (type === COPY && n) { chief2d(g, b === VIRUS ? VIRUS : 99, x, y, R, f, Math.sin(now / 180) * 2); nameTag(BOSSES[b].name, x, y - R * 2.9); } else boss2d(x, y, b, state === 5 ? 0 : now, right, state === 1 || state === 9, R, type === GHOST ? spirit(n) : b === MASTER || b === BEAR ? '' : BOSSES[b].name, state === 12); g.restore();
   if (state === 23) { ring2(x, y - R * 0.6, R * 1.9, '#ffd23f', 5); ring2(x, y - R * 0.6, R * 1.65, '#ffd23f88', 3); }
   if (b > YETI && state === 12) { g.textAlign = 'center'; g.font = '800 24px "Segoe UI",system-ui,sans-serif'; g.fillStyle = '#ffe14d'; g.strokeStyle = '#20262b'; g.lineWidth = 4; for (let j = 0; j < 4; j++) { const q = now / 300 + j * 1.57; g.strokeText('★', x + Math.cos(q) * R, y - R * 2.6 + Math.sin(q) * 9); g.fillText('★', x + Math.cos(q) * R, y - R * 2.6 + Math.sin(q) * 9); } }
   if (b > YETI && state === 15) for (let j = 0; j < 3; j++) { const q = (now / 900 + j / 3) % 1; g.globalAlpha = 1 - q; g.strokeStyle = '#ffe98a'; g.lineWidth = 4; g.beginPath(); g.arc(x, y - R, R + q * 120, 0, 7); g.stroke(); }
@@ -1111,6 +1162,7 @@ const thingsNow = (a, b, k) => b.ft[7].map(e => { const o = e[0] ? a.ft?.[7]?.fi
 function shot2d(x, y, a, kind, now) {
   disc(g, x, y, 14, '#ff3b3055');
   if (kind === 14) return dart2d(g, x, y, a);
+  if (kind === 20) { for (const [u, v, q] of [[0, 0, 10], [7, 5, 6], [-7, 4, 6], [1, -8, 5]]) disc(g, x + u, y + v, q, q > 9 ? '#8fd8f5' : '#fff'); return; } // eau savonneuse
   if (kind > 7) return shotDuel2d(g, x, y, a, kind, now);
   if (kind === 0) return duck(x, y, 10, Math.cos(a) > 0, false, now / 60);
   if (kind === 2) return bone(x, y, now / 90, 20);
@@ -1195,12 +1247,12 @@ function wrap(x, y, r, held) { // film étirable autour d'un zombie
 }
 // Mots affichés pendant un combat : coup paré, joueur absent à la réunion, cri d'Effrédéric.
 const VIRUS_MARK = VIRUS_FIGHT.mark;
-const SHOUT = { tx: ['Touché !', 24, '#ff7a6a', 2.7], tb: ['DOSSIER URGENT !', 25, '#ff8f80', 4], tk: ['Pointé !', 23, '#6ff0a0', 3], tm: ['Personne n\'a pointé !', 25, '#ff7a6a', 3], ts: ['Arrêt du temps !', 26, '#cfe0ff', 3.6], tg: ['Figé !', 23, '#a9c8ff', 2.7], th: ['Fauché !', 22, '#ff9a8a', 2.7], tr: ['On rembobine !', 26, '#ffcf6a', 3.6], tp: ['Hop !', 21, '#ffc98a', 2.7], ep: ['Protégé !', 21, '#ffc21f', 2.7], b: ['Bouclier !', 16, '#d9b3ff', 2.9], a: ['Absent !', 24, '#ff7a6a', 2], j: ['Un petit point rapide !', 24, '#ffffff', 2.9], k: ['Je suis à 80 %, voyez ça lundi !', 24, '#ffffff', 1.4],
+const SHOUT = { ud: ['Des renforts !', 24, '#ff9a8a', 3.6], ub: ['Guichet fermé !', 25, '#ff9a8a', 3.6], uo: ['BON BADGE ! Frappez !', 26, '#6ff0a0', 2.9], un: ['Mauvais badge !', 24, '#ff7a6a', 2.9], up: ['PURÉE !', 32, '#ffe27a', 3.6], uk: ['Retour à l\'envoyeur !', 24, '#6ff0a0', 3.4], ur: ['Renvoyé !', 23, '#6ff0a0', 2.7], uf: ['REFUSÉ !', 28, '#ff7a6a', 3.6], us: ['COINCÉ ! Frappez !', 27, '#ffe14d', 3.8], uv: ['Il fonce !', 26, '#ffcf3a', 3.4], ux: ['TOUCHÉ ! Frappez !', 28, '#ffe14d', 3.8], ug: ['Largué !', 24, '#6ff0a0', 2.8], yp: ['Colis express !', 23, '#ffcf3a', 2.9], yr: ['RETOUR À L\'EXPÉDITEUR !', 26, '#6ff0a0', 3], yh: ['HERSES !', 29, '#ff8f80', 3.4], ye: ['ÉVITÉES !', 29, '#6ff0a0', 3.4], yj: ['ACCROCHÉ !', 29, '#ff8f80', 3.4], yx: ['CÂBLE CASSÉ !', 29, '#6ff0a0', 3.4], yq: ['Nouveau péage !', 26, '#ffcf3a', 3.4], yg: ['PÉAGE FORCÉ !', 30, '#6ff0a0', 3.6], ym: ['L\'appoint !', 23, '#ffd23f', 2.7], yz: ['IL PREND SON ÉLAN !', 27, '#ff8f80', 3.4], yu: ['Il repart ! Revenez !', 27, '#ffcf3a', 3.4], wk: ['TOC TOC !', 27, '#8fe0ff', 2.9], wc: ['CRAC !', 27, '#ff9a8a', 2], yk: ['', 26, '#ff8f80', 2.6], yf: ['', 24, '#6ff0a0', 2.6], yo: ['Aïe !', 25, '#ff9a8a', 2.9], yb: ['À bord !', 20, '#ffcf3a', 2.6], yw: ['BARRAGE DÉTRUIT !', 30, '#6ff0a0', 4.2], yc: ['COLLISION !', 32, '#ff7a6a', 4.2], yl: ['FLASHÉ !', 30, '#ffffff', 3.6], yv: ['Excès de vitesse !', 22, '#ff9a8a', 2.9], kx: ['TUUUUT !', 30, '#ffcf3a', 3.1], rk: ['Piraté !', 24, '#8dff4a', 2.9], rt: ['Attrapé !', 23, '#c9b4ff', 2.9], tx: ['Touché !', 24, '#ff7a6a', 2.7], tb: ['DOSSIER URGENT !', 25, '#ff8f80', 4], tk: ['Pointé !', 23, '#6ff0a0', 3], tm: ['Personne n\'a pointé !', 25, '#ff7a6a', 3], ts: ['Arrêt du temps !', 26, '#cfe0ff', 3.6], tg: ['Figé !', 23, '#a9c8ff', 2.7], th: ['Fauché !', 22, '#ff9a8a', 2.7], tr: ['On rembobine !', 26, '#ffcf6a', 3.6], tp: ['Hop !', 21, '#ffc98a', 2.7], ep: ['Protégé !', 21, '#ffc21f', 2.7], b: ['Bouclier !', 16, '#d9b3ff', 2.9], a: ['Absent !', 24, '#ff7a6a', 2], j: ['Un petit point rapide !', 24, '#ffffff', 2.9], k: ['Je suis à 80 %, voyez ça lundi !', 24, '#ffffff', 1.4],
   cn: ['Batterie à plat !', 20, '#ff9a8a', 2.7], cs: ['Collé !', 20, '#ffe14d', 2.7], cb: ['BIP ! Butin repéré', 21, '#8fe6ff', 3.6], cg: ['', 20, '#ffe14d', 2.7], ck: ['Sonde scannée !', 21, '#6ff0a0', 3], cl: ['Libéré !', 21, '#bff3ff', 2.7], gc: ['Griffes !', 22, '#ff9a8a', 2.7], gh: ['Assourdi !', 24, '#ff9a8a', 2.7], gm: ['Du miel !', 23, '#ffc52e', 3.4], gp: ['Choc partagé !', 23, '#8fd0ff', 3], gz: ['Il se rendort…', 25, '#cfe0ff', 3.6], ga: ['DRIIING !', 25, '#8fffc0', 3], gw: ['Bien reposé !', 25, '#ff9a8a', 3.6], cw: ['SONNÉ ! Frappez !', 27, '#ffe14d', 3.6],
   po: ['Votre commande !', 25, '#c6f135', 3.6], pg: ['Colis pris !', 20, '#6ff0a0', 2.7], pw: ['Mauvais colis !', 21, '#ff7a6a', 2.7], pl: ['Commande en retard !', 22, '#ff7a6a', 2.7], px: ['Scanné !', 23, '#6ff0a0', 3], pb: ['Votre badge !', 25, '#ffe14d', 2.9], ps: ['REPÉRÉ !', 27, '#ffe14d', 2.9], pc: ['Pas de badge !', 24, '#ff7a6a', 2.9], pe: ['Avalé !', 26, '#ff7a6a', 3.4], pr: ['Recraché !', 23, '#6ff0a0', 2.9],
   fu: ['Débranché !', 23, '#7fd0ff', 2.6], fo: ['Rebranché !', 23, '#ffb070', 2.6], vb: ['Mot de passe expiré !', 25, '#ffcf3a', 3.4], vg: ['Bon symbole !', 21, '#6ff0a0', 2.4], vw: ['Mot de passe incorrect !', 24, '#ff7a6a', 2.4], vc: ['MOT DE PASSE ACCEPTÉ !', 27, '#6ff0a0', 3.4], va: ['EN PANNE !', 27, '#ffb070', 3.4], vn: ['Plus de courant !', 25, '#9fc4ff', 3.4], vs: ['Derrière toi !', 23, '#9fc4ff', 2.9], vf: ['ÉBLOUI !', 27, '#ffe14d', 3.2], vd: ['DISQUE DÉTRUIT !', 27, '#6ff0a0', 3.4], qe: ['PÉRIMÉ !', 25, '#ff7a6a', 3.6], qs: ['Recollée !', 23, '#6ff0a0', 3], ho: ['Validé !', 21, '#6ff0a0', 2.7], hn: ['Saisie refusée !', 25, '#ff7a6a', 2.7], hu: ['Heures manquantes !', 21, '#ff7a6a', 2.7], ha: ['SEMAINE INCOMPLÈTE !', 27, '#ff7a6a', 2.9] };
-const LASTS = { tx: 1.1, tb: 1.5, tk: 1.3, tm: 1.8, gc: 0.8, gh: 1.4, gm: 1.4, gp: 1.4, gz: 2, ga: 1.2, gw: 2, ts: 2, tg: 1.4, th: 1.1, tr: 2, tp: 0.8, cn: 1.6, cs: 0.9, cb: 1.8, cg: 1.4, ck: 1.2, cl: 1.1, cw: 1.8, ep: 1.2, po: 1.6, pg: 1, pw: 1.1, pl: 1.6, px: 1.2, pb: 1.4, ps: 1.2, pc: 1.6, pe: 1.3, pr: 1.2, fu: 1.3, fo: 1.3, vb: 1.6, vg: 1, vw: 1.6, vc: 1.9, va: 1.8, vn: 1.6, vs: 1, vf: 1.6, vd: 1.9, qe: 1.4, qs: 1.2 }, LOOT = ['Un donut !', 'Des post-it !', 'Batteries pleines !']; // durée d'affichage, et contenu des bonus du portique
-const shout = f => f[0] === 'cg' ? SHOUT.cg.with(0, LOOT[f[3]]) : SHOUT[f[0]];
+const LASTS = { ud: 1.2, ub: 1.4, uo: 1.6, un: 1.2, up: 1.4, uk: 1.2, ur: 0.8, uf: 1.2, us: 1.7, uv: 1.3, ux: 1.7, ug: 1, uh: 0.9, uc: 0.9, yp: 1.2, yr: 1.2, yh: 1.4, ye: 1.8, yj: 1.6, yx: 1.8, yq: 1.6, yg: 1.8, ym: 1, yz: 1.6, yu: 1.6, wb: 0.9, wf: 0.9, wc: 1.4, wr: 0.7, wd: 0.8, wk: 1.3, yk: 1.8, yf: 1.3, yo: 1.2, yb: 0.8, yw: 1.8, yc: 1.8, yl: 1.4, yv: 1.4, kx: 0.6, rk: 1.2, rt: 0.9, tx: 1.1, tb: 1.5, tk: 1.3, tm: 1.8, gc: 0.8, gh: 1.4, gm: 1.4, gp: 1.4, gz: 2, ga: 1.2, gw: 2, ts: 2, tg: 1.4, th: 1.1, tr: 2, tp: 0.8, cn: 1.6, cs: 0.9, cb: 1.8, cg: 1.4, ck: 1.2, cl: 1.1, cw: 1.8, ep: 1.2, po: 1.6, pg: 1, pw: 1.1, pl: 1.6, px: 1.2, pb: 1.4, ps: 1.2, pc: 1.6, pe: 1.3, pr: 1.2, fu: 1.3, fo: 1.3, vb: 1.6, vg: 1, vw: 1.6, vc: 1.9, va: 1.8, vn: 1.6, vs: 1, vf: 1.6, vd: 1.9, qe: 1.4, qs: 1.2 }, LOOT = ['Un donut !', 'Des post-it !', 'Batteries pleines !']; // durée d'affichage, et contenu des bonus du portique
+const shout = f => f[0] === 'yk' ? SHOUT.yk.with(0, `${PARTS[f[3]]} ${f[3] === PART.engine ? 'en panne' : 'cassé'} !`) : f[0] === 'yf' ? SHOUT.yf.with(0, f[3] === PART.engine ? 'Le camion repart !' : 'Réparé !') : f[0] === 'cg' ? SHOUT.cg.with(0, LOOT[f[3]]) : SHOUT[f[0]];
 function effects(dt) {
   fx = fx.filter(q => (q.life -= dt) > 0);
   for (const { f, life } of fx) {
@@ -1215,6 +1267,7 @@ function effects(dt) {
     if (f[0] === 't') { g.font = '800 20px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = '#ffcf3a'; const y = f[2] - 34 - (0.3 - life) * 40; g.strokeText('×3', f[1], y); g.fillText('×3', f[1], y); }
     if (f[0] === 'm') { g.font = '700 13px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#20262b'; g.fillStyle = '#fff'; const y = f[2] - 34 - (0.3 - life) * 40; g.strokeText('Illisible', f[1], y); g.fillText('Illisible', f[1], y); }
     if (SHOUT[f[0]]) { const [t, size, c, up] = shout(f); g.font = `800 ${size}px "Segoe UI",system-ui,sans-serif`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = c; g.strokeText(t, f[1], f[2] - up * 38); g.fillText(t, f[1], f[2] - up * 38); }
+    if (f[0] === 'kx') blast2d(g, f[1], f[2], f[3] / 100, life / 0.6);
     if (f[0] === 'q') { g.fillStyle = '#b9ffd5'; g.fillRect(f[1] - f[3], f[2] - f[3], f[3] * 2, f[3] * 2); }
   }
   g.globalAlpha = 1;
@@ -1238,6 +1291,8 @@ function twinkle(gems, to, q, now, arrow) {
   if (mine?.alive) { let near = null, best = Infinity; for (const e of list) { const d = Math.hypot(e[1] - mine.x, e[2] - mine.y); if (d < best) { best = d; near = e; } } arrow(near[1], near[2], '#2f8bff'); }
 }
 // Avancée du feu entre deux messages de l'hôte.
+// La route entre deux messages : chemin parcouru (il repart de zéro après un million) et horloge du danger.
+const roadNow = (a, b, k) => !a || !b ? b : [a[0] + ((b[0] - a[0] + 15e5) % 1e6 - 5e5) * k, b[1], b[2], b[3], b[4] && a[4] && a[4][0] === b[4][0] ? [b[4][0], a[4][1] + (b[4][1] - a[4][1]) * k, b[4][2], b[4][3]] : b[4]];
 const beltNow = (a, b, k) => a && b ? [a[0] + (b[0] - a[0]) * k, b[1]] : b;
 const rideNow = (a, b, k) => a && b && a[4] === b[4] ? b.with(2, a[2] + (b[2] - a[2]) * k) : b;
 const fireNow = (a, b, k) => (a?.[0] === b[0] ? a[7] + (b[7] - a[7]) * k : b[7]);
@@ -1332,6 +1387,33 @@ function home3d(t, size) {
   }
   g = main;
 }
+// La tour : on rejoue sur place les mêmes règles que l'hôte, puis on se rapproche doucement de ce qu'il dit.
+function feet(tw) {
+  const q = tw[8].find(e => e[0] === me); if (!q) return; const was = mine.host ?? {};
+  mine.host = { vy: q[1], climb: !!(q[2] & 1), on: !!(q[2] & 2), lift: !!(q[2] & 4), extra: q[3] }; if (was.stage !== tw[0]) mine.legs = null; mine.host.stage = tw[0];
+  if (!mine.legs) mine.legs = { ...newLegs(), ...mine.host };
+}
+function stride(real) {
+  const last = snaps.at(-1), { tw } = last; if (!tw || !mine.legs) return;
+  const S = solidsOf(tw[0], tw[1]), l = tw[4], lift = l[2] === 0 ? { y: l[0] } : null, twice = isUltimate({ up: last.P.get(me)?.[9] ?? [] }, 'shoes'), h = mine.host, q = mine.legs, loose = last.P.get(me)?.[13];
+  if (h.lift || tw[6] > 0 || loose) { const k = 1 - Math.exp(-real * 16); mine.x += (mine.sx - mine.x) * k; mine.y += (mine.sy - mine.y) * k; mine.legs = { ...newLegs(), ...h, held: q.held }; mine.odd = 0; return; }
+  for (let left = real; left > 0; left -= 1 / 60) stroll(mine, { x: dir.x, y: dir.y, j: dir.j }, mine.speed, Math.min(left, 1 / 60), S, lift, twice);
+  const since = clamp((performance.now() - lag - mine.seen) / 1000, 0, 0.15), tx = clamp(mine.sx + dir.x * mine.speed * since, 0, WORLD.w), dy = mine.sy - mine.y, same = h.on === q.on && h.climb === q.climb;
+  mine.x += (tx - mine.x) * (1 - Math.exp(-real * (dir.x ? 2 : 8)));
+  mine.odd = same && Math.abs(dy) < (q.on ? 5 : 70) ? 0 : (mine.odd ?? 0) + real; // désaccord qui dure : l'hôte a raison
+  if (mine.odd > 0.28) { mine.y = mine.sy; mine.legs = { ...q, ...h, buf: 0 }; mine.odd = 0; } else if (q.climb && h.climb) mine.y += dy * (1 - Math.exp(-real * (dir.y ? 1.5 : 8)));
+}
+// La tour entre deux images de l'hôte.
+function towerNow(a, b, k) {
+  if (!b?.tw) return null; const t = [...b.tw], old = a?.tw; if (!old || old[0] !== t[0]) return t;
+  t[4] = [old[4][0] + (t[4][0] - old[4][0]) * k, ...t[4].slice(1)]; t[6] = old[6] && t[6] ? old[6] + (t[6] - old[6]) * k : t[6]; if (t[9] && old[9] && old[9][4]) t[9] = [...t[9].slice(0, 4), old[9][4] + (t[9][4] - old[9][4]) * k]; return t;
+}
+let told2 = 0; // dernière annonce de la tour
+function towerTalk(tw) {
+  if (tw[7] === told2) return; told2 = tw[7]; const solo = mode === 'solo';
+  const line = { [SAY.stage]: `Étage ${tw[0] + 1} sur ${STAGES.length} : ${STAGES[tw[0]].name.toLowerCase()} !`, [SAY.broken]: `L'ascenseur est en panne ! ${solo ? 'Reste' : 'Restez'} à côté pour le réparer.`, [SAY.fixed]: "L'ascenseur remarche : on s'y soigne à l'abri.", [SAY.fell]: "L'ascenseur s'est décroché ! Il redémarre bientôt.", [SAY.exit]: `Étage nettoyé ! Vite, ${solo ? 'va' : 'tous'} à l'ascenseur !` }[tw[7]];
+  if (line) announce(line);
+}
 function frame(now) {
   requestAnimationFrame(frame);
   if (!joined) home(now);
@@ -1345,22 +1427,24 @@ function frame(now) {
   if (fps) { steer(); dir = aim.tick(now, real, walk, centre); $('lock').hidden = flat || aim.locked() || $('panel').hidden === false || !$('tale').hidden || picking || paused || !$('pause').hidden; } else if (aim.locked()) aim.release();
   // Son propre personnage bouge tout de suite, puis se recale sur l'hôte.
   if (mine?.alive && phase !== 'over' && !picking && !paused && $('tale').hidden) {
+    if (tower) stride(real); else {
     const last = snaps.at(-1), free = isUltimate({ up: snaps.at(-1)?.P.get(me)?.[9] ?? [] }, 'shoes'), lorry = last?.gag?.[0] === GAG.lorry && last.gag[4] ? [lorryBox(last.gag[1], last.gag[2])] : []; // baskets au maximum : on traverse le mobilier
-    const solid = [...free ? through(solids(map, last?.fr)) : solids(map, last?.fr), ...lorry], [off, belt] = last?.bt ?? [0, 0], since = clamp((now - lag - mine.seen) / 1000, 0, 0.15), boxes = belt ? crates(off + belt * since) : []; solid.disc = MAPS[map].obstacles.disc;
+    const solid = [...free ? through(solids(map, last?.fr)) : solids(map, last?.fr), ...lorry], [off, belt] = last?.bt ?? [0, 0], since = clamp((now - lag - mine.seen) / 1000, 0, 0.15), boxes = belt ? crates(off + belt * since) : []; solid.disc = MAPS[map].obstacles.disc; solid.hull = MAPS[map].obstacles.hull; if (last?.rd?.[5]) { const deck = withDeck(MAPS[map].obstacles, last.rd[5]); solid.push(...deck.slice(MAPS[map].obstacles.length)); solid.hull = deck.hull; } // la remorque du dernier boss
+    const bend = last?.rd?.[4], shove = bend?.[0] === DANGER.bend ? pushAt(bend[2], bend[1] / 100 + since) : 0; // virage : tout le monde est poussé
     const loose = snaps.at(-1)?.P.get(me)?.[13], go = loose ? { x: 0, y: 0 } : dir; // emporté ou en glissade : on suit l'hôte de près
     for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); if (last?.cd) { // sol verglacé : même inertie que chez l'hôte
       const hold = 1 - Math.exp(-grip(mine, last.cd[4][0] !== 2) * t); if (loose > 3) mine.vx = mine.vy = 0;
       mine.vx += (dir.x * mine.speed - mine.vx) * hold; mine.vy += (dir.y * mine.speed - mine.vy) * hold; if (!(loose > 3)) moveCircle(mine, mine.vx * t, mine.vy * t, PLAYER.r, solid);
-    } else moveCircle(mine, go.x * mine.speed * t, go.y * mine.speed * t, PLAYER.r, solid); if (belt && !(loose === 1 || loose === 2)) carry(mine, PLAYER.r, belt, boxes, t, solid); }
+    } else moveCircle(mine, (go.x * mine.speed + shove) * t, go.y * mine.speed * t, PLAYER.r, solid); if (belt && !(loose === 1 || loose === 2)) carry(mine, PLAYER.r, belt, boxes, t, solid); }
     if (!free && last?.ft) bump(mine, PLAYER.r, last.z.filter(e => e[3] === BONE).map(e => ({ x: e[1], y: e[2] })), (o, dx, dy, r) => moveCircle(o, dx, dy, r, solid));
     // La position de l'hôte est prolongée jusqu'à maintenant : sans cela, elle avance par bonds et la caméra tremble.
     const pull = 1 - Math.exp(-real * (loose ? 14 : dir.x || dir.y ? 2 : last?.cd ? 4 : 8)), age = since, to = { x: mine.sx, y: mine.sy };
-    if (last?.cd) moveCircle(to, loose > 3 ? 0 : mine.vx * age, loose > 3 ? 0 : mine.vy * age, PLAYER.r, solid); else moveCircle(to, go.x * mine.speed * age, go.y * mine.speed * age, PLAYER.r, solid);
+    if (last?.cd) moveCircle(to, loose > 3 ? 0 : mine.vx * age, loose > 3 ? 0 : mine.vy * age, PLAYER.r, solid); else moveCircle(to, (go.x * mine.speed + shove) * age, go.y * mine.speed * age, PLAYER.r, solid);
     if (belt && !(loose === 1 || loose === 2)) carry(to, PLAYER.r, belt, boxes, age, solid);
     mine.x += (to.x - mine.x) * pull; mine.y += (to.y - mine.y) * pull;
-  }
+  } }
   if (fps && shooterTick(now, real, !picking && !paused)) hear('beat');
-  const at = now - lag - DELAY;
+  const at = now - lag - delay();
   let i = snaps.length - 1;
   while (i > 0 && snaps[i - 1].at > at) i--;
   const b = snaps[i], a = snaps[i - 1] ?? b, k = b && b !== a ? clamp((at - a.at) / (b.at - a.at), 0, 1) : 1;
@@ -1374,16 +1458,20 @@ function frame(now) {
   // Secousse douce après un gros coup : un petit balancement qui s'éteint, pas un tremblement.
   shake = Math.max(0, shake - dt * 3); const sway = [Math.sin(now / 28) * shake * shake * 4, Math.cos(now / 35) * shake * shake * 3];
   if (!flat) return frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt, fps, seen });
-  const zoom = Math.max(0.6, Math.min(1.5, Math.max(W / 1350, H / 800)));
+  const tw = tower ? towerNow(a, b, k) ?? [0, [], [], [[], []], [1400, 100, 0, 0, 0, 0], 0, 0, 0, [], 0] : null;
+  const zoom = tw ? Math.min(W / VIEW.w, H / VIEW.h) : Math.max(0.6, Math.min(1.5, Math.max(W / 1350, H / 800)));
   const vw = W / zoom, vh = H / zoom;
   const cam = (v, half, size) => size < half * 2 ? size / 2 : clamp(v, half - 30, size - half + 30);
-  const ox = vw / 2 - cam(eye.x, vw / 2, WORLD.w) + sway[0], oy = vh / 2 - cam(eye.y, vh / 2, WORLD.h) + sway[1];
+  const ox = vw / 2 - (tw ? VIEW.x : cam(eye.x, vw / 2, WORLD.w)) + sway[0], oy = vh / 2 - (tw ? VIEW.y : cam(eye.y, vh / 2, WORLD.h)) + sway[1];
+  // De côté, les personnages ont les pieds sur le plancher et sont un peu plus grands.
+  const stack = []; // pseudos déjà écrits, pour les empiler
+  const tall = (x, y, r, draw) => { if (!tw) return draw(); const k = r > 30 ? 1.1 : 1.5; g.save(); g.translate(x, y + FOOT); g.scale(k, k); g.translate(-x, -(y + r)); draw(); g.restore(); };
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#20262b'; g.fillRect(0, 0, cv.width, cv.height);
   const z = zoom * dpr;
   centre = { x: (eye.x + ox) * zoom, y: (eye.y + oy) * zoom };
   g.setTransform(z, 0, 0, z, ox * z, oy * z);
   g.lineJoin = 'round';
-  g.drawImage(floors[map], 0, 0);
+  const rd = b && roadNow(a?.rd, b.rd, k); if (rd) road2d(g, rd, bendOf(rd[4]) / 0.0085, now); else g.drawImage(tw ? stageFloor(tw[0]) : floors[map], 0, 0); if (tw) tour2d(g, tw, now);
   if (!b) return;
 
   const list0 = [];
@@ -1423,7 +1511,7 @@ zone2d(g, q[1], q[2], q[3], f, now);
     if (e[4]) { const beat = Math.sin(now / 190 + e[0]) * 3; disc(g, x, y, 30, '#0a3fd6'); g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 30 + beat, 0, 7); g.stroke(); }
     g.save(); g.translate(x, y); g.rotate((e[0] % 7 - 3) * 0.09); box(g, -w / 2 + 1, -w / 2 + 2, w, w, 1, '#0004'); box(g, -w / 2, -w / 2, w, w, 1, e[4] ? '#1f7bff' : e[3] >= 6 ? '#ff7eb0' : '#ffe14d'); box(g, -w / 2 + 2, -1, w - 5, 1.5, 0, '#0005'); g.restore();
   }
-  for (const d of devices) if (d[3] === DEVICE.printer || d[3] === DEVICE.jack) list0.push([d[2], () => standDevice(d)]);
+  for (const d of devices) if (d[3] === DEVICE.printer || d[3] === DEVICE.jack) list0.push([d[2], () => tall(d[1], d[2], 20, () => standDevice(d))]);
   for (const [id, x, y0, left] of b.o) { // donuts de soin ; ils clignotent les 10 dernières secondes
     if (left <= 10 && now % 500 < 180) continue;
     const y = y0 + Math.sin(now / 250 + id) * 3;
@@ -1439,18 +1527,20 @@ zone2d(g, q[1], q[2], q[3], f, now);
     const [x, y] = lerpMap(a.Z, [0, e], k, e[0]);
     if (x < -ox - 90 || x > vw - ox + 90 || y < -oy - 90 || y > vh - oy + 90) continue;
     const target = nearestPlayer(b.p, x, y);
-    list.push([y, () => {
-      const r = ZOMBIES[e[3]].r;
+    if (e[3] === BARRIER) { list.push([y, () => barrier2d(g, x, y, e[4], now)]); continue; }
+    list.push([y, () => tall(x, y, ZOMBIES[e[3]].r, () => {
+      const r = ZOMBIES[e[3]].r; if (tw && e[3] === FIRST_BOSS + b.boss?.[0] && (x < 400 || x > 2000)) nacelle2d(g, x, y + r - FOOT, now);
       if (e[3] >= BONE) { fighter2d(e, x, y, now, target > x, b.z); if (e[3] === GUARD && (e[5] === 2 || e[5] === 3)) wrap(x, y, r, e[5] === 2); return; }
       if (e[3] === DUCK) return duck(x, y, r, target > x, true, now / 70 + e[0]);
       if (e[3] === GIANT) return giant2d(x, y, r, target > x, now, e);
       if (e[3] > DUCK) staff2d(x, y, r, e, now, target > x); else
       common2d(x, y, r, e[3], now / 130 + e[0], target > x);
+      if (e[5] === 30) pirate2d(g, x, y, r, now);
       if (e[5] === 11) iceBlock2d(g, x, y, r, 0);
       if (e[5] === 18) disc(g, x, y - r * 0.4, r * 1.25, '#6f9bff66'); // figé dans le temps
       if (e[5] === 2 || e[5] === 3) wrap(x, y, r, e[5] === 2);
-      if (e[4] < 100) { box(g, x - r, y - r * 1.8, r * 2, 4, 1, '#0008'); box(g, x - r, y - r * 1.8, r * 2 * e[4] / 100, 4, 1, '#ff6b57'); }
-    }]);
+      if (e[4] < 100 && e[5] !== 31) { box(g, x - r, y - r * 1.8, r * 2, 4, 1, '#0008'); box(g, x - r, y - r * 1.8, r * 2 * e[4] / 100, 4, 1, '#ff6b57'); }
+    })]);
   }
   for (const p of b.p) if (p[4] && b.p.length > 1 && JOBS[roster.get(p[0])?.job]?.aura) { // portée du bonus du manager
     let [x, y] = lerpMap(a.P, [0, p], k, p[0]); if (p[0] === me && mine?.alive) ({ x, y } = mine);
@@ -1461,7 +1551,7 @@ zone2d(g, q[1], q[2], q[3], f, now);
     if (p[0] === me && mine?.alive) ({ x, y } = mine);
     const old = a.P.get(p[0]), moving = p[0] === me ? dir.x || dir.y : old && (old[1] !== p[1] || old[2] !== p[2]);
     const r = roster.get(p[0]);
-    list.push([y, () => {
+    list.push([y, () => tall(x, y, PLAYER.r, () => {
       if (p[10] === -1) tomb(x, y, r?.color ?? '#999');
       else if (!p[4]) {
         g.save(); g.globalAlpha = 0.7; g.translate(x, y); g.rotate(1.5); employee2d(0, 0, PLAYER.r, r?.color ?? '#999', r?.job ?? 0, 0, true); g.restore();
@@ -1477,8 +1567,9 @@ zone2d(g, q[1], q[2], q[3], f, now);
         if (p[17] >= 0) iceBlock2d(g, x, y, PLAYER.r, p[17]);
         if (p[13] === 3) wrap(x, y, PLAYER.r, true);
         if (p[13] === HELD.cuffed) { g.setLineDash([9, 7]); g.strokeStyle = '#ffd21f'; g.lineWidth = 7; for (const v of [-8, 8]) { g.lineDashOffset = v * now / 300; g.beginPath(); g.ellipse(x, y + v, 21, 8, 0, 0, 7); g.stroke(); } g.setLineDash([]); }
+        if (p[13] === HELD.stun) for (let j = 0; j < 4; j++) disc(g, x + Math.cos(now / 280 + j * 1.57) * 20, y - 30 + Math.sin(now / 280 + j * 1.57) * 7, 4, '#ffd83a');
         if (p[13] === HELD.frozen) { disc(g, x, y - 4, 32, '#8fb4ff77'); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 4, 32, 0, 7); g.stroke(); }
-        if (p[14]) pet2d(p[0], x, y, now);
+        if (p[14]) pet2d(p[0], x, y, now, p[14]);
         if (p[9][UP.gun]) { g.save(); g.translate(x, y + 2); g.rotate(p[5]); box(g, 10, -4, 17, 7, 2, '#c8402f'); box(g, 12, 1, 5, 9, 2, '#8f2a1d'); disc(g, 17, -5, 4, '#f6f3e8'); g.restore(); }
         for (let j = 0, n = terminals(p[9][UP.pda]); j < n; j++) {
           const t = orbit + j * Math.PI * 2 / n;
@@ -1490,7 +1581,7 @@ zone2d(g, q[1], q[2], q[3], f, now);
         }
       }
       g.font = '600 13px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = '#fff';
-      const top = p[4] ? y - 41 : y - 30; // debout : pseudo, puis barre de vie juste dessous
+      let top = p[4] ? y - 41 : y - 30; if (tw) { while (stack.some(o => Math.abs(o[0] - x) < 82 && Math.abs(o[1] - top) < 24)) top -= 26; stack.push([x, top]); } // debout : pseudo, puis barre de vie juste dessous
       g.strokeText(r?.name ?? '', x, top); g.fillText(r?.name ?? '', x, top);
       if (p[4]) { box(g, x - 23, y - 37, 46, 8, 3, '#20262b'); box(g, x - 21, y - 35, 42 * p[3] / 100, 4, 1.5, p[3] > 35 ? '#5fd08a' : '#ff6b57'); }
       if (p[12]) { // gêné par une zone blanche
@@ -1500,11 +1591,13 @@ zone2d(g, q[1], q[2], q[3], f, now);
       if (p[11]) { // motivé par un manager
         const at = x - g.measureText(r?.name ?? '').width / 2 - 11; g.fillStyle = '#ffd54f'; g.lineWidth = 3; g.beginPath(); g.moveTo(at, top - 12); g.lineTo(at + 7, top - 1); g.lineTo(at - 7, top - 1); g.closePath(); g.stroke(); g.fill();
       }
-    }]);
+    })]);
   }
   list.sort((m, n) => m[0] - n[0]).forEach(e => e[1]());
   if (b.gag?.[0] > GAG.coffee) depotGag2d(b.gag, now, true);
   if (b.cd) coldAir2d(g, b.cd, now, wind, area);
+  if (tw) { wash2d(g, tw[9], now); for (const q of fx) fx2d(g, q.f, q.life, tw[0]); liftTag(g, 1200, tw[4][0] - 128, 1.1, tw, now); }
+  relics2d(g, b.rl, id => id === me && mine?.alive ? [mine.x, mine.y] : b.P.has(id) ? lerpMap(a.P, [0, b.P.get(id)], k, id) : null, id => b.Z.has(id) ? lerpMap(a.Z, [0, b.Z.get(id)], k, id) : null, e => lerpMap(a.R, [0, e], k, e[0]), now);
   for (const e of b.b) {
     const [x, y] = lerpMap(a.B, [0, e], k, e[0]);
     g.save(); g.translate(x, y); g.rotate(e[4] === 2 ? now / 70 : e[3]);
@@ -1563,6 +1656,8 @@ zone2d(g, q[1], q[2], q[3], f, now);
   parts = parts.filter(p => (p.life -= dt) > 0);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; g.globalAlpha = p.life * 2; disc(g, p.x, p.y, p.r, '#6fa04c'); }
   g.globalAlpha = 1;
+  if (tw) { g.setTransform(dpr, 0, 0, dpr, 0, 0); trip2d(g, tw, W, H); }
+  if (rd) { bridge2d(g, rd[4]); roadMarks(g, { rd, me: mine?.alive && mine, now, q: 1, to: (x, y, h) => [x, y - h * 18] }); if (!b.boss && mine?.alive) { const s = guideNow(b, { id: me, x: mine.x, y: mine.y }); if (s) lead(g, s, mine, (x, y, h) => [x, y - h * 18], 1, now, WORLD.w, WORLD.h); } g.setTransform(dpr, 0, 0, dpr, 0, 0); blinded(b, now, W, H); }
   if (b.boss) { g.setTransform(dpr, 0, 0, dpr, 0, 0); serverHud2d(g, W, H, b.ft, b.boss, $('boss').getBoundingClientRect().bottom + 14, clamp(H / 900, 0.7, 1.3), now); }
 }
 function nearestPlayer(ps, x, y) { let bd = Infinity, bx = x; for (const p of ps) { const d = (p[1] - x) ** 2 + (p[2] - y) ** 2; if (p[4] && d < bd) { bd = d; bx = p[1]; } } return bx; }
@@ -1586,6 +1681,9 @@ function aim2d(now) {
 // --- Affichage 3D : la scène d'un côté, les textes et les jauges dessinés par-dessus ---------
 // Pendant une pause ou un choix de carte, la dernière image est figée dans le calque du dessus et la scène 3D est retirée.
 // À la reprise elle repart sur une surface neuve : sur certains PC, elle restait saccadée après être passée sous un menu.
+// Flash du radar : l'écran reste blanc un instant, puis la vue revient peu à peu.
+let glareAt = -1e9; const BLIND = 2600;
+function blinded(b, now, W, H) { if (b.P.get(me)?.[15] && now - glareAt > BLIND + 400) glareAt = now; const t = (now - glareAt) / BLIND; if (t < 1) dazzle(g, W, H, calm.matches ? 0.6 * (1 - t) : 1 - t); }
 function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt, fps, seen }) {
   const size = cv.width + 'x' + cv.height, stop = joined && phase === 'play' && (paused || picking);
   if (stop && frozen === size) return;
@@ -1600,7 +1698,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt, fps, seen }) {
   const dev = b ? b.d.map(d => [d[0], ...at(a.D, d), ...d.slice(3)]) : [], orbit = !b || picking || paused || b === a || b.orbit < a.orbit ? b?.orbit ?? 0 : a.orbit + (b.orbit - a.orbit) * k;
   const down = fps && seen === me && mine && !mine.alive, still0 = !(walk.x || walk.y);
   const view = fps && { yaw: aim.yaw, pitch: aim.pitch, h: down ? 0.55 : 1.68 + (still0 || calm.matches ? 0 : Math.sin(aim.bob * 2) * 0.03), roll: down ? 0.45 : aim.flinch ** 2 * 0.055 * aim.tilt, bob: aim.bob, kick: aim.kick, still: still0 || calm.matches, hide: seen, off: b?.sv?.[3] > 0 && b.sv[4].find(r => r[0] === me)?.[1] === UP.gun };
-  const { team, heads } = world.draw({ hits, fps: view, sv: b?.sv, W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1] }, map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, cd: b?.cd, ft: b?.ft && [b.ft[0], b.ft[1], b.ft[2], areaNow(a.ft, b.ft, k), b.ft[4], b.ft[5], b.ft[6], b.ft[7] && thingsNow(a, b, k), b.ft[8]], ride: rideNow(a?.v, b?.v, k), gag: b?.gag, belt: beltNow(a?.bt, b?.bt, k), fallen: b?.fr ?? [], fx, rings, parts });
+  const { team, heads } = world.draw({ hits, fps: view, sv: b?.sv, W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1], shake: sway }, tw: towerNow(a, b, k), map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, rd: b && roadNow(a?.rd, b.rd, k), cd: b?.cd, ft: b?.ft && [b.ft[0], b.ft[1], b.ft[2], areaNow(a.ft, b.ft, k), b.ft[4], b.ft[5], b.ft[6], b.ft[7] && thingsNow(a, b, k), b.ft[8]], ride: rideNow(a?.v, b?.v, k), gag: b?.gag, belt: beltNow(a?.bt, b?.bt, k), fallen: b?.fr ?? [], fx, rings, parts });
   if (!b) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineJoin = 'round';
   if (fps) {
@@ -1620,12 +1718,15 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt, fps, seen }) {
     if (chief === MASTER && h.n) { dayTag(g, x, y - 26 * q, q, DAY[h.n - 2], h.type !== COPY, now); continue; }
     if (chief === BEAR && h.state === 5) zzz((t, m, n, size) => text(t, m, n, size * 1.3, '#cfe0ff', 800), x, y - 6 * q, now);
     if (chief === MASTER || chief === BEAR) continue; // seul dans son arène : son nom est déjà au-dessus de sa vie
+    if (chief === 34 || chief === 35) continue; // derrière ou devant le camion : son nom couvrirait l'équipe ou la consigne
     if (boss) { text(h.type === GHOST ? spirit(chief) : BOSSES[chief].name, x, y - 6, h.type === GHOST ? 16 : 19, h.type === GHOST ? '#bcd2ff' : '#ffe14d', 800); if (h.type === GHOST) bar(x, y, u * 1.5, 4 * q, h.hp / 100, '#8fb0ff'); if (h.state === 5) zzz((t, m, n, size) => text(t, m, n, size * 1.3, '#cfe0ff', 800), x, y - 26 * q, now); continue; }
+    if (h.type === BARRIER) { text(`Barrage : ${h.hp} %`, tower ? Math.max(100 * q, Math.min(W - 100 * q, x)) : x, y - 8 * q, 17, '#ffcf3a', 800); bar(x, y, u * 4, 7 * q, h.hp / 100, '#ff6b57'); continue; }
     if (h.type === FIVES) text(FIVE_S[h.n], x, y - 8 * q, 13, '#fff');
-    if (h.hp < 100) bar(x, y, u * 0.8 * h.size, 3.5 * q, h.hp / 100, '#ff6b57');
+    if (h.hp < 100 && h.state !== 31) bar(x, y, u * 0.8 * h.size, 3.5 * q, h.hp / 100, '#ff6b57');
   }
+  const seen2 = []; // de côté, on est souvent les uns devant les autres : les noms s'empilent au lieu de se cacher
   for (const { p, x: px, y: py, r } of team) {
-    const name = r?.name ?? '', up = p[4], [x, y] = to(px, py, up ? 2.75 : 1.5), w = 54 * q;
+    const name = r?.name ?? '', up = p[4], [x, y0] = to(px, py, up ? 2.75 : 1.5), w = 54 * q; let y = y0; if (tower) { while (seen2.some(o => Math.abs(o[0] - x) < 74 * q && Math.abs(o[1] - y) < 26 * q)) y -= 30 * q; seen2.push([x, y]); }
     text(name, x, y, 15, '#fff'); const half = g.measureText(name).width / 2;
     if (up) bar(x, y + 6 * q, w, 5 * q, p[3] / 100, p[3] > 35 ? '#5fe08f' : '#ff6b57');
     else if (p[10] !== -1) {
@@ -1653,8 +1754,11 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt, fps, seen }) {
   twinkle(b.g, to, q, now, arrow);
   if (b.cd) coldMarks(g, { cd: b.cd, me, now, q, players: team.map(({ p, x, y }) => ({ id: p[0], x, y, p })), to, at: o => { const [x, y] = to(o.x, o.y, 2.75); return [x, y + 15 * q]; }, arrow });
   tasks(b.ft, team.filter(o => o.p[4]).map(({ p, x, y }) => ({ id: p[0], x, y })), to, q, arrow);
-  if (b.boss && mine?.alive) { const s = guideNow(b, { id: me, x: mine.x, y: mine.y }); if (s) lead(g, s, mine, to, q, now, W, H); }
+  if (b.rd) roadMarks(g, { rd: b.rd, me: mine?.alive && mine, now, q, to });
+  if ((b.boss || b.rd) && mine?.alive) { const s = guideNow(b, { id: me, x: mine.x, y: mine.y }); if (s) lead(g, s, mine, to, q, now, W, H); }
+  if (b.tw) { const tw = towerNow(a, b, k), [x, y] = to(1200, tw[4][0] - FOOT, 3.75); liftTag(g, x, y, q, tw, now); trip2d(g, tw, W, H); }
   duties({ g, ft: b.ft, me, now, q, players: team.filter(o => o.p[4]).map(({ p, x, y }) => ({ id: p[0], x, y })), to, arrow });
+  if (b.rd) blinded(b, now, W, H);
   freeze(now, size);
 }
 function freeze(now, size) {
@@ -1672,10 +1776,12 @@ function frameTale(story, t, W, H, dpr) {
   while (cue < cues.length && t >= cues[cue][0]) { if (t - cues[cue][0] < 0.6) hear(cues[cue][1], { n: 0 }); cue++; }
   const crew = [...roster.values()].map(r => ({ job: r.job, color: r.color, name: r.name })), team = [...crew, ...EXTRAS.slice(0, Math.max(0, 4 - crew.length)).map(([job, color]) => ({ job, color }))];
   $('gl').hidden = flat;
-  const { state, heads } = flat ? { depot: depot2d, cold: cold2d, meeting: tale2d, arena: arenaFlat, freedom: arenaFlat, cave: caveFlat, servers: serversFlat }[key](t, W, H, team, story) : world.intro({ W, H, dpr, t, team, tale: story }), q = clamp(W / 1100, 0.72, 1.25), font = (n, w = 600) => { g.font = `${w} ${Math.round(n * q)}px "Segoe UI",system-ui,sans-serif`; };
+  const { state, heads } = flat ? { depot: depot2d, cold: cold2d, meeting: tale2d, arena: arenaFlat, freedom: arenaFlat, cave: caveFlat, servers: serversFlat, lift: liftFlat, trip: tripFlat }[key](t, W, H, team, story) : world.intro({ W, H, dpr, t, team, tale: story }), q = clamp(W / 1100, 0.72, 1.25), font = (n, w = 600) => { g.font = `${w} ${Math.round(n * q)}px "Segoe UI",system-ui,sans-serif`; };
   if (state.screen) pdaCloseUp(g, state.screen, W, H);
   if (state.ask) askCloseUp(g, state.ask, W, H);
+  if (state.gps) gpsCloseUp(g, state.gps, W, H);
   if (state.update) updateCloseUp(g, state.update, W, H);
+  if (state.notice) stairsCloseUp(g, state.notice, W, H);
   g.textAlign = 'center';
   if (state.line) { // bulle de dialogue, gardée dans l'écran
     const { who, text } = state.line, name = speaker(who, t, team[0].name), [hx, hy] = heads[who] ?? [W / 2, H], loud = /^(COIN|GRR)/.test(text);
@@ -1693,7 +1799,9 @@ function frameTale(story, t, W, H, dpr) {
 }
 const arenaFlat = (t, W, H, team, story) => arenaTale2d(g, story, t, W, H, team, { employee2d, boss2d, chief2d, duck, bear: RARE, master: MASTER });
 const caveFlat = (t, W, H, team, story) => cavernTale2d(g, story, t, W, H, team, { employee2d, boss2d, duck, bear: BEAR });
+const tripFlat = (t, W, H, team, story) => tripTale2d(g, story, t, W, H, team, { employee2d, person2d, common2d, duck });
 const serversFlat = (t, W, H, team, story) => serverTale2d(g, story, t, W, H, team, { floor: floors[5], employee2d, person2d, common2d, duck });
+const liftFlat = (t, W, H, team, story) => liftTale2d(g, story, t, W, H, team, { employee2d, common2d, duck });
 const cold2d = (t, W, H, team) => coldTale2d(g, t, W, H, team, { person2d, employee2d, common2d, duck });
 // Introduction de l'entrepôt en 2D : l'intérieur, puis la cour vue de face avec la porte du quai.
 function depot2d(t, W, H, team) {

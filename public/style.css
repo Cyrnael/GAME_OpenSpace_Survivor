@@ -53,7 +53,10 @@ ul{list-style:none;margin:0;padding:0}
 #boss-tip i{grid-column:3;grid-row:1/3;min-width:1.2em;font-style:normal;font-size:38px;line-height:1;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}#boss-tip i:empty{display:none}#boss-tip.last i{color:#ff6b7c}
 #boss-tip em{text-shadow:none;position:absolute;right:12px;top:-15px;display:none;padding:2px 10px;border-radius:99px;background:#25f58a;color:#06301b;font-style:normal;font-size:15px;font-weight:800}#boss-tip.ok em{display:block}
 #boss-tip.info{padding:5px 14px 5px 5px;border-width:2px;border-color:#cfd8e666}#boss-tip.info svg{width:32px;height:32px;padding:6px}#boss-tip.info b{font-size:13px}#boss-tip.info span{font-size:15px}
-#boss-tip.new{animation:order .38s cubic-bezier(.2,1.6,.4,1)}@keyframes order{from{transform:translateX(-50%) scale(1.3);opacity:.2}}@media(prefers-reduced-motion:reduce){#boss-tip.new{animation:none}}
+#boss-tip.bare{padding:4px 12px 4px 4px;column-gap:10px;border-width:2px}#boss-tip.bare svg{width:32px;height:32px;padding:6px}#boss-tip.bare b{grid-row:1/3;font-size:19px}#boss-tip.bare span{display:none}#boss-tip.bare i{font-size:24px}
+@media(min-width:1000px){#boss.low #boss-tip{position:absolute;left:calc(50% - 50vw + 14px);top:150px;transform:none;animation:none;width:min(410px,29vw)}}
+#boss-tip.new{animation:order .38s cubic-bezier(.2,1.6,.4,1)}@keyframes order{from{transform:translateX(-50%) scale(1.3);opacity:.2}}@media(prefers-reduced-motion:reduce){@media(min-width:1000px){#boss.low #boss-tip{position:absolute;left:calc(50% - 50vw + 14px);top:150px;transform:none;animation:none;width:min(410px,29vw)}}
+#boss-tip.new{animation:none}}
 #boss-soon{display:inline-block;margin-top:7px;padding:3px 12px;border-radius:99px;background:#10131dcc;font-size:14px;font-weight:600;color:#dfe8f2}#boss-tip[hidden],#boss-week[hidden],#boss-soon[hidden]{display:none}
 #boss-week{display:flex;justify-content:center;gap:4px;margin-top:8px;font-size:14px}#boss-week span{padding:3px 11px;border-radius:7px;background:#161b2ccc;color:#dfe8f2}#boss-week .past{opacity:.55;text-decoration:line-through}#boss-week .today{background:#fff;color:#161b2c}#boss-week .today:last-child{background:#ff8a3c;color:#161b2c}#boss-week .week{background:none;text-shadow:0 1px 3px #000c}
 /* Phrase d'un boss : bandeau rouge à son arrivée, vert quand il est battu */
@@ -262,8 +265,8 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 #dice-roll{width:auto;margin:0;padding:16px 34px;font-size:22px;color:#3a2a00;background:#ffd54f}
 @media(max-width:760px){#dice h2{font-size:23px}#dice-rows li{width:104px;padding:8px 4px}.d20{width:70px}.d20 b{font-size:23px;padding-top:5px}}
 @media(max-width:760px){#dice-rows em{font-size:12px}}
-/* Quatre cartes sur une seule ligne, avec leur image en grand. */
-#maps{grid-template-columns:repeat(5,1fr)}:is(#picks,#job-slot) #maps label{flex-direction:column;justify-content:flex-start;gap:5px;padding:6px 6px 8px;text-align:center;font-size:16px}
+/* Huit cartes : quatre par ligne au plus étroit, six sinon. */
+#maps{grid-template-columns:repeat(4,1fr)}:is(#picks,#job-slot) #maps label{flex-direction:column;justify-content:flex-start;gap:5px;padding:6px 6px 8px;text-align:center;font-size:16px}
 :is(#picks,#job-slot) #maps canvas{width:100%;height:auto;aspect-ratio:2.5;object-fit:cover}
 @media(max-width:480px){:is(#picks,#job-slot) #maps label{font-size:13px;padding:4px 4px 6px}}
 /* Difficulté : trois choix courts sur une ligne. */
@@ -275,7 +278,7 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 /* À l'accueil, la difficulté se place sous le badge ; dans la salle d'attente, sous la carte, sans les explications. */
 @media(min-width:861px){#desk{grid-template-rows:auto 1fr}#picks{grid-column:2;grid-row:1/3}#desk{grid-template-columns:330px 1fr}#desk #hard{align-self:end;width:330px;margin:0;padding:0 24px 16px;color:#fff}#desk{background:linear-gradient(90deg,#2b5fae 330px,#fbfaf5 330px)}#badge{padding-bottom:8px}
 #desk #hard legend{font-size:16px;font-weight:700}#desk #levels{grid-template-columns:1fr;gap:5px}#desk #levels label{flex-direction:row;justify-content:space-between;align-items:baseline;gap:6px;padding:3px 8px 4px;text-align:left}#desk #levels label{color:#5c6167}#desk #levels b{font-size:15px;white-space:nowrap}#desk #levels span{white-space:nowrap;font-size:12px}#desk #me{height:96px;width:124px}#desk #badge{padding-top:8px}#desk #info-home #job-info{margin-top:6px;min-height:96px;gap:2px}#desk #maps canvas{aspect-ratio:2.15}
-#job-slot #levels span{display:none}#job-slot #levels b{font-size:15px}#job-slot #levels label{padding:7px 4px 8px}#job-slot #maps canvas{aspect-ratio:4}#job-slot .portrait{width:52px;height:52px}#job-slot fieldset+fieldset{margin-top:10px}}
+#job-slot #levels span{display:none}#job-slot #levels b{font-size:15px}#job-slot #levels label{padding:7px 4px 8px}#job-slot #maps canvas{aspect-ratio:4}#picks #maps canvas{aspect-ratio:3.4}#maps{gap:6px!important}:is(#picks,#job-slot) #maps label{padding:4px 4px 5px;gap:3px;font-size:14px}#job-slot .portrait{width:52px;height:52px}#job-slot fieldset+fieldset{margin-top:10px}}
 @media(max-width:860px){#desk #hard{margin:0;padding:0 14px 14px}#hard legend{font-size:18px;font-weight:700}}
 @media(min-width:861px){#modes{position:sticky;bottom:0}}
 /* Classement */
@@ -362,3 +365,18 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 @media(min-width:861px) and (max-height:760px){.home.after h1{font-size:32px}.after #result{font-size:16px}.after .rank.new{margin-top:0;font-size:17px}.after #next #maps canvas{aspect-ratio:3.2}}
 @media(min-width:861px) and (max-height:680px){.after #next #maps canvas{aspect-ratio:5}.after #next #maps label{font-size:13px}.after:not(.many) .title span{display:none}}
 @media(min-width:861px){.many #board .who .nm{overflow:visible}}
+#dice-item{display:flex;justify-content:center;margin:2px 0 4px}#dice-item .icon{width:72px;height:72px;padding:6px;background:#ece9dc;border-radius:12px}
+#hud:has(#boss-tip:not([hidden])) #news{translate:0 74px}
+
+/* Trois façons de jouer : solo, réseau local, en ligne. Un invité ne voit que ce qui le concerne. */
+#modes{grid-template-columns:repeat(3,1fr)}#modes[data-via=lan]{grid-template-columns:2fr 1fr}#modes[data-via=net]{grid-template-columns:330px 1fr}
+#modes button{gap:16px;padding-inline:14px}#modes strong{font-size:clamp(20px,2.1vw,27px)}#modes svg{width:52px;height:46px}#multi-text{display:block}
+#online{background:#6a3fa0}#online:hover{background:#573288}
+#code-box{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:12px 24px;color:#fff;background:#1d4a8f}#code-box label{font-size:15px;font-weight:700}
+#code{padding:8px 12px;border-color:#fff;color:#23292e;font:700 26px/1.2 Consolas,ui-monospace,monospace;letter-spacing:.12em;text-align:center;text-transform:uppercase}#code::placeholder{color:#8b9096;font-weight:400}
+#urls.long{font-size:15px}#net p{margin:8px 0 0}#net-code b{font:700 26px/1.2 Consolas,ui-monospace,monospace;letter-spacing:.12em;user-select:all}
+#invite #net-more{font-size:12px}#net-more a{color:inherit}
+#net button{margin:8px 0 0;padding:9px 14px;color:#23292e;background:#ffd54f}#net button:hover{background:#ffe07a}
+#net-bar{display:block;height:8px;margin-top:8px;border-radius:4px;overflow:hidden;background:#ffffff33}#net-bar i{display:block;height:100%;background:#ffd54f;transition:width .3s}#net-bar.wait i{width:35%;animation:seek 1.4s ease-in-out infinite alternate}@keyframes seek{to{transform:translateX(186%)}}
+@media(prefers-reduced-motion:reduce){#net-bar.wait i{animation:none;width:100%;opacity:.5}}
+@media(max-width:860px){#modes button{flex-direction:column;gap:4px;padding:8px 4px;text-align:center}#modes strong{font-size:clamp(13px,3.7vw,20px);white-space:normal}#multi-text{display:none}#modes[data-via=net]{grid-template-columns:1fr 1fr}#code-box{padding:8px 14px}#code{font-size:19px;padding:6px 8px}}

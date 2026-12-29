@@ -1,0 +1,28 @@
+// Introduction de la tournée de livraison sans la 3D : la route vue de dessus. Et, dans les deux affichages, l'écran du GPS.
+import { HORDE } from '../src/story-tournee.js';
+import { road2d } from './road2d.js';
+
+const FONT = '"Segoe UI",system-ui,sans-serif', U = 40, box = (g, x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }, disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fill(); };
+export function gpsCloseUp(g, { k, age }, W, H) {
+  const s = Math.min(W / 760, H / 560, 1.35), w = 520 * s, h = 320 * s, x = W / 2, up = Math.min(1, k * 1.3); g.save(); g.globalAlpha = up; g.translate(x, H * 0.62); g.scale(0.6 + 0.4 * k, 0.6 + 0.4 * k); g.translate(-w / 2, -h / 2); g.textAlign = 'center';
+  box(g, 6 * s, 12 * s, w, h, 22 * s, '#05081a88'); box(g, -10 * s, -10 * s, w + 20 * s, h + 20 * s, 26 * s, '#1c222b'); g.beginPath(); g.roundRect(0, 0, w, h, 16 * s); g.clip(); g.fillStyle = '#bfe0a8'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#fff'; g.lineWidth = 60 * s; g.beginPath(); g.moveTo(w / 2, h); g.lineTo(w / 2, h * 0.42); g.quadraticCurveTo(w / 2, h * 0.2, w * 0.72, h * 0.16); g.lineTo(w, h * 0.1); g.stroke(); g.lineWidth = 34 * s; g.beginPath(); g.moveTo(0, h * 0.62); g.lineTo(w, h * 0.5); g.stroke(); g.strokeStyle = '#2f7bff'; g.lineWidth = 24 * s; g.beginPath(); g.moveTo(w / 2, h); g.lineTo(w / 2, h * 0.42); g.quadraticCurveTo(w / 2, h * 0.2, w * 0.72, h * 0.16); g.lineTo(w, h * 0.1); g.stroke();
+  g.fillStyle = '#fff'; g.strokeStyle = '#1c4fb8'; g.lineWidth = 6 * s; g.beginPath(); g.moveTo(w / 2, h * 0.5); g.lineTo(w / 2 + 24 * s, h * 0.72); g.lineTo(w / 2, h * 0.66); g.lineTo(w / 2 - 24 * s, h * 0.72); g.closePath(); g.stroke(); g.fill();
+  const text = (t, u, v, size, c, a = 'center') => { g.textAlign = a; g.font = `800 ${size * s}px ${FONT}`; g.fillStyle = c; g.fillText(t, u, v); }, red = age < 0.55 || age % 0.8 < 0.55; box(g, 0, 0, w, 62 * s, 0, '#10131d'); text('Arrivée prévue : 18 h 47', w / 2, 41 * s, 28, '#ffffff');
+  if (age > 0.5) { box(g, 34 * s, 222 * s, w - 68 * s, 76 * s, 12 * s, red ? '#d8302a' : '#a81d18'); text('VOUS ÊTES EN RETARD', w / 2, 272 * s, 34, '#fff'); } g.restore();
+}
+export function tripTale2d(g, tale, t, W, H, team, { employee2d, person2d, common2d, duck }) {
+  const o = tale.scene(t), [cx, , cz, lx, , lz] = o.cam, wide = t < 10.7 ? [30.4, 26.6, 17] : o.duck.seen && !o.run ? [30, 10, 13] : o.run ? [27, 14, 24] : [21.6, 6.6, 14], z = Math.min(W / (wide[2] * 1.5), H / wide[2]) / U, jolt = Math.sin(t * 80) * 6 * o.shake, r = U * z * 0.5, heads = {}, list = [], X = x => W / 2 + (x - wide[0]) * U * z + jolt, Y = v => H * 0.56 + (v - wide[1]) * U * z;
+  g.fillStyle = '#20262b'; g.fillRect(0, 0, W, H); g.save(); g.translate(X(0), Y(0)); g.scale(z, z); road2d(g, [o.run * U, 100, 0, [[100, 0, 0], [100, 0, 0], [100, 0, 0], [100, 0, 0]], null], 0, t * 1000);
+  const s = o.run * U; box(g, 200, -3500 + s, 610, 5600, 0, '#7bb35e'); box(g, 800, -3500 + s, 16, 5600, 0, '#c9b88f'); box(g, 510, -3460 + s, 220, 5500, 40, '#4f7a3e'); box(g, 540, -3430 + s, 160, 5440, 40, '#33522b');
+  { const y = 326; box(g, 1030, y, 340, 40, 10, '#22384c'); } g.restore();
+  for (const [i, p] of team.entries()) { const c = o.crew(i); if (i < 2) heads[i ? 'mate' : 'team'] = [X(c.x), Y(c.z) - r * 1.8 - c.y * U * z]; list.push([c.z, () => employee2d(X(c.x), Y(c.z) - Math.max(0, c.y) * U * z, r, p.color, p.job, c.walk, Math.sin(c.yaw) >= 0)]); }
+  { const [x, y, v] = o.parcel.at; list.push([v + 0.3, () => { const w = r * 1.5, a = X(x) - w / 2, b = Y(v) - (Math.max(0, y - 0.4)) * U * z - w * 0.6; box(g, a, b, w, w * 0.86, 3, '#b98549'); box(g, a + w * 0.42, b, w * 0.16, w * 0.86, 0, '#e8cf9c'); }]); }
+  heads.gps = [X(30), Y(8.6)];
+  if (o.hiker.seen && o.run < 40) { const h = o.hiker, x = X(h.x), y = Y(h.z + o.run), q = h.thumb.fall, R = r * 1.25; heads.hiker = [x, y - R * 1.9]; list.push([h.z + o.run, () => { person2d(x, y, R, '#d98a2e', '#93b86b', null, h.walk, true, ['#e6d3a3', '#b03a2e', '#e6d3a3']); g.strokeStyle = '#d98a2e'; g.lineCap = 'round'; g.lineWidth = R * 0.34; const hx = x + R * 1.25, hy = y - R * (h.sad ? 0.1 : 0.5) + h.wave * R; g.beginPath(); g.moveTo(x + R * 0.5, y + R * 0.05); g.lineTo(hx, hy); g.stroke(); disc(g, hx, hy, R * 0.26, '#93b86b'); g.save(); g.translate(hx + q * R * 0.7, hy - R * 0.28 - Math.sin(q * Math.PI) * R * 0.6 + q * q * R * 1.7); g.rotate(q * 4.6); box(g, -R * 0.12, -R * 0.42, R * 0.24, R * 0.52, R * 0.12, '#93b86b'); box(g, -R * 0.07, -R * 0.4, R * 0.14, R * 0.16, R * 0.05, '#c9e0a4'); g.restore(); }]); }
+  if (o.horde) for (const [j, e] of HORDE.entries()) { const p = o.horde(j); if (p.up <= 0) continue; list.push([p.z, () => { const x = X(p.x), y = Y(p.z), R = r * (e.type === 2 ? 1.3 : 1); if (p.up < 1) { g.save(); g.beginPath(); g.rect(x - R * 2, y - R * 4, R * 4, R * 5); g.clip(); } common2d(x, y + (1 - p.up) * R * 2.6, R, e.type, p.walk, true); if (p.up < 1) { g.restore(); for (let q = 0; q < 5; q++) disc(g, x + (q - 2) * R * 0.4, y + R - p.up * R * 0.4, R * 0.24 * (1 - p.up) + 1, q % 2 ? '#6d4e34' : '#8a6a48'); } }]); }
+  list.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
+  if (o.duck.seen) { const x = X(29.9), y = Y(8.6) - o.duck.hop * U * z; duck(x, y, r * 1.1, false, false, o.duck.honk ? t * 20 : 0); heads.duck = [x, y - r * 1.4]; }
+  if (o.speed > 0) for (let j = 0; j < 22; j++) { const f = (t * 1.3 + j / 22) % 1; g.globalAlpha = (1 - f) * 0.6; disc(g, X(30 + (j % 2 ? 1 : -1) * (4.6 + f)), Y(24 + f * 9), r * (0.3 + f), j % 3 ? '#d8d5cc' : '#aeb0b2'); } g.globalAlpha = 1;
+  return { state: o, heads };
+}

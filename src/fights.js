@@ -1,7 +1,7 @@
 // Un combat différent pour chaque boss, sauf Bruno qui garde le sien : la réunion obligatoire d'Effrédéric, les os de Fabrice,
 // les hologrammes et la sieste de Samuel, les trois phases de Cryptophe. bosses.js donne l'ordre des attaques.
 import { PLAYER, WORLD, ZOMBIES, BONE, COPY, GUARD, GHOST, FIRST_BOSS, clamp } from './shared.js';
-import { RARE, YETI, RARES } from './bosses.js';
+import { RARE, YETI, LAVEUR, RARES } from './bosses.js';
 import { YETI_ATTACKS, yetiActs, yetiSoak, stepYeti, yetiView } from './yeti.js';
 import { safeArea, inFire } from './events.js';
 import { alone, count, spread, near, clear, lane, thingView, THING } from './fight-kit.js';
@@ -10,11 +10,15 @@ import { FROID } from './fights-froid.js';
 import { ARENE } from './fights-arene.js';
 import { CAVERNE } from './fights-caverne.js';
 import { SERVEURS } from './fights-serveurs.js';
+import { LAVAGE } from './laveur.js';
+import { ROUTIERS } from './fights-route.js';
+import { BUREAUX } from './fights-tour.js';
+import { LIVRAISON } from './fights-livraison.js';
 import { TIP } from './tips.js';
-export { TIP, TIPS, ORDERS, HINTS, SOON_NAMES } from './tips.js';
+export { TIP, TIPS, ORDERS, HINTS, SOON_NAMES, advice } from './tips.js';
 
 // Les boss de l'entrepôt et de la chambre froide : chacun a son combat, dans fights-depot.js et fights-froid.js. Les arènes : fights-arene.js et fights-caverne.js.
-export const FIGHTS = { ...DEPOT, ...FROID, ...ARENE, ...CAVERNE, ...SERVEURS };
+export const FIGHTS = { ...DEPOT, ...FROID, ...ARENE, ...CAVERNE, ...SERVEURS, [LAVEUR]: LAVAGE, ...ROUTIERS, ...BUREAUX, ...LIVRAISON };
 const HURT = 2; // dégâts multipliés quand un boss est assommé
 
 export const MEETING = { r: 215, loss: 0.4, time: n => alone(n, 7, 5.5) };

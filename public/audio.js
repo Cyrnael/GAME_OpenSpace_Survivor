@@ -8,6 +8,7 @@ import { CABLES } from '../src/maps.js';
 import { WIRE } from '../src/servers.js';
 import { DUTY } from '../src/fight-kit.js';
 import { TIP } from '../src/fights.js';
+import { DANGER, PART } from '../src/road.js';
 import { EVENT } from '../src/events.js';
 import { PRINTER } from '../src/maps.js';
 
@@ -42,7 +43,8 @@ apply();
 export const hear = (name, opt) => sound?.play(name, opt);
 export function silence() { heard = 0; sound?.setMusic('off'); sound?.setMuffled(false); }
 
-const BULLET = ['label', 'plane', 'roll'], RING = ['stamp', 'slam', 'boom', 'pop', 'coin', 'gate', 'ice', 'warp', 'timestop'], FX = { ts: 'gong', tg: 'freeze', th: 'slam', tr: 'rewind', z: 'zap', c: 'film', q: 'qr', h: 'donut', m: 'miss', '+': 'life', x: 'dead', r: 'up', b: 'miss', a: 'slam', j: 'event3', k: 'event5', ho: 'donut', hn: 'miss', ep: 'gate', hu: 'miss', ha: 'slam', cn: 'powerdown', cs: 'stick', cb: 'portal', cg: 'pick', ck: 'qr', cf: 'freeze', cl: 'ice', cw: 'crash', po: 'event3', pg: 'pick', pw: 'miss', pl: 'eventLose', px: 'qr', pb: 'portal', ps: 'event5', pc: 'slam', pe: 'slam', pr: 'pop', fu: 'powerdown', fo: 'gate', vb: 'portal', vg: 'pick', vw: 'eventLose', vc: 'eventWin', va: 'whistle', vn: 'powerdown', vs: 'behind', vf: 'freeze', vd: 'boom', qe: 'stick', qs: 'stick', gr: 'groan', gh: 'slam', gm: 'stick', gc: 'slam', gp: 'gate', gz: 'snore', ga: 'ringing', gw: 'boss' };
+const TOWER = { ud: 'whistle', ub: 'gate', uo: 'pick', un: 'miss', up: 'donut', ut: 'plane', uk: 'coin', ur: 'stamp', uf: 'stamp', uh: 'slam', uc: 'film', ul: 'creak', us: 'zap', uv: 'rush', ux: 'boom', ug: 'gate', wb: 'crash', wd: 'pick', wc: 'crash', wk: 'slam', wr: 'coin' }; // la tour
+const BULLET = ['label', 'plane', 'roll'], RING = ['stamp', 'slam', 'boom', 'pop', 'coin', 'gate', 'ice', 'warp', 'timestop'], FX = { yp: 'event5', yr: 'pick', yh: 'whistle', ye: 'eventWin', yj: 'slam', yx: 'boom', yq: 'event3', yg: 'eventWin', ym: 'qr', yz: 'bighorn', yu: 'whistle', yo: 'slam', yb: 'groan', yw: 'crash', yc: 'crash', yl: 'camera', yv: 'miss', kx: 'bighorn', rt: 'film', rn: 'ice', rk: 'portal', ts: 'gong', tg: 'freeze', th: 'slam', tr: 'rewind', z: 'zap', c: 'film', q: 'qr', h: 'donut', m: 'miss', '+': 'life', x: 'dead', r: 'up', b: 'miss', a: 'slam', j: 'event3', k: 'event5', ho: 'donut', hn: 'miss', ep: 'gate', hu: 'miss', ha: 'slam', cn: 'powerdown', cs: 'stick', cb: 'portal', cg: 'pick', ck: 'qr', cf: 'freeze', cl: 'ice', cw: 'crash', po: 'event3', pg: 'pick', pw: 'miss', pl: 'eventLose', px: 'qr', pb: 'portal', ps: 'event5', pc: 'slam', pe: 'slam', pr: 'pop', fu: 'powerdown', fo: 'gate', vb: 'portal', vg: 'pick', vw: 'eventLose', vc: 'eventWin', va: 'whistle', vn: 'powerdown', vs: 'behind', vf: 'freeze', vd: 'boom', qe: 'stick', qs: 'stick', gr: 'groan', gh: 'slam', gm: 'stick', gc: 'slam', gp: 'gate', gz: 'snore', ga: 'ringing', gw: 'boss' };
 const PLACED = { [DEVICE.printer]: 'print', [DEVICE.gate]: 'gate', [DEVICE.jack]: 'jack', [DEVICE.parcel]: 'drop', [DEVICE.ink]: 'ink' };
 
 // s : dernière image, prev : la précédente, me : numéro du joueur.
@@ -69,8 +71,11 @@ export function listen(s, prev, me, yaw = null) { // yaw : regard du joueur, dan
     if (f[0] === 'z') at('zap', ...f[1][0]);
     else if (f[0] === 'v') sound.play(f[2] ? 'eventWin' : 'eventLose');
     else if (f[0] === 'cv') sound.play(f[1] ? 'eventWin' : 'eventLose');
+    else if (f[0] === 'yk') sound.play(f[1] === PART.engine ? 'powerdown' : 'crash', { vol: 0.8 }); else if (f[0] === 'yf') sound.play('gate');
     else if (f[0] === 'se') sound.play('up');
     else if ('+xr'.includes(f[0])) sound.play(FX[f[0]]);
+    else if (f[0] === 'wf') at('slam', 500 + f[1] % 8 * 200, f[2]);
+    else if (TOWER[f[0]]) at(TOWER[f[0]], f[1], f[2]);
     else if (FX[f[0]]) at(FX[f[0]], f[1], f[2]);
   }
   for (const l of s.l) at('scan', l[1], l[2]);
@@ -82,11 +87,21 @@ export function listen(s, prev, me, yaw = null) { // yaw : regard du joueur, dan
     const own = (s.sv[5] ?? []).filter(b => b[5] === me); if (own.some(b => b[7])) sound.play('finish'); else if (own.length) sound.play('touch', { n: own.length % 4, vol: 0.8 });
     for (const z of s.z) if (z[5] === 21 && prev.Z.get(z[0])?.[5] !== 21 && Math.cos(Math.atan2(z[2] - p[2], z[1] - p[1]) - yaw) < 0.6) at('behind', z[1], z[2], 1.2);
   }
+  if (s.tw && prev.tw) { // la tour : plancher qui craque, fenêtre qui tremble, panne, départ
+    for (const c of s.tw[2]) if (!c[2] && !prev.tw[2].some(q => q[0] === c[0])) at('creak', 500 + c[0] % 8 * 200, p[2], 1.6);
+    for (const i of [0, 1]) for (const [j, w] of s.tw[3][i].entries()) if (w === 1 && prev.tw[3][i][j] === 0) at('creak', i ? 2000 : 400, p[2]);
+    const now = s.tw[4][2], old = prev.tw[4][2]; if (now === 2 && old < 2) sound.play('powerdown'); if (now === 0 && old > 1) sound.play('charge', { n: 100 }); if (s.tw[5] && !prev.tw[5]) sound.play('eventWin'); if (s.tw[6] && !prev.tw[6]) sound.play('warp');
+  }
   if (s.sv && prev.sv) { // salle des serveurs : panne, câbles, mise à jour
     const [out, , wires, patch] = s.sv, [old, , before, had] = prev.sv;
     if (out && !old) sound.play('event1'); if (!out && old) sound.play('charge', { n: 100 });
     if (patch && !had) sound.play('powerdown'); if (!patch && had) sound.play('pick');
     for (const [i, w] of wires.entries()) if (w === WIRE.live && before[i] !== WIRE.live) { const c = CABLES[i]; at('zap', (c.x1 + c.x2) / 2, (c.y1 + c.y2) / 2, 0.6); }
+  }
+  if (s.rd && prev.rd) { // route : un signal par danger, le pont qui passe, le moteur qui repart
+    const d = s.rd[4], old = prev.rd[4]; if (d && (!old || old[0] !== d[0])) sound.play({ [DANGER.bridge]: 'horn', [DANGER.bend]: 'tyres', [DANGER.block]: 'event3' }[d[0]]);
+    if (d && old && d[0] === old[0]) { if (d[0] === DANGER.bridge && old[1] < 0 && d[1] >= 0) sound.play('rush', { vol: 1.2 }); if (d[0] === DANGER.bend && old[1] < 0 && d[1] >= 0) sound.play('tyres'); if (d[0] !== DANGER.block && d[1] < 0 && Math.floor(d[1] / 100) !== Math.floor(old[1] / 100)) sound.play('beep', { vol: 0.6 }); }
+    if (!s.rd[2] && prev.rd[2]) sound.play('truck'); if (s.rd[2] && Math.random() < 0.05) sound.play('whistle', { vol: 0.4 });
   }
   if (s.v) { // chaises à roulettes ou transpalette
     const [axis, lane, u, , state] = s.v, truck = s.map === 1, x = truck ? (axis ? lane : u) : p[1], y = truck ? (axis ? u : lane) : p[2]; // les chaises passent partout : on les entend où qu'on soit
@@ -114,7 +129,7 @@ export function listen(s, prev, me, yaw = null) { // yaw : regard du joueur, dan
   if (s.dice && !prev.dice) sound.play('eventWin');
   if (s.dice) { const n = d => d?.[3].filter(q => q[1]).length ?? 0; if (n(s.dice) > n(prev.dice)) sound.play('dice'); if (s.dice[2] !== null && prev.dice && prev.dice[2] === null) sound.play('ultimate'); }
   const tip = s.ft?.[0], old = prev.ft?.[0]; // chaque combat a ses signaux
-  if (tip !== old) sound.play({ [TIP.chew]: 'creak', [TIP.holo]: 'spin', [TIP.nap]: 'whistle', [TIP.friday]: 'eventLose', [TIP.ghosts]: 'boss', [TIP.area]: 'boss', [TIP.angry]: 'boss', [TIP.radio]: 'portal', [TIP.truck]: 'horn', [TIP.suck]: 'rush', [TIP.inhale]: 'rush', [TIP.exhale]: 'wind', [TIP.hot]: 'whistle', [TIP.search]: 'creak', [TIP.mirror]: 'spin', [TIP.slick]: 'freeze', [TIP.half]: 'siren', [TIP.quarts]: 'gong', [TIP.towers]: 'event3', [TIP.bomb]: 'siren', [TIP.reverse]: 'spin', [TIP.stop]: 'warp', [TIP.rewind]: 'boss', [TIP.dash]: 'rush', [TIP.hands]: 'gong', [TIP.laser]: 'charge', [TIP.gust]: 'wind', [TIP.overheat]: 'siren', [TIP.virus]: 'spin', [TIP.popup]: 'event3', [TIP.password]: 'gate', [TIP.loop]: 'spin', [TIP.stopped]: 'tick', [TIP.claws]: 'groan', [TIP.stampede]: 'rush', [TIP.roar]: 'rush', [TIP.stack]: 'event3', [TIP.pounce]: 'event3', [TIP.rocks]: 'creak', [TIP.honey]: 'stick', [TIP.alarm]: 'snore' }[tip] ?? (old === TIP.shield ? 'crash' : 'pick'), { n: 4, vol: 0.7 });
+  if (tip !== old) sound.play({ [TIP.chew]: 'creak', [TIP.holo]: 'spin', [TIP.nap]: 'whistle', [TIP.friday]: 'eventLose', [TIP.ghosts]: 'boss', [TIP.area]: 'boss', [TIP.angry]: 'boss', [TIP.radio]: 'portal', [TIP.truck]: 'horn', [TIP.suck]: 'rush', [TIP.inhale]: 'rush', [TIP.exhale]: 'wind', [TIP.hot]: 'whistle', [TIP.search]: 'creak', [TIP.mirror]: 'spin', [TIP.slick]: 'freeze', [TIP.half]: 'siren', [TIP.quarts]: 'gong', [TIP.towers]: 'event3', [TIP.bomb]: 'siren', [TIP.reverse]: 'spin', [TIP.stop]: 'warp', [TIP.rewind]: 'boss', [TIP.dash]: 'rush', [TIP.hands]: 'gong', [TIP.laser]: 'charge', [TIP.gust]: 'wind', [TIP.overheat]: 'siren', [TIP.virus]: 'spin', [TIP.popup]: 'event3', [TIP.password]: 'gate', [TIP.loop]: 'spin', [TIP.stopped]: 'tick', [TIP.claws]: 'groan', [TIP.stampede]: 'rush', [TIP.roar]: 'rush', [TIP.stack]: 'event3', [TIP.pounce]: 'event3', [TIP.rocks]: 'creak', [TIP.honey]: 'stick', [TIP.alarm]: 'snore', [TIP.flash]: 'charge', [TIP.checking]: 'siren', [TIP.checked]: 'eventLose' }[tip] ?? (old === TIP.shield ? 'crash' : 'pick'), { n: 4, vol: 0.7 });
   if (tip === TIP.meeting && s.ft[1] !== prev.ft?.[1] && s.ft[1] < 4) sound.play('beep');
   const task = f => f?.[5] && f[5][2].find(q => q[0] === me)?.[1], due = task(s.ft), had = task(prev.ft); // la saisie de Gryzzly : validée ou refusée
   if (had >= 0 && due !== had) sound.play(due >= 0 ? 'eventLose' : due === -1 || tip !== TIP.angry ? 'pick' : 'eventLose', { n: 6 });

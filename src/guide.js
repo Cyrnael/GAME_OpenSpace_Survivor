@@ -8,6 +8,9 @@ import { PILLARS, CLAWS } from './fights-caverne.js';
 import { POWERS, inSlice } from './fights-arene.js';
 import { safeArea, inFire } from './events.js';
 import { sheltered } from './yeti.js';
+import { roadGuide } from './road.js';
+import { officeGuide } from './guide-tour.js';
+import { tripGuide } from './fights-livraison.js';
 
 const TAU = Math.PI * 2, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), OK = { ok: true };
 const side = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)); // écart signé
@@ -18,9 +21,11 @@ const away = (at, q, d, look = 'danger') => { const a = Math.atan2(at.y - q.y, a
 const view = q => ({ id: q[0], x: q[2], y: q[3], r: q[4], a: q[5], k: q[6], c: q[7] });
 
 // ft : combat ; zones : cercles rouges ; zombies et boss : états envoyés ; team : joueurs debout { id, x, y } ; obstacles : meubles de la carte.
-export function guide({ ft, zones = [], zombies = [], team, me, at, obstacles }) {
-  if (!ft || !at) return null; const [tip] = ft, list = ft[7] || [], all = kind => list.filter(q => q[1] === kind).map(view), mates = team.filter(p => p.id !== me), duty = ft[8] || [0, []], mine = duty[1].some(q => q[0] === me);
+export function guide({ ft, zones = [], zombies = [], team, me, at, obstacles, rd, tw }) {
+  if (at && rd) { const q = roadGuide(rd, at); if (q) return q; }
+  if (!ft || !at) return null; if (ft[0] === TIP.checked) return OK; const [tip] = ft, list = ft[7] || [], all = kind => list.filter(q => q[1] === kind).map(view), mates = team.filter(p => p.id !== me), duty = ft[8] || [0, []], mine = duty[1].some(q => q[0] === me);
   const hit = zones.find(q => Math.hypot(at.x - q[1], at.y - q[2]) < q[3] + PLAYER.r);
+  if (tw) { const q = hit ? null : officeGuide({ tip, list, zombies, at, tw }); if (q || !hit) return q; }
   return dodge() ?? (hit ? away(at, { x: hit[1], y: hit[2] }, hit[3]) : null) ?? task();
 
   // Les dangers dessinés au sol, d'abord.
@@ -46,6 +51,7 @@ export function guide({ ft, zones = [], zombies = [], team, me, at, obstacles })
     return null;
   }
   function task() {
+    if (rd && tip >= TIP.trap) { const q = tripGuide(tip, all, at, mates); if (q !== undefined) return q; }
     if (tip === TIP.stop || tip === TIP.stopped) { const q = nearest(all(T.tile), at); return !q ? null : dist(q, at) < q.r - 14 ? OK : tip === TIP.stop ? go(q, 'go') : null; }
     const posts = all(T.tower); if (posts.length) return clockIn(posts);
     const bombs = all(T.bomb); if (bombs.length) return files(bombs);
@@ -58,7 +64,7 @@ export function guide({ ft, zones = [], zombies = [], team, me, at, obstacles })
     if (tip === TIP.honey) { const q = duty[1][0] && team.find(p => p.id === duty[1][0][0]); if (!q) return null; if (mine) { const m = nearest(mates, at); return m && dist(m, at) < 330 ? away(at, m, 220) : null; } return dist(q, at) < 200 ? away(at, q, 200) : null; }
     const bells = all(T.clock); if (bells.length) { const q = nearest(bells.filter(o => !o.c), at); return !q ? null : dist(q, at) < q.r - 10 ? OK : go(q, 'go'); }
     const codes = all(T.panel).filter(q => !q.c); if (codes.length) { const q = nearest(codes, at); return dist(q, at) < q.r - 10 ? OK : go(q, 'go'); }
-    const gust = all(T.gust)[0], wind = ft[6]?.[1]; if (gust || wind?.length) return shade(gust ? p => Math.atan2(p.y - gust.y, p.x - gust.x) : () => wind[0]);
+    const gust = all(T.gust)[0] ?? all(T.glare)[0], wind = ft[6]?.[1]; if (gust || wind?.length) return shade(gust ? p => Math.atan2(p.y - gust.y, p.x - gust.x) : () => wind[0]);
     if (duty[0] === DUTY.label && mine) { const b = zombies.find(e => ZOMBIES[e[3]].boss && ZOMBIES[e[3]].title); return b && go({ x: b[1], y: b[2] }, 'go'); }
     const q = errand(list, ft[8], me, at); return q && (dist(q, at) < 40 ? OK : go(q, 'go'));
   }

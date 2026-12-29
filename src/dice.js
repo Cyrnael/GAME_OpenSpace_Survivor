@@ -3,10 +3,10 @@
 // En cas d'égalité, seuls les ex æquo relancent, une seule fois : ensuite le hasard tranche.
 export const DICE = { faces: 20, wait: 6, again: 2, look: 1.7, win: 3.5 };
 
-export function openDice(g) {
+export function openDice(g, item = 1) { // item : numéro de l'objet (relics.js)
   const team = [...g.players.values()].filter(p => !p.dead).map(p => p.id);
   if (!team.length) return;
-  g.dice = { in: team, rolls: new Map(), left: DICE.wait, look: DICE.look, round: 1, win: null };
+  g.dice = { in: team, rolls: new Map(), left: DICE.wait, look: DICE.look, round: 1, win: null, item };
   if (team.length === 1) { g.dice.win = team[0]; g.dice.left = DICE.win; } // seul : l'objet est pour lui
 }
 
@@ -19,7 +19,7 @@ export function stepDice(g, dt) {
   const d = g.dice;
   d.in = d.in.filter(id => g.players.has(id)); // parti en plein lancer
   if (!d.in.length || (d.win !== null && !g.players.has(d.win))) { g.dice = null; return; }
-  if (d.win !== null) { if ((d.left -= dt) <= 0) { const p = g.players.get(d.win); g.dice = null; g.prize(p); } return; }
+  if (d.win !== null) { if ((d.left -= dt) <= 0) { const p = g.players.get(d.win); g.dice = null; g.prize(p, d.item); } return; }
   if ((d.left -= dt) <= 0) for (const id of d.in) roll(g, id);
   if (!d.in.every(id => d.rolls.has(id)) || (d.look -= dt) > 0) return; // on laisse le dernier dé s'arrêter
   const best = Math.max(...d.in.map(id => d.rolls.get(id))), top = d.in.filter(id => d.rolls.get(id) === best);
@@ -28,5 +28,5 @@ export function stepDice(g, dt) {
   d.left = DICE.again; d.look = DICE.look; d.round++;
 }
 
-// [secondes restantes, manche, gagnant, [[joueur, score, encore en lice]…]]
-export const diceView = (g, d) => d ? [Math.ceil(d.left), d.round, d.win, [...g.players.values()].filter(p => !p.dead).map(p => [p.id, d.rolls.get(p.id) ?? 0, d.in.includes(p.id) ? 1 : 0])] : undefined;
+// [secondes restantes, manche, gagnant, [[joueur, score, encore en lice]…], objet]
+export const diceView = (g, d) => d ? [Math.ceil(d.left), d.round, d.win, [...g.players.values()].filter(p => !p.dead).map(p => [p.id, d.rolls.get(p.id) ?? 0, d.in.includes(p.id) ? 1 : 0]), d.item] : undefined;

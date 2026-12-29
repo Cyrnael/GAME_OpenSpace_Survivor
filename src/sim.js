@@ -1,23 +1,27 @@
 // Règles du jeu. Ce fichier ne connaît ni le réseau ni l'affichage.
-import { WORLD, PLAYER, ZOMBIES, ORBIT, DUCK, PALLET, DEADZONE, FIVES, GIANT, BONE, COPY, GHOST, FIRST_BOSS, moveCircle, through, clamp } from './shared.js';
+import { WORLD, PLAYER, ZOMBIES, ORBIT, DUCK, PALLET, DEADZONE, FIVES, GIANT, BONE, COPY, GHOST, BARRIER, FIRST_BOSS, moveCircle, through, clamp } from './shared.js';
 import { BOSSES, BOSS_EVERY, FINAL, RARE, YETI, RARES, ORDER, lastBoss } from './bosses.js';
 import { fire, moveDevices, moveBullets, deviceView } from './weapons.js';
 import { UPGRADES, UP, MAX_WEAPONS, MAX_PASSIVES, isUltimate } from './upgrades.js';
 import { JOBS, AURA } from './jobs.js';
 import { LEVELS, CDI } from './levels.js';
-import { MAPS, DISC, solids } from './maps.js';
+import { MAPS, DISC, OFFICE, TOUR, solids } from './maps.js';
+import * as tour from './tour.js';
+import { washView } from './laveur.js';
 import { STYLES, STYLE_TIME, gearOf, half } from './styles.js';
 import { newCold, openCold, stepCold, coldView, coldPlayer, heldFast, lured, scorch, tag, ICE } from './cold.js';
 import { STATS, noStats } from './awards.js';
 import { planRides, stepTraffic, carried, rideView } from './traffic.js';
 import { planGags, stepGags, stepBelts, glide, slips, wrapped, gagView } from './gags.js';
 import { openDice, stepDice, diceView } from './dice.js';
+import { RELIC, LOOT_OF, stepRelics, hacked, relicsView } from './relics.js';
 import { BELT } from './belts.js';
 import { SPECIAL, openFight, closeFight, stepFight, fightActs, nextAttack, fightView, mood, soak, plant, bump, rareWave, HOURS } from './fights.js';
 import { HELD } from './fight-kit.js';
 import { BEAR, CLAWS } from './fights-caverne.js';
 import { newAim, struck, strike, pace, FACING, blocked, openServers, stepServers, serversView } from './servers.js';
 import { labelBlast, slick } from './fights-froid.js';
+import { withDeck, openRoad, stepRoad, roadView, roadEdge, chase, onBed, moveOut, CROWD, FRAIL } from './road.js';
 import { EVENT, DRILL, running, refuge, inFire, firstDelay, stepEvents, onGuard, eventView } from './events.js';
 
 const WEAPON_KEYS = UPGRADES.filter(u => u.weapon).map(u => u.key);
@@ -28,7 +32,6 @@ const WAVE_TIME = 28, SPAWN_TIME = 18, REST_HEAL = 25;
 const DONUT = { chance: 0.02, heal: 30, max: 12, life: 60 };
 // Un joueur à terre meurt au bout de DOWN_TIME secondes. Un boss battu peut donner une vie au groupe.
 const DOWN_TIME = 60, LIFE_CHANCE = 0.5, SAFE_TIME = 2;
-const GOLD = { every: 5, r: 620, dmg: 32, push: 90 }; // Canard en plastique doré
 // Difficulté selon le nombre de joueurs en vie (de 1 à 8) : vie des zombies et des boss, et dégâts reçus.
 const HEALTH = [0.52, 0.72, 0.98, 1.25, 1.45, 1.65, 1.85, 2.05];
 const HARM = [0.55, 0.63, 0.75, 0.85, 0.95, 1, 1, 1];
@@ -54,7 +57,7 @@ const cells = obstacles => {
   const blocked = new Uint8Array(GW * GH);
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     const px = (x + 0.5) * CELL, py = (y + 0.5) * CELL;
-    if (Math.hypot(px - obstacles.disc?.x, py - obstacles.disc?.y) > obstacles.disc?.r + 20 || obstacles.some(f => px > f.x - 12 && px < f.x + f.w + 12 && py > f.y - 12 && py < f.y + f.h + 12)) blocked[y * GW + x] = 1;
+    if (Math.hypot(px - obstacles.disc?.x, py - obstacles.disc?.y) > obstacles.disc?.r + 20 || obstacles.hull && !onBed(px, py) || obstacles.some(f => px > f.x - 12 && px < f.x + f.w + 12 && py > f.y - 12 && py < f.y + f.h + 12)) blocked[y * GW + x] = 1;
   }
   return blocked;
 };
@@ -82,17 +85,17 @@ export class Game {
     this.wave = 0; this.rareAt = 0; this.sprint = 0; this.hush = 0; this.waveLeft = 0; this.toSpawn = 0; this.spawnIn = 0; this.spawnGap = 1;
     this.time = 0; this.flowIn = 0;
     this.event = null; this.eventIn = firstDelay(); this.eventBag = [];
-    this.ride = null; this.rides = planRides(this.random, this.map); this.gag = null; this.gags = planGags(this.random); this.belt = { off: 0, speed: BELT.speed }; this.dice = null; this.fallen = []; this.shut = null; this.cold = null; this.srv = null;
+    this.ride = null; this.rides = planRides(this.random, this.map); this.gag = null; this.gags = planGags(this.random); this.belt = { off: 0, speed: BELT.speed }; this.dice = null; this.relics = []; this.fallen = []; this.shut = null; this.cold = null; this.srv = null; this.tw = null; this.road = null;
   }
 
-  get obstacles() { return solids(this.map, this.fallen); }
+  get obstacles() { return withDeck(solids(this.map, this.fallen), this.road?.dock); }
   get arena() { return !!MAPS[this.map].arena; }
   get fps() { return !!MAPS[this.map].fps; } // vue à la première personne : chacun vise et tire lui-même
   get rules() { return LEVELS[this.hard]; }
   // Une allée est barrée par un rack tombé : [allée, rack].
   block(f) { this.fallen.push(f); this.shut = cells(this.obstacles); this.flowIn = 0; }
   get bones() { return this.fight ? this.zombies.filter(z => z.type === BONE && z.hp > 0) : []; }
-  move(o, dx, dy, r) { moveCircle(o, dx, dy, r, this.obstacles); }
+  move(o, dx, dy, r) { if (this.tw) return tour.shove(this, o, dx, r); if (o.out) moveOut(o, dx, dy, r); else moveCircle(o, dx, dy, r, this.obstacles); }
 
   // Joueurs encore en vie, debout ou à terre : la difficulté dépend d'eux seuls.
   get team() { let n = 0; for (const p of this.players.values()) if (!p.dead) n++; return Math.max(1, n); }
@@ -103,28 +106,29 @@ export class Game {
     this.players.set(id, p);
     // Arrivée en cours de partie : à côté d'un collègue, avec autant d'améliorations que l'équipe, tirées au sort.
     const buddy = this.phase === 'play' && [...this.players.values()].find(o => o.alive && o !== p);
+    if (this.tw) tour.stand(this, p);
     if (buddy) { p.x = buddy.x; p.y = buddy.y; p.safe = this.time + SAFE_TIME; }
     if (this.phase === 'play' && this.arena) { if (this.styles) this.styles.wait.add(id); else this.equip(p, STYLES[(id - 1) % STYLES.length].gear); }
     if (this.phase === 'play' && !this.styles) for (let i = 1; i < this.level; i++) this.apply(p, this.offer(p)[0]);
     // Se reconnecter ne redonne pas de vie : on revient dans l'état où l'on était parti.
     const left = this.gone.get(name);
     if (left) { this.gone.delete(name); Object.assign(p, left); }
-    const [kills, stats, gold, up] = this.tally.get(name) ?? [0, noStats(), null];
+    const [kills, stats, gold, up, relic] = this.tally.get(name) ?? [0, noStats(), null];
     if (up && this.arena && !this.styles) this.restore(p, up); // il retrouve le style qu'il avait choisi
-    p.kills = kills; p.stats = stats; p.gold = gold; this.tally.delete(name);
+    p.kills = kills; p.stats = stats; p.gold = gold; p.relic = relic ?? 0; this.tally.delete(name);
     return p;
   }
 
   removePlayer(id) {
     const q = this.players.get(id);
-    if (q && this.phase === 'play') this.tally.set(q.name, [q.kills, q.stats, q.gold, this.arena && !this.styles && q.up]); // son bilan et son canard doré l'attendent s'il revient
+    if (q && this.phase === 'play') this.tally.set(q.name, [q.kills, q.stats, q.gold, this.arena && !this.styles && q.up, q.relic]); // son bilan et son objet unique l'attendent s'il revient
     if (q && !q.alive && this.phase === 'play') this.gone.set(q.name, { x: q.x, y: q.y, hp: 0, alive: false, dead: q.dead, down: q.down });
     this.players.delete(id); this.choice?.offers.delete(id); this.styles?.wait.delete(id); if (!this.players.size) { this.phase = 'lobby'; this.clear(); } }
 
   reset(p) {
     p.up = new Array(UPGRADES.length).fill(0); p.up[UP[JOBS[p.job].weapon]] = JOBS[p.job].level ?? 1;
     p.view = newAim(); if (this.fps) p.up[UP.gun] ||= 1; // de quoi viser, quel que soit le métier
-    p.cd = {}; p.again = {}; p.beams = []; p.rush = p.magnet = p.deep = 0; p.fast = p.free = false; p.boost = 1; p.guard = 0; p.second = false; p.jam = false; p.wrap = p.wrapRest = 0; p.gold = null; p.cold = newCold(); p.windy = p.sticky = false; p.held = p.warp = p.swept = 0; p.heldAs = 0; p.frost = 0; p.vx = p.vy = 0; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
+    p.cd = {}; p.again = {}; p.beams = []; p.rush = p.magnet = p.deep = 0; p.fast = p.free = false; p.boost = 1; p.guard = 0; p.second = false; p.jam = false; p.wrap = p.wrapRest = 0; p.gold = null; p.relic = 0; p.legs = tour.newLegs(); p.lift = p.j = false; p.blind = 0; p.cold = newCold(); p.windy = p.sticky = false; p.held = p.warp = p.swept = 0; p.heldAs = 0; p.frost = 0; p.vx = p.vy = 0; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
     this.place(p);
   }
 
@@ -135,9 +139,10 @@ export class Game {
     p.hp = p.maxHp; p.alive = true; p.dead = false; p.down = DOWN_TIME; p.safe = 0; p.aim = 0; p.revive = 0;
   }
 
-  setInput(id, x, y) {
+  setInput(id, x, y, jump) {
     const p = this.players.get(id);
     if (!p || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (this.tw) { p.mx = clamp(x, -1, 1); p.my = clamp(y, -1, 1); p.j = jump === true || jump === 1; return; }
     const len = Math.hypot(x, y);
     p.mx = len > 1 ? x / len : x; p.my = len > 1 ? y / len : y;
   }
@@ -150,8 +155,9 @@ export class Game {
 
   start() {
     if (this.phase === 'play' || !this.players.size) return;
-    this.clear(); this.cold = openCold(this.map); this.srv = openServers(this);
+    this.clear(); this.cold = openCold(this.map); this.srv = openServers(this); this.road = openRoad(this.map);
     for (const p of this.players.values()) this.reset(p);
+    if (this.map === TOUR) tour.openTower(this);
     this.phase = 'play';
     if (this.arena) this.styles = { left: this.players.size > 1 ? STYLE_TIME.team : STYLE_TIME.solo, wait: new Set(this.players.keys()) }; else this.nextWave();
   }
@@ -173,7 +179,12 @@ export class Game {
     this.spawnBoss([...this.players.values()]);
   }
 
-  nextWave() {
+  // onward : on arrive à l'étage suivant de la tour.
+  nextWave(onward = false) {
+    if (this.tw && !onward && this.wave && this.wave % tour.STOREY === 0) {
+      if (this.wave < tour.STAGES.length * tour.STOREY) return this.tw.exit > 0 ? undefined : tour.leaveStage(this);
+      if (!ORDER[this.map].length) { this.won = true; this.phase = 'over'; this.zombies = []; this.bullets = []; this.devices = []; return; } // en attendant ses boss : le toit tenu jusqu'au bout
+    }
     this.wave++;
     this.waveLeft = WAVE_TIME;
     this.toSpawn = Math.round((8 + 5 * this.wave) * (0.45 + 0.55 * this.team));
@@ -181,9 +192,11 @@ export class Game {
     const n = this.wave / BOSS_EVERY - 1;
     this.bossDue = Number.isInteger(n) && n <= FINAL ? ORDER[this.map][n] ?? -1 : this.wave === this.rareAt ? RARES[this.map] : -1;
     if (this.fps) this.toSpawn = Math.round(this.toSpawn * FACING.crowd); // on ne voit que devant soi
+    if (this.tw) this.toSpawn = Math.round(this.toSpawn * tour.CROWD[Math.min(this.team, tour.CROWD.length) - 1]); // tous convergent par deux échelles
+    if (this.road) this.toSpawn = Math.round(this.toSpawn * CROWD(this.team, this.bossDue >= 0));
     if (this.bossDue >= 0) this.toSpawn = Math.ceil(this.toSpawn / 2);
     this.spawnGap = SPAWN_TIME / this.toSpawn;
-    this.spawnIn = 0;
+    this.spawnIn = 0; if (this.tw) tour.towerWave(this);
     for (const g of this.gems) if (!g.count) g.fly = true; // les post-it oubliés rejoignent l'équipe
     // Entre deux vagues : soin partiel pour ceux qui sont debout.
     for (const p of this.players.values()) {
@@ -196,8 +209,10 @@ export class Game {
     if (this.choice) return this.stepChoice(dt);
     if (this.dice) return stepDice(this, dt);
     if (this.styles) return this.stepStyles(dt);
+    if (this.tw && tour.riding(this, dt)) return;
     const alive = [], bones = this.bones;
-    for (const p of this.players.values()) if (p.alive) {
+    if (this.tw) { tour.towerMove(this, dt, p => { p.fast = p.rush > this.time; return speedOf(p); }, p => isUltimate(p, 'shoes')); for (const p of this.players.values()) if (p.alive) alive.push(p); }
+    else for (const p of this.players.values()) if (p.alive) {
       p.fast = p.rush > this.time; p.free = this.sprint > this.time;
       const ghost = isUltimate(p, 'shoes'), speed = speedOf(p), [dx, dy] = glide(this, p, p.mx * speed, p.my * speed, dt);
       moveCircle(p, dx, dy, PLAYER.r, ghost ? through(this.obstacles) : this.obstacles);
@@ -216,7 +231,7 @@ export class Game {
 
     if (!this.arena) stepEvents(this, alive, dt, UP, WEAPON_KEYS);
     const rest = this.arena || running(this, EVENT.coffee); // pause café : la vague entière attend. L'arène n'a pas de vagues
-    if (!rest) { this.waveLeft -= dt; this.spawnIn -= dt; }
+    if (!rest) { if (!this.road?.stop) this.waveLeft -= dt; this.spawnIn -= dt; }
     while (!rest && this.toSpawn > 0 && this.spawnIn <= 0) {
       this.spawnIn += this.spawnGap; this.toSpawn--;
       if (this.zombies.length < MAX_ZOMBIES) this.spawn(alive);
@@ -224,22 +239,24 @@ export class Game {
     if (this.bossDue >= 0) this.spawnBoss(alive);
     if (this.arena) { /* seul le boss décide */ } else if (this.boss) {
       // La vague dure tant que le boss est debout, avec des renforts réguliers.
-      if (this.waveLeft <= 0) { this.waveLeft = 8; this.toSpawn = Math.round(2 + 1.4 * this.team); this.spawnGap = 0.5; this.spawnIn = 0; }
+      if (this.waveLeft <= 0) { this.waveLeft = 8; this.toSpawn = Math.round((2 + 1.4 * this.team) * (this.road ? CROWD(this.team, true) : 1)); this.spawnGap = 0.5; this.spawnIn = 0; }
     } else if (!rest && !running(this, EVENT.drill) && (this.waveLeft <= 0 || (!this.toSpawn && !this.zombies.length))) this.nextWave();
     if (this.phase === 'over') return; // dernière vague tenue
 
     this.flowIn -= dt;
-    if (this.flowIn <= 0) { this.flowIn = 0.2; this.flow(alive); }
+    if (this.flowIn <= 0 && !this.tw) { this.flowIn = 0.2; this.flow(alive); }
     this.motivate(alive);
     this.perks(alive, dt);
     fire(this, alive.filter(p => !(p.cold.ice > 0 || p.held > this.time && (p.heldAs === HELD.eaten || p.heldAs === HELD.frozen))), dt);
-    this.coin(alive, dt);
+    stepRelics(this, alive, dt);
+    if (this.tw) { tour.stepTower(this, alive, dt); if (this.tw.ride > 0) return; }
     this.moveZombies(alive, dt);
     stepFight(this, alive, dt);
     stepBelts(this, alive, dt);
     stepGags(this, alive, dt);
     stepCold(this, alive, dt);
     stepServers(this, alive, dt);
+    stepRoad(this, alive, dt);
     stepTraffic(this, alive, dt);
     moveBullets(this, dt);
     this.moveHazards(alive, dt);
@@ -290,7 +307,9 @@ export class Game {
 
   // Un point au bord de la salle, loin des joueurs.
   edge(alive, m = 30) {
+    if (this.road) return roadEdge(this);
     if (this.arena) return { x: DISC.x, y: DISC.y - DISC.r + m + 60 };
+    if (this.tw) return tour.entrance(this, alive);
     let best = null, bestD = -1;
     for (let i = 0; i < 8 || !best; i++) {
       const s = this.random() * 2 * (WORLD.w + WORLD.h);
@@ -307,8 +326,9 @@ export class Game {
 
   add(type, at) {
     if (this.zombies.length >= MAX_ZOMBIES) return;
-    const hp = ZOMBIES[type].hp * (1 + 0.1 * (this.wave - 1) + LATE.zombie * (this.wave - 1) ** 2) * HEALTH[this.team - 1] * this.rules.health;
+    const hp = ZOMBIES[type].hp * (1 + 0.1 * (this.wave - 1) + LATE.zombie * (this.wave - 1) ** 2) * HEALTH[this.team - 1] * this.rules.health * (MAPS[this.map].tough ?? 1);
     const z = { id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0 };
+    if (this.road && !onBed(z.x, z.y)) z.out = true; // il court sur la route
     this.zombies.push(z);
     return z;
   }
@@ -317,8 +337,8 @@ export class Game {
   spawnBoss(alive) {
     const n = this.bossDue, type = FIRST_BOSS + n, at = this.edge(alive, 60), rank = ORDER[this.map].indexOf(n);
     // Un boss rare n'a pas de rang : sa vie se situe entre celles des boss d'avant et d'après.
-    const k = clamp(this.wave / BOSS_EVERY - 1, 0, FINAL), low = k | 0, life = i => BOSSES[ORDER[this.map][i]].hp, base = rank < 0 ? life(low) + (life(Math.min(FINAL, low + 1)) - life(low)) * (k - low) : BOSSES[n].hp;
-    const hp = base * (0.35 + 0.65 * this.team) * HEALTH[this.team - 1] * this.rules.health * (1 + LATE.boss * (rank < 0 ? k : rank));
+    const k = clamp(this.wave / BOSS_EVERY - 1, 0, FINAL), low = k | 0, order = ORDER[this.map].length > 1 ? ORDER[this.map] : ORDER[OFFICE], life = i => BOSSES[order[i] ?? ORDER[0][i]].hp, base = rank < 0 ? life(low) + (life(Math.min(FINAL, low + 1)) - life(low)) * (k - low) : BOSSES[n].hp;
+    const hp = base * (0.35 + 0.65 * this.team) * HEALTH[this.team - 1] * this.rules.health * (1 + LATE.boss * (rank < 0 ? k : rank)) * (this.road ? FRAIL(this.team, rank < 0) : 1);
     this.boss = { id: this.nextId++, type, x: at.x, y: at.y, hp, max: hp, cool: 0, next: 3, step: 0, warn: 0, dash: 0 };
     this.zombies.push(this.boss);
     this.bossDue = -1; this.hush = this.time + SPEECH;
@@ -342,6 +362,7 @@ export class Game {
     const v = Math.ceil(this.xpNeeded() / 10);
     for (let i = 0; i < 10; i++) this.gems.push({ id: this.nextId++, x: b.x + Math.cos(i * 0.63) * 45, y: b.y + Math.sin(i * 0.63) * 45, v });
     for (const p of this.players.values()) if (p.alive) p.hp = p.maxHp;
+    if (LOOT_OF[b.type]) openDice(this, LOOT_OF[b.type]);
     if (this.random() < LIFE_CHANCE) {
       this.lives++;
       this.fx.push(['+', 0]);
@@ -377,6 +398,7 @@ export class Game {
   }
 
   beside(o, d) {
+    if (this.tw) return { x: clamp(o.x + (this.random() - 0.5) * 2 * d, tour.SIDE.l - 40, tour.SIDE.r + 40), y: o.y };
     const a = this.random() * Math.PI * 2, at = { x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d };
     this.move(at, 0, 0, 40);
     return at;
@@ -385,6 +407,7 @@ export class Game {
   // o : d'où vient le coup, s'il a un endroit.
   hurt(p, dmg, o) {
     if (o) { p.view.hurts = (p.view.hurts + 1) % 1000; p.view.from = Math.atan2(o.y - p.y, o.x - p.x); }
+    if (tour.sheltered(this, p)) dmg *= tour.LIFT.harm; // à l'abri dans l'ascenseur
     if (p.cold.ice > 0) dmg *= ICE.harm; // la glace protège un peu
     if (p.safe <= this.time && isUltimate(p, 'shoes')) p.rush = this.time + RUSH.time;
     // EPI au maximum : le premier coup de chaque vague ne fait rien.
@@ -568,7 +591,7 @@ export class Game {
   }
 
   hit(z, dmg, p) {
-    if (z.hp <= 0 || z.down > this.time) return;
+    if (z.hp <= 0 || z.down > this.time || z.hack) return;
     const type = ZOMBIES[z.type];
     if (type.dodge && this.random() < type.dodge) {
       if (!(z.missAt > this.time)) { z.missAt = this.time + 0.5; this.fx.push(['m', Math.round(z.x), Math.round(z.y)]); }
@@ -591,35 +614,42 @@ export class Game {
       return;
     }
     if (p && type.speed) p.kills++; // un os n'est pas un zombie
-    if (z.type === GIANT) openDice(this);
+    if (z.type === GIANT) openDice(this, 'gold');
     if (z === this.boss) return; // butin et suite gérés par bossDown
     if (this.donuts.length < DONUT.max && this.random() < DONUT.chance) this.donuts.push({ id: this.nextId++, x: z.x, y: z.y, life: DONUT.life });
     if (this.gems.length < MAX_GEMS) this.gems.push({ id: this.nextId++, x: z.x, y: z.y, v: type.xp + (z.bag ?? 0) });
     else this.gems[(this.random() * this.gems.length) | 0].v += type.xp + (z.bag ?? 0);
   }
 
-  // L'objet unique du Canard géant : le Canard en plastique doré. Il s'ajoute aux armes et suit son joueur toute la partie.
-  prize(p) { p.gold = 1.5; }
+  // Le gagnant des dés reçoit l'objet unique du boss rare (relics.js).
+  prize(p, item = RELIC.duck) { p.relic = item; p.gold = 1.5; }
 
-  // Toutes les quelques secondes, il pousse un énorme « COIN ! » qui blesse et repousse les zombies à l'écran.
-  coin(alive, dt) {
-    for (const p of alive) {
-      if (!p.alive || p.gold === null || (p.gold -= dt) > 0) continue;
-      p.gold = GOLD.every; this.rings.push([Math.round(p.x), Math.round(p.y), GOLD.r, 4]);
-      for (const z of this.zombies) {
-        const d = Math.hypot(z.x - p.x, z.y - p.y); if (z.hp <= 0 || d > GOLD.r) continue;
-        if (this.srv) { this.srv.tool = 'gold'; this.srv.from = null; } this.hit(z, GOLD.dmg * (1 + 0.12 * (this.wave - 1)), p);
-        if (z.hp > 0 && !ZOMBIES[z.type].boss) this.move(z, (z.x - p.x) / (d || 1) * GOLD.push, (z.y - p.y) / (d || 1) * GOLD.push, ZOMBIES[z.type].r);
-      }
+  // Dans la tour, chacun a les pieds sur un plancher et cherche les échelles (tour.js).
+  climbZombies(alive, dt) {
+    const crowd = this.zombies.filter(z => z.hp > 0 && !ZOMBIES[z.type].boss);
+    for (const z of this.zombies) {
+      if (z.hp <= 0) continue;
+      const t = ZOMBIES[z.type]; let p = null, best = Infinity; for (const q of alive) { const d = Math.abs(q.x - z.x) + 2.5 * Math.abs(q.y - z.y); if (q.alive && d < best) { best = d; p = q; } }
+      if (!p) return;
+      z.cool -= dt; const gap = Math.hypot(p.x - z.x, p.y - z.y);
+      if (t.boss) { this.bossActs(z, p, dt); this.bite(z, p, gap); continue; }
+      if (z.stun > this.time) continue;
+      if (z.type === PALLET && (z.drop = (z.drop ?? 2) - dt) <= 0) { z.drop = TRAP.every; if (this.traps.length < TRAP.max && z.entered) this.traps.push({ id: this.nextId++, x: z.x, y: z.y, arm: 0.8, life: TRAP.life }); }
+      if (z.squad) this.gems = this.gems.filter(g => g.fly || g.count || Math.hypot(g.x - z.x, g.y - z.y) > 30 || (z.bag += g.v, false)); // les 5S rangent ce qu'ils croisent
+      tour.stalk(this, z, p, Math.min(PLAYER.speed * 0.95, t.speed * (1 + 0.04 * (this.wave - 1))) * (z.slow > this.time ? 0.45 : 1), dt, crowd);
+      this.bite(z, p, gap);
     }
   }
 
   moveZombies(alive, dt) {
+    if (this.tw) return this.climbZombies(alive, dt);
     const grid = new Map(), bones = this.bones, blocked = this.shut ?? BLOCKED[this.map], area = refuge(this);
     for (const z of this.zombies) { const c = cellOf(z); grid.has(c) ? grid.get(c).push(z) : grid.set(c, [z]); }
     for (const z of this.zombies) {
-      if (z.hp <= 0) continue;
+      if (z.hp <= 0 || z.held) continue; // attrapé par un objet unique : c'est lui qui le déplace
+      if (z.hack) { hacked(this, z, dt); continue; }
       if (z.type === BONE) { z.x = z.ax; z.y = z.ay; continue; } // rien ne le déplace
+      if (z.type === BARRIER) continue; // sa place : road.js
       const t = ZOMBIES[z.type], p = nearest(z, alive, Infinity);
       if (!p) return;
       const gap = Math.hypot(p.x - z.x, p.y - z.y);
@@ -628,11 +658,12 @@ export class Game {
       if (onGuard(z, gap)) continue;
       const acts = t.boss && this.bossActs(z, p, dt);
       const speed = (t.boss ? t.speed * (z.quick ?? 1) : Math.min(PLAYER.speed * 0.95, t.speed * (1 + 0.04 * (this.wave - 1)))) * Math.min(z.slow > this.time ? (t.boss ? 0.75 : 0.45) : 1, area && inFire(area, z.x, z.y) ? DRILL.slow : 1) * lured(this, z) * (t.boss ? 1 : pace(this, z, p, gap));
+      if (z.out && !t.boss) { const c = cellOf(z); chase(this, z, speed, dt, [-1, 0, 1].flatMap(v => [-1, 0, 1].flatMap(u => grid.get(c + v * GW + u) ?? []))); continue; }
       if (z.type === PALLET && (z.drop = (z.drop ?? 2) - dt) <= 0) {
         z.drop = TRAP.every;
         if (this.traps.length < TRAP.max) this.traps.push({ id: this.nextId++, x: z.x, y: z.y, arm: 0.8, life: TRAP.life });
       }
-      if (z.squad && this.tidy(z, speed, dt)) { this.bite(z, p, gap); continue; }
+      if (z.squad && !(this.road && z.squad.line.some(o => o.hp > 0 && o.out)) && this.tidy(z, speed, dt)) { this.bite(z, p, gap); continue; }
       const goal = z.goal ?? p, field = z.goal ? this.scent : this.dist, far = z.goal ? Math.hypot(goal.x - z.x, goal.y - z.y) : gap;
       let tx = goal.x, ty = goal.y;
       const c = cellOf(z), cx = c % GW, cy = (c / GW) | 0;
@@ -720,8 +751,8 @@ export class Game {
     return {
       t: 's', phase: this.phase, wave: this.wave, left: Math.max(0, Math.ceil(this.waveLeft)), time: r(this.time),
       lvl: this.level, xp: r(Math.min(1, this.xp / this.xpNeeded()) * 100), orbit: r(this.time * ORBIT.speed * 1000) / 1000,
-      p: [...this.players.values()].map(p => [p.id, d(p.x), d(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0, (p.held > this.time && p.alive ? p.heldAs : 0) || carried(this, p) || (wrapped(this, p) ? 3 : heldFast(this, p) || (slips(this, p) || p.windy || slick(this, p) ? 1 : 0)), p.gold === null ? 0 : 1, ...(this.cold ? coldPlayer(p) : [])]),
-      z: this.zombies.map(z => [z.id, d(z.x), d(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.wind > this.time ? 21 : mood(this, z) || (z.down > this.time ? 4 : z.stun > this.time ? (z.timed >= z.stun ? 18 : z.glued >= z.stun ? 10 : z.frost >= z.stun ? 11 : 2) : z.slow > this.time ? 3 : 0), z.s ?? 0]),
+      p: [...this.players.values()].map(p => [p.id, d(p.x), d(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0, (p.held > this.time && p.alive ? p.heldAs : 0) || carried(this, p) || (wrapped(this, p) ? 3 : heldFast(this, p) || (slips(this, p) || p.windy || slick(this, p) ? 1 : 0)), p.gold === null ? 0 : p.relic, ...(this.cold ? coldPlayer(p) : this.road ? [p.blind > this.time ? 1 : 0] : [])]),
+      z: this.zombies.map(z => [z.id, d(z.x), d(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.wind > this.time || z.bang > this.time ? 21 : mood(this, z) || (z.hack ? 30 : z.held ? 31 : z.down > this.time ? 4 : z.stun > this.time ? (z.timed >= z.stun ? 18 : z.glued >= z.stun ? 10 : z.frost >= z.stun ? 11 : 2) : z.slow > this.time ? 3 : 0), z.s ?? 0]),
       // Bilan figé à la fin : ceux qui arrivent ou partent ensuite n'y changent rien.
       board: this.phase === 'over' ? this.board ??= [...this.players.values()].map(p => [p.id, p.name, p.color, p.job, ...STATS.map(({ key }) => r(key === 'kills' ? p.kills : p.stats[key]))]) : undefined,
       won: this.won, lives: this.lives, boss: this.boss && [this.boss.type - FIRST_BOSS, Math.ceil(Math.max(0, this.boss.hp / this.boss.max) * 100)],
@@ -730,12 +761,12 @@ export class Game {
       w: this.zones.map(q => q.burn ? [q.id, r(q.x), r(q.y), q.r, r(q.left * 100) / 100, 1] : [q.id, r(q.x), r(q.y), q.r, r(q.left * 100) / 100]),
       b: this.bullets.map(b => [b.id, d(b.x), d(b.y), r(b.a * 100) / 100, b.kind, r(b.size ?? 0)]),
       g: this.gems.map(g => g.count ? [g.id, d(g.x), d(g.y), g.v, 1] : [g.id, d(g.x), d(g.y), g.v]),
-      ev: eventView(this.event), v: rideView(this.ride), gag: gagView(this.gag), bt: this.map === 1 ? [d(this.belt.off), r(this.belt.speed)] : undefined, fr: this.fallen.length ? this.fallen : undefined, dice: diceView(this, this.dice), cd: coldView(this), sv: serversView(this),
+      ev: eventView(this.event), v: rideView(this.ride), gag: gagView(this.gag), bt: this.map === 1 ? [d(this.belt.off), r(this.belt.speed)] : undefined, fr: this.fallen.length ? this.fallen : undefined, dice: diceView(this, this.dice), cd: coldView(this), sv: serversView(this), tw: this.tw ? [...tour.towerView(this), washView(this.fight)] : undefined, rd: roadView(this),
       d: this.devices.map(deviceView), f: fx,
       l: [...this.players.values()].flatMap(p => p.alive ? (p.beams ?? []).filter(b => b.z?.hp > 0).map(b => { const e = b.end ?? b.z; return [p.id, d(e.x), d(e.y), r(b.heat * 100)]; }) : []),
       o: this.donuts.map(o => [o.id, d(o.x), d(o.y), Math.ceil(o.life)]),
       k: this.traps.map(t => [t.id, r(t.x), r(t.y)]),
-      e: rings,
+      rl: relicsView(this), e: rings,
       st: this.styles ? { left: Math.ceil(this.styles.left), wait: [...this.styles.wait] } : undefined,
       c: c && { left: Math.ceil(c.left), o: [...c.offers] },
     };
@@ -754,7 +785,7 @@ function depth(p, obstacles) {
 export function nearest(o, list, max) {
   let best = null, bd = max * max;
   for (const e of list) {
-    if (e.alive === false || e.hp <= 0) continue;
+    if (e.alive === false || e.hp <= 0 || e.hack) continue;
     const d = (e.x - o.x) ** 2 + (e.y - o.y) ** 2;
     if (d < bd) { bd = d; best = e; }
   }

@@ -1,8 +1,9 @@
 // Les figurines : employés, zombies et boss. Un personnage = un corps et quatre membres qui pivotent.
 import { Kit } from './kit.js';
 import { chief } from './chiefs.js';
+import { barrage } from './chiefs-route.js';
 import { timeMaster } from './master.js';
-import { DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, BONE, COPY, GUARD, GHOST } from '../../src/shared.js';
+import { DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, BONE, COPY, GUARD, GHOST, BARRIER } from '../../src/shared.js';
 
 const HAIR = ['#5b3a26', '#5b3a26', '#6b3f22', '#1f1a18', '#2c2622', '#a9adb4'];
 // Point d'attache de chaque membre, avant agrandissement.
@@ -156,6 +157,7 @@ export function coldDuck() {
 // style : tenue selon la carte. 0 bureau, 1 magasinier de l'entrepôt, 2 doudoune de la chambre froide.
 export function zombie(type, s = 0, style = 0) {
   const depot = style === 1; if (style === 2 && PARKA[type]) return frosty(type, s);
+  if (type === BARRIER) return barrage();
   if (type === DUCK) return duck('#c9cf6a', true);
   if (type === COPY) return boss(3);
   if (type === GHOST) return boss(s);

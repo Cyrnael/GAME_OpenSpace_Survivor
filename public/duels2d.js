@@ -5,6 +5,9 @@ import { PARCELS } from '../src/fights-depot.js';
 import { lane2d } from './signs2d.js';
 import { SPRITES } from './chiefs2d.js';
 import { honeypot2d } from './cavern2d.js';
+import { flash2d, ticket2d } from './road2d.js';
+import { officeThing2d, officeShot2d, officeBoss2d } from './duels-tour2d.js';
+import { trip2d, tripShot2d } from './duels-livraison2d.js';
 import { serverThing2d, serverShot2d } from './duels-serveurs2d.js';
 
 const FONT = '"Segoe UI",system-ui,sans-serif', disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fill(); };
@@ -13,13 +16,15 @@ const box = (g, x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRe
 const pictures = new Map(), picture = n => { if (!pictures.has(n)) { const i = new Image(); i.src = SPRITES[n]; pictures.set(n, i); } return pictures.get(n); };
 
 // n : numéro du boss, ou 99 pour une copie de la Reine. f : 1 tourné vers la droite, −1 vers la gauche.
-export function chief2d(g, n, x, y, r, f, bob, angry) {
+export function chief2d(g, n, x, y, r, f, bob, angry, dazed) {
   const s = r * 5.1, i = picture(n); g.fillStyle = '#0003'; g.beginPath(); g.ellipse(x, y + r * 0.95, r * 1.05, r * 0.32, 0, 0, 7); g.fill(); if (!i.complete || !i.naturalWidth) return;
-  g.save(); g.translate(x, y + r * 0.95 + bob * 0.4); g.scale(f, 1); if (angry) g.filter = 'brightness(1.25)'; g.drawImage(i, -s / 2, -s * 0.785, s, s); g.restore();
+  g.save(); g.translate(x, y + r * 0.95 + bob * 0.4); g.scale(f, 1); if (angry) g.filter = 'brightness(1.25)'; g.drawImage(i, -s / 2, -s * 0.785, s, s); g.restore(); officeBoss2d(g, n, x, y, r, performance.now(), dazed);
 }
 export function duels2d(g, list, now) {
   for (const [id, kind, x, y, r, a, k, c] of list) {
-    if (kind >= THING.slice) continue; if (kind >= THING.plug) { serverThing2d(g, [id, kind, x, y, r, a, k, c], now); continue; }
+    if (kind === THING.glare) { flash2d(g, x, y, k, now); continue; }
+    if (officeThing2d(g, [id, kind, x, y, r, a, k, c], now)) continue;
+    if (trip2d(g, [id, kind, x, y, r, a, k, c], now)) continue; if (kind >= THING.slice) continue; if (kind >= THING.plug) { serverThing2d(g, [id, kind, x, y, r, a, k, c], now); continue; }
     if (kind === THING.lane) lane2d(g, x, y, a, r, k, now);
     else if (kind === THING.parcel) { disc(g, x, y, r, PARCELS[c] + '55'); ring(g, x, y, r, '#fff'); box(g, x - 17, y - 16, 34, 28, 3, PARCELS[c]); box(g, x - 3, y - 16, 6, 28, 0, '#fff8'); box(g, x + 5, y - 2, 9, 8, 1, '#fff'); }
     else if (kind === THING.panel) { const done = c > 0; disc(g, x, y, r, done ? '#5fe08f33' : '#ff3a2033'); if (!done) { disc(g, x, y, r * k / 100, '#ffffff66'); ring(g, x, y, r, '#fff', 3, [14, 10], -now / 40); } box(g, x - 33, y - 24, 66, 42, 4, done ? '#a8f0c0' : '#fff'); for (let i = 0; i < 13; i++) box(g, x - 27 + i * 4.3, y - 18, i % 3 ? 1.6 : 3, 30, 0, '#14181b'); if (!done) box(g, x - 36, y - 4 + Math.sin(now / 160) * 13, 72, 3, 1, '#ff2030'); }
@@ -34,7 +39,7 @@ export function duels2d(g, list, now) {
 function fish2d(g, x, y, a, s) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#7fc3e0'; g.beginPath(); g.ellipse(0, 0, s, s * 0.45, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-s * 0.8, 0); g.lineTo(-s * 1.4, -s * 0.45); g.lineTo(-s * 1.4, s * 0.45); g.fill(); g.fillStyle = '#e4f7ff'; g.beginPath(); g.ellipse(0, s * 0.16, s * 0.8, s * 0.22, 0, 0, 7); g.fill(); disc(g, s * 0.6, -s * 0.1, s * 0.13, '#14181b'); g.restore(); }
 // Projectiles 8 à 13 : carton, badge, palette, poisson, éclat de glace, étiquette « PÉRIMÉ ».
 export function shotDuel2d(g, x, y, a, kind, now) {
-  if (kind > 14) return serverShot2d(g, x, y, a, kind, now);
+  if (kind === 21) return ticket2d(g, x, y, now); if (kind >= 27) return tripShot2d(g, x, y, kind, now); if (kind > 21) return officeShot2d(g, x, y, kind, now); if (kind > 14) return serverShot2d(g, x, y, a, kind, now);
   if (kind === 11) return fish2d(g, x, y, a, 17); g.save(); g.translate(x, y);
   if (kind === 8) { g.rotate(now / 160); box(g, -10, -8, 20, 16, 2, '#b98549'); box(g, -2, -8, 4, 16, 0, '#e8cf9c'); }
   else if (kind === 9) { box(g, -8, -11, 16, 22, 3, '#fff'); box(g, -8, -11, 16, 6, 3, '#d8302a'); disc(g, 0, 0, 4, '#8fae78'); }

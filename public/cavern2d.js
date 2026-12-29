@@ -3,7 +3,7 @@ import { WORLD } from '../src/shared.js';
 import { DISC } from '../src/maps.js';
 import { THING } from '../src/fight-kit.js';
 import { CLAWS, PILLARS } from '../src/fights-caverne.js';
-import { sector2d } from './signs2d.js';
+import { sector2d, aids } from './signs2d.js';
 import { MOUTH } from '../src/story-caverne.js';
 
 const FONT = '"Segoe UI",system-ui,sans-serif', TAU = Math.PI * 2, INK = '#1d1528', HUES = ['#b98cff', '#6fe3ff', '#ffb95a'];
@@ -74,10 +74,10 @@ export function cavern2d(g, list, now) {
     const f = k / 100;
     if (kind === THING.claw) sector2d(g, x, y, r, a, CLAWS.swipe.half, f, now);
     else if (kind === THING.cover) { // l'ombre du pilier, où le rugissement ne porte pas
-      for (const [d, w] of [[210, 62], [150, 54], [95, 46]]) disc(g, x + Math.cos(a) * d, y + Math.sin(a) * d, w, '#4be08a55'); ring(g, x + Math.cos(a) * 95, y + Math.sin(a) * 95, 46 + 4 * Math.sin(now / 140), '#fff', 4, [14, 9], -now / 30);
+      if (!aids.level) continue; for (const [d, w] of [[210, 62], [150, 54], [95, 46]]) disc(g, x + Math.cos(a) * d, y + Math.sin(a) * d, w, '#4be08a55'); ring(g, x + Math.cos(a) * 95, y + Math.sin(a) * 95, 46 + 4 * Math.sin(now / 140), '#fff', 4, [14, 9], -now / 30);
     } else if (kind === THING.stack) {
       const t = c ? '#ff4a30' : '#3b8bff', pulse = 0.5 + 0.5 * Math.sin(now / 110); disc(g, x, y, r, t + '44'); disc(g, x, y, r * f, t + '55'); ring(g, x, y, r, '#fff', 6); ring(g, x, y, r + 14, t, 4, [16, 10], -now / 40);
-      for (let j = 0; j < 4; j++) { g.save(); g.translate(x, y); g.rotate(j * TAU / 4 + 0.785); g.translate(r + (c ? 46 + pulse * 16 : 62 - pulse * 18), 0); if (!c) g.rotate(Math.PI); shape(g, c ? '#ff7a50' : '#8fd0ff', [-14, -20], [16, 0], [-14, 20], [-5, 0]); g.restore(); }
+      if (aids.level) for (let j = 0; j < 4; j++) { g.save(); g.translate(x, y); g.rotate(j * TAU / 4 + 0.785); g.translate(r + (c ? 46 + pulse * 16 : 62 - pulse * 18), 0); if (!c) g.rotate(Math.PI); shape(g, c ? '#ff7a50' : '#8fd0ff', [-14, -20], [16, 0], [-14, 20], [-5, 0]); g.restore(); }
     } else if (kind === THING.honey) { g.save(); g.globalAlpha = f; for (const [u, v, q, col] of [[0, 0, 1, '#e8920c'], [-0.55, 0.45, 0.42, '#e8920c'], [0.24, -0.16, 0.7, '#ffbe2e'], [0.05, -0.4, 0.18, '#fff3c0']]) disc(g, x + u * r, y + v * r, r * q, col); g.restore(); }
     else if (kind === THING.clock) {
       if (c) for (let j = 0; j < 3; j++) { const q = (now / 700 + j / 3) % 1; g.globalAlpha = 1 - q; ring(g, x, y, 30 + q * 90, '#8fffc0', 4); g.globalAlpha = 1; } else { disc(g, x, y, r, '#ffe14d44'); disc(g, x, y, r * f, '#6ff0a0aa'); ring(g, x, y, r, '#fff', 4, [16, 9], -now / 40); }

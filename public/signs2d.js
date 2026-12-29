@@ -3,12 +3,14 @@ import { THING } from '../src/fight-kit.js';
 import { POWERS } from '../src/fights-arene.js';
 
 const TAU = Math.PI * 2, RED = '#ff1230', HOT = '#ff5a3c', SAFE = '#25f58a', TEAM = '#2f9bff', EDGE = '#1a0210';
+// Aide du niveau de difficulté (levels.js) : 2, flèche au pied du joueur ; 1, tout le marquage au sol ; 0, les zones seules, sans flèches ni endroits sûrs.
+export const aids = { level: 2 };
 export const LOOK = { danger: SAFE, go: SAFE, team: '#4aa8ff', hit: '#ffd23f' };
 const disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fill(); };
 const ring = (g, x, y, r, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.stroke(); };
 const pie = (g, x, y, r, a, half, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(x, y); g.arc(x, y, Math.max(0, r), a - half, a + half); g.fill(); };
 export function arrow2d(g, x, y, a, size, color = RED, o = 1, edge = color === RED ? '#fff' : EDGE) {
-  g.save(); g.globalAlpha *= Math.max(0, o); g.translate(x, y); g.rotate(a); g.scale(size, size); g.beginPath(); for (const [u, v] of [[-1, -0.36], [0.05, -0.36], [0.05, -0.9], [1, 0], [0.05, 0.9], [0.05, 0.36], [-1, 0.36]]) g.lineTo(u, v); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 0.34; g.strokeStyle = edge; g.stroke(); g.fillStyle = color; g.fill(); g.restore();
+  if (!aids.level) return; g.save(); g.globalAlpha *= Math.max(0, o); g.translate(x, y); g.rotate(a); g.scale(size, size); g.beginPath(); for (const [u, v] of [[-1, -0.36], [0.05, -0.36], [0.05, -0.9], [1, 0], [0.05, 0.9], [0.05, 0.36], [-1, 0.36]]) g.lineTo(u, v); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 0.34; g.strokeStyle = edge; g.stroke(); g.fillStyle = color; g.fill(); g.restore();
 }
 export function lane2d(g, x, y, a, len, half, now) {
   g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = 0.42 + 0.14 * Math.sin(now / 85); g.fillStyle = RED; g.fillRect(0, -half, len, half * 2); g.globalAlpha = 1; for (const [c, w] of [[EDGE, 9], ['#fff', 4]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (const s of [-1, 1]) { g.moveTo(0, half * s); g.lineTo(len, half * s); } g.stroke(); }
@@ -24,7 +26,7 @@ export function spot2d(g, x, y, r, color, k, now, pull) {
 export function sign2d(g, [, kind, x, y, r, a, k, c], now) {
   const f = k / 100, half = c / 100;
   if (kind === THING.slice) {
-    pie(g, x, y, r, half > 1.5 ? a + Math.PI : a + half * 2, half, SAFE + '2e'); sector2d(g, x, y, r, a, half, f, now);
+    if (aids.level) pie(g, x, y, r, half > 1.5 ? a + Math.PI : a + half * 2, half, SAFE + '2e'); sector2d(g, x, y, r, a, half, f, now);
     if (half > 1.5) { const u = Math.cos(a), v = Math.sin(a), s = (now / 9) % 60; for (const deep of [150, 340, 530]) for (const w of [-460, -230, 0, 230, 460]) if (Math.hypot(deep, w) < r - 60) arrow2d(g, x + u * (deep - s + 30) - v * w, y + v * (deep - s + 30) + u * w, a + Math.PI, 38); }
     else for (const [d, size] of [[250, 22], [430, 29], [620, 34]]) for (const w of [-1, 1]) { const q = a + w * half * (0.3 + 0.35 * ((now / 700) % 1)); arrow2d(g, x + Math.cos(q) * d, y + Math.sin(q) * d, q + w * TAU / 4, size); }
   } else if (kind === THING.burst) pie(g, x, y, r, a, half, '#fff0b8cc');
@@ -40,6 +42,7 @@ export const loud = list => !!list?.some(q => q[1] === THING.slice || q[1] === T
 
 // Au pied du joueur : une grosse flèche vers l'endroit où aller, et un repère sur place. to : point du jeu et hauteur vers l'écran ; s : réponse de guide().
 export function steer(g, s, at, to, q, now, W, H) {
+  if (aids.level < 2) return;
   const [u, v] = to(at.x, at.y, 0.1); if (s.ok) { g.save(); g.lineCap = g.lineJoin = 'round'; for (const [c, w] of [[EDGE, 11], [SAFE, 5.5]]) { g.strokeStyle = c; g.lineWidth = w * q; g.beginPath(); g.moveTo(u + 30 * q, v - 6 * q); g.lineTo(u + 38 * q, v + 3 * q); g.lineTo(u + 54 * q, v - 17 * q); g.stroke(); } g.restore(); return; }
   const [x, y] = to(s.x, s.y, 0.1), a = Math.atan2(y - v, x - u), far = Math.hypot(x - u, y - v), color = LOOK[s.look], beat = 0.5 + 0.5 * Math.sin(now / 110);
   if (far > 24 * q) arrow2d(g, u + Math.cos(a) * (74 + 12 * beat) * q, v + Math.sin(a) * (74 + 12 * beat) * q, a, (31 + 3 * beat) * q, color, 1, s.look === 'danger' ? '#fff' : EDGE);

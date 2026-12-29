@@ -11,6 +11,7 @@ import { DISC } from '../../src/maps.js';
 import { THING, DUTY } from '../../src/fight-kit.js';
 import { BEAR, CLAWS, PILLARS } from '../../src/fights-caverne.js';
 import { MOUTH } from '../../src/story-caverne.js';
+import { aids } from '../signs2d.js';
 
 const TAU = Math.PI * 2, HUB = { x: WORLD.w / U / 2, z: WORLD.h / U / 2 }, R = DISC.r / U;
 const GATE = Math.atan2(MOUTH.z, MOUTH.x), off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -85,7 +86,7 @@ export function cavernStage({ item, mark, beam, puff, light, chevron, signs, U }
       const own = kind === THING.claw && boss, x = own ? boss.x : x0, y = own ? boss.y : y0, X = x / U, Z = y / U, f = k / 100;
       if (kind === THING.claw) signs.sector(x, y, r, a, CLAWS.swipe.half, f, now);
       else if (kind === THING.cover) { // l'ombre du pilier, où le rugissement ne porte pas
-        const beat = 0.5 + 0.5 * Math.sin(now / 140); for (const [d, w] of [[95, 46], [150, 54], [210, 62]]) mark('disc', x + Math.cos(a) * d, y + Math.sin(a) * d, w, '#4be08a', 0.42 - d / 900, 0.05); mark('dash', x + Math.cos(a) * 95, y + Math.sin(a) * 95, 46 + beat * 4, '#ffffff', 1, 0.07, now / 900); beam(x + Math.cos(a) * 95, 0.1, y + Math.sin(a) * 95, x + Math.cos(a) * 95, 4.5, y + Math.sin(a) * 95, 0.22, '#4be08a', '#d8ffe6');
+        if (!aids.level) continue; const beat = 0.5 + 0.5 * Math.sin(now / 140); for (const [d, w] of [[95, 46], [150, 54], [210, 62]]) mark('disc', x + Math.cos(a) * d, y + Math.sin(a) * d, w, '#4be08a', 0.42 - d / 900, 0.05); mark('dash', x + Math.cos(a) * 95, y + Math.sin(a) * 95, 46 + beat * 4, '#ffffff', 1, 0.07, now / 900); beam(x + Math.cos(a) * 95, 0.1, y + Math.sin(a) * 95, x + Math.cos(a) * 95, 4.5, y + Math.sin(a) * 95, 0.22, '#4be08a', '#d8ffe6');
       } else if (kind === THING.stack) {
         const t = c ? '#ff4a30' : '#3b8bff', pulse = 0.5 + 0.5 * Math.sin(now / 110); mark('disc', x, y, r, t, 0.28, 0.04); mark('disc', x, y, r * f, t, 0.35, 0.045); mark('thick', x, y, r, '#ffffff', 0.9, 0.05); mark('dash', x, y, r + 16, t, 1, 0.05, now / 800);
         for (let j = 0; j < 4; j++) { const q = j * Math.PI / 2 + 0.785, d = r + (c ? 46 + pulse * 16 : 62 - pulse * 18); signs.arrow(x + Math.cos(q) * d, y + Math.sin(q) * d, q + (c ? 0 : Math.PI), 36, c ? '#ff7a50' : '#8fd0ff'); }

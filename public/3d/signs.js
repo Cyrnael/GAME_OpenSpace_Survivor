@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { THING } from '../../src/fight-kit.js';
 import { POWERS } from '../../src/fights-arene.js';
+import { aids } from '../signs2d.js';
 
 const TAU = Math.PI * 2;
 export const RED = '#ff1230', HOT = '#ff5a3c', SAFE = '#25f58a', TEAM = '#2f9bff', EDGE = '#1a0210', PALE = '#ffe9e0';
@@ -12,7 +13,7 @@ export function signStage({ item, mark, beam, puff, light, U }) {
   const wedges = new Map(), arcs = new Map(), keyed = (map, half, make) => { const k = Math.round(half * 100); if (!map.has(k)) map.set(k, make().rotateX(-Math.PI / 2)); return map.get(k); };
   const wedge = half => keyed(wedges, half, () => new T.CircleGeometry(1, Math.max(12, Math.round(half * 30)), -half, half * 2)), arc = half => keyed(arcs, half, () => new T.RingGeometry(0.965, 1, Math.max(12, Math.round(half * 30)), 1, -half, half * 2));
   // Grosse flèche. a : direction ; size : demi-longueur.
-  function arrow(x, y, a, size, color = RED, o = 1, h = 0.08) { mark(rim, x, y, size, color === RED ? '#ffffff' : EDGE, o, h, -a); mark(bolt, x, y, size, color, o, h + 0.004, -a); }
+  function arrow(x, y, a, size, color = RED, o = 1, h = 0.08) { if (!aids.level) return; mark(rim, x, y, size, color === RED ? '#ffffff' : EDGE, o, h, -a); mark(bolt, x, y, size, color, o, h + 0.004, -a); }
   // Bande rouge d'une charge : elle se remplit de flèches qui filent dans le sens du danger.
   function lane(x, y, a, len, half, now) {
     const c = Math.cos(a), s = Math.sin(a), beat = 0.5 + 0.5 * Math.sin(now / 85);
@@ -30,16 +31,16 @@ export function signStage({ item, mark, beam, puff, light, U }) {
   // Rond où il faut se tenir : des flèches y descendent.
   function spot(x, y, r, color, k, now, pull = true) {
     const beat = 0.5 + 0.5 * Math.sin(now / 130); mark('disc', x, y, r, color, 0.38, 0.045); if (k > 0) mark('disc', x, y, r * k, color, 0.42, 0.05); mark('thick', x, y, r * 1.1, EDGE, 0.8, 0.052); mark('thick', x, y, r * 1.02, color, 1, 0.056); mark('ring', x, y, r * 1.02, '#ffffff', 0.9, 0.06);
-    beam(x, 0, y, x, 5.5, y, 0.32 + 0.1 * beat, color, '#ffffff'); if (pull) for (let j = 0; j < 4; j++) { const q = j * TAU / 4 + 0.785, d = r + 62 - 24 * beat; arrow(x + Math.cos(q) * d, y + Math.sin(q) * d, q + Math.PI, 27, color, 1); }
+    if (aids.level) beam(x, 0, y, x, 5.5, y, 0.32 + 0.1 * beat, color, '#ffffff'); if (pull) for (let j = 0; j < 4; j++) { const q = j * TAU / 4 + 0.785, d = r + 62 - 24 * beat; arrow(x + Math.cos(q) * d, y + Math.sin(q) * d, q + Math.PI, 27, color, 1); }
   }
   // Ce que pose le Maître du Temps. Renvoie true si c'était à lui.
   function thing([id, kind, , , r, a, k, c], x, y, now, hands) {
     const f = k / 100;
     if (kind === THING.slice) {
       const half = c / 100; sector(x, y, r, a, half, f, now); if (half > 1.5) { // une moitié : tout le monde de l'autre côté
-        mark(wedge(half), x, y, r, SAFE, 0.2, 0.05, -a + Math.PI); mark(arc(half), x, y, r, SAFE, 1, 0.06, -a + Math.PI);
+        if (aids.level) mark(wedge(half), x, y, r, SAFE, 0.2, 0.05, -a + Math.PI); if (aids.level) mark(arc(half), x, y, r, SAFE, 1, 0.06, -a + Math.PI);
         const u = Math.cos(a), v = Math.sin(a), slide = (now / 9) % 60; for (const deep of [150, 340, 530]) for (const w of [-460, -230, 0, 230, 460]) if (Math.hypot(deep, w) < r - 60) arrow(x + u * (deep - slide + 30) - v * w, y + v * (deep - slide + 30) + u * w, a + Math.PI, 42, RED);
-      } else { mark(wedge(half), x, y, r, SAFE, 0.17, 0.05, -a - half * 2); const slide = (now / 700) % 1; for (const [d, size] of [[250, 24], [430, 32], [620, 38]]) for (const w of [-1, 1]) { const q = a + w * half * (0.3 + 0.35 * slide); arrow(x + Math.cos(q) * d, y + Math.sin(q) * d, q + w * TAU / 4, size, RED); } }
+      } else { if (aids.level) mark(wedge(half), x, y, r, SAFE, 0.17, 0.05, -a - half * 2); const slide = (now / 700) % 1; for (const [d, size] of [[250, 24], [430, 32], [620, 38]]) for (const w of [-1, 1]) { const q = a + w * half * (0.3 + 0.35 * slide); arrow(x + Math.cos(q) * d, y + Math.sin(q) * d, q + w * TAU / 4, size, RED); } }
     } else if (kind === THING.burst) { mark(wedge(c / 100), x, y, r, '#fff2c0', 0.75, 0.07, -a, null, true); for (let j = 0; j < 14; j++) { const q = a + (j % 5 / 2 - 1) * c / 110, d = r * (0.15 + (j * 0.618 % 1) * 0.8); puff(x + Math.cos(q) * d, 0.5 + 0.5 * Math.sin(now / 60 + j), y + Math.sin(q) * d, 0.6, j % 2 ? '#ff7a20' : '#ffd45a'); } light(0, x + Math.cos(a) * 300, y + Math.sin(a) * 300, '#ff8a2c', 60); }
     else if (kind === THING.tower) { const ok = c > 0; spot(x, y, r, ok ? SAFE : TEAM, f, now, !ok); item('badger').at(x / U, 0, y / U, 0, 0.3, 0, 1.15); if (!ok) light(id % 2, x, y, TEAM, 30); }
     else if (kind === THING.bomb) { const beat = 0.5 + 0.5 * Math.sin(now / (f > 0.6 ? 45 : 100)); mark('disc', x, y, r, RED, 0.26 + 0.14 * beat, 0.05); mark('disc', x, y, r * f, HOT, 0.35, 0.053); mark('thick', x, y, r * 1.02, EDGE, 0.7, 0.055); mark('ring', x, y, r, '#ffffff', 1, 0.06); for (let j = 0; j < 6; j++) { const q = j * TAU / 6 + now / 1400; arrow(x + Math.cos(q) * (r + 6 + 18 * beat), y + Math.sin(q) * (r + 6 + 18 * beat), q, 27, RED); } item('expired').at(x / U, 3.3 + 0.1 * beat, y / U, 0, now / 500, 0, 1.2); }

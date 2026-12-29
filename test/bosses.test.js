@@ -3,7 +3,8 @@ import { test, expect } from 'bun:test';
 import { Game } from '../src/sim.js';
 import { FIRST_BOSS, ZOMBIES, PLAYER, GUARD, PALLET, COPY, WORLD } from '../src/shared.js';
 import { BOSSES, ORDER, FINAL } from '../src/bosses.js';
-import { FIGHTS, TIP, TIPS, ORDERS, HINTS, SOON_NAMES } from '../src/fights.js';
+import { LEVELS } from '../src/levels.js';
+import { FIGHTS, TIP, TIPS, ORDERS, HINTS, SOON_NAMES, advice } from '../src/fights.js';
 import { STOCK, PATROL, LORRY } from '../src/fights-depot.js';
 import { FROST, EXPIRY, QUEEN, slick } from '../src/fights-froid.js';
 import { gap, errand } from '../src/fight-kit.js';
@@ -25,7 +26,7 @@ const floor = (g, list) => Object.defineProperty(g, 'obstacles', { value: list }
 const put = (o, x, y) => { o.x = x; o.y = y; };
 
 test('chaque carte a ses cinq boss, sans doublon, tous avec leurs phrases', () => {
-  expect(new Set(ORDER.flat()).size).toBe(22);
+  expect(new Set(ORDER.flat()).size).toBe(32);
   for (const n of ORDER.flat()) { expect(BOSSES[n].name.length).toBeGreaterThan(3); expect(ZOMBIES[FIRST_BOSS + n].boss).toBeTruthy(); }
   expect(TIPS.length).toBe(Object.keys(TIP).length);
   for (const map of [1, 2]) for (const rank of [0, FINAL]) {
@@ -36,6 +37,15 @@ test('chaque carte a ses cinq boss, sans doublon, tous avec leurs phrases', () =
 test('chaque consigne a sa nature, un ordre court et une explication ; chaque boss a son conseil', () => {
   for (const [kind, order, text] of ORDERS.slice(1)) { expect(['danger', 'go', 'team', 'hit', 'info']).toContain(kind); expect(order.length).toBeGreaterThan(3); expect(order.length).toBeLessThan(28); expect(text.length).toBeLessThan(100); }
   expect(HINTS.filter(Boolean).length).toBe(BOSSES.length); for (const f of Object.values(FIGHTS)) for (const n of Object.values(f?.big ?? {})) expect(SOON_NAMES[n]).toBeTruthy();
+});
+
+test('les aides selon la difficulté : tout en Stagiaire et en CDI, le minimum en Heures sup', () => {
+  expect(LEVELS.map(l => l.aid)).toEqual([2, 1, 0]);
+  for (const aid of [2, 1]) { expect(advice(aid, TIP.half)).toBe(ORDERS[TIP.half]); expect(advice(aid, 0)).toBe(null); }
+  for (const t of ['half', 'quarts', 'hands', 'claws', 'truck', 'trainee', 'dazed']) expect([t, advice(0, TIP[t])]).toEqual([t, null]); // dessiné au sol, ou évident
+  for (const t of ['stop', 'roar', 'towers', 'password', 'loop', 'alarm', 'rewind', 'inhale']) expect([t, advice(0, TIP[t])]).toEqual([t, [...ORDERS[TIP[t]].slice(0, 2), '']]);
+  expect(advice(0, TIP.bomb, ['danger', 'COURS AU BORD', 'Longue explication'])).toEqual(['danger', 'COURS AU BORD', '']); // le porteur est prévenu
+  const own = ['go', 'COURS SUR TA CASE', 'Déclare « x » sur la case bleue.']; expect(advice(0, TIP.hours, own)).toEqual(own);
 });
 
 test('Cariste fou : lancé contre un rack ou un mur, il est assommé et prend double', () => {

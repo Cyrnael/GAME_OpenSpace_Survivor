@@ -1,5 +1,6 @@
 // Les 15 armes. Chaque arme a un délai et une action ; ce qui reste en jeu
 // (tourelles, mines, flaques…) est un « appareil » de game.devices.
+import { roadblock } from './road.js';
 import { WORLD, ZOMBIES, ORBIT, terminals, clamp } from './shared.js';
 import { DEVICE } from './devices.js';
 import { UP, isUltimate } from './upgrades.js';
@@ -7,16 +8,17 @@ import { JOBS } from './jobs.js';
 import { nearest } from './sim.js';
 import { EVENT, RFID, running } from './events.js';
 import { BATTERY, flat } from './cold.js';
+import { FOOT, SIDE, settle } from './tour.js';
 import { sighted, holds, updating, blocked, reach } from './servers.js';
 
 const RANGE = 430, TAU = Math.PI * 2;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
-const near = (g, o, r) => g.zombies.filter(z => z.hp > 0 && dist(z, o) < r + ZOMBIES[z.type].r * 0.5);
+const near = (g, o, r) => g.zombies.filter(z => z.hp > 0 && !z.hack && dist(z, o) < r + ZOMBIES[z.type].r * 0.5);
 const up = (lvl, ...at) => at.filter(l => lvl >= l).length; // nombre de paliers atteints
 
 // Cible d'une arme que l'on tient : le zombie le plus proche, ou un point droit devant sur les cartes où l'on vise soi-même.
-const ahead = (g, p, range) => !g.fps ? nearest(p, g.zombies, range) : p.view.fire ? { x: p.x + Math.cos(p.aim) * range, y: p.y + Math.sin(p.aim) * range } : null;
+const ahead = (g, p, range) => !g.fps ? roadblock(g, p) ?? nearest(p, g.zombies, range) : p.view.fire ? { x: p.x + Math.cos(p.aim) * range, y: p.y + Math.sin(p.aim) * range } : null;
 
 // Centre du groupe le plus dense autour d'un joueur.
 function crowd(g, p, range, r) {
@@ -52,7 +54,17 @@ function volley(g, p, a, n, spread, b) {
     g.bullets.push({ id: g.nextId++, owner: p, x: p.x, y: p.y, a: a + (i - (n - 1) / 2) * spread, hits: new Set(), ...b });
 }
 
-function place(g, p, kind, d) { g.devices.push({ id: g.nextId++, kind: DEVICE[kind], owner: p, x: p.x, y: p.y, a: 0, ...d }); return true; }
+function place(g, p, kind, d) {
+  const o = { id: g.nextId++, kind: DEVICE[kind], owner: p, x: p.x, y: p.y, a: 0, ...d }; g.devices.push(o);
+  if (g.tw) grounded(g, o);
+  return true;
+}
+// Dans la tour, vue de côté : ce qui se pose tombe jusqu'au plancher, le transpalette roule à plat, le portique se dresse.
+function grounded(g, o) {
+  if ([DEVICE.printer, DEVICE.parcel, DEVICE.ink, DEVICE.jack].includes(o.kind)) { o.x = clamp(o.x, SIDE.l + 20, SIDE.r - 20); o.y = settle(g.tw.S, o.x, o.y); }
+  if (o.kind === DEVICE.jack) o.a = Math.cos(o.a) < 0 ? Math.PI : 0;
+  if (o.kind === DEVICE.gate) { o.x = clamp(o.x, SIDE.l + 10, SIDE.r - 10); o.a = Math.PI / 2; o.y = settle(g.tw.S, o.x, o.owner.y) + FOOT - o.len / 2; }
+}
 
 // Pour chaque arme : délai selon le niveau, puis action (renvoie false s'il n'y a pas de cible).
 const WEAPONS = {
@@ -114,6 +126,7 @@ const WEAPONS = {
     // Posé entre le joueur et la menace, en travers de son chemin.
     const a = angle(p, z), x = p.x + Math.cos(a) * 70, y = p.y + Math.sin(a) * 70;
     const len = sized(g, p, l >= 2 ? 290 : 200), gate = o => place(g, p, 'gate', { x, y, len, life: (5 + 2 * up(l, 4)) * lasting(p), tick: 0, dmg: l >= 3 ? 24 : 16, ...o });
+    if (g.tw) { const s = z.x < p.x ? -1 : 1; gate({ x: p.x + s * 70 }); return isUltimate(p, 'gate') ? gate({ x: p.x - s * 70 }) : true; } // debout, d'un côté ; des deux au maximum
     if (!isUltimate(p, 'gate')) return gate({ a: a + Math.PI / 2 });
     // Triangle : trois barrières dont les bouts se rejoignent sur les trois bornes.
     const mid = len / Math.sqrt(12), cx = x + Math.cos(a) * mid, cy = y + Math.sin(a) * mid;
@@ -121,7 +134,7 @@ const WEAPONS = {
     return true;
   } },
   chip: { delay: l => l >= 4 ? 1.3 : 1.7, use(g, p, l) {
-    let z = !g.fps ? nearest(p, g.zombies, 370) : p.view.fire ? sighted(g, p, g.zombies, 420) : null;
+    let z = !g.fps ? roadblock(g, p) ?? nearest(p, g.zombies, 370) : p.view.fire ? sighted(g, p, g.zombies, 420) : null;
     if (!z) return false;
     const hit = new Set(), ultimate = isUltimate(p, 'chip'), next = [];
     const bolt = (from, z, jumps) => {
@@ -233,7 +246,7 @@ function laser(g, p, l, dt) {
     const b = p.beams[i] ??= { z: null, heat: 0, tick: 0 };
     if (!b.z || b.z.hp <= 0 || dist(b.z, p) > range || g.fps && !holds(g, p, b.z, range)) {
       const other = p.beams[1 - i]?.z;
-      b.z = !g.fps ? nearest(p, g.zombies.filter(z => z !== other), range) : p.view.fire ? sighted(g, p, g.zombies.filter(z => z !== other), range) : null; b.heat = 0;
+      b.z = !g.fps ? (roadblock(g, p) !== other && roadblock(g, p) || nearest(p, g.zombies.filter(z => z !== other), range)) : p.view.fire ? sighted(g, p, g.zombies.filter(z => z !== other), range) : null; b.heat = 0;
     }
     if (!b.z) continue;
     const through = isUltimate(p, 'scanner'), a = angle(p, b.z), len = g.fps ? reach(p, a, range, g.obstacles) : range;
@@ -257,7 +270,7 @@ export function moveBullets(g, dt) {
     b.life -= dt;
     if (g.fps && !(b.out <= 0) && blocked(b.x, b.y, g.obstacles)) { if (b.out === undefined) return false; b.out = 0; b.hits.clear(); } // une baie arrête les tirs ; le rouleau fait demi-tour
     for (const z of g.zombies) {
-      if (z.hp <= 0 || b.hits.has(z.id) || dist(z, b) > ZOMBIES[z.type].r + 11 + (b.size ?? 0)) continue;
+      if (z.hp <= 0 || z.hack || b.hits.has(z.id) || dist(z, b) > ZOMBIES[z.type].r + 11 + (b.size ?? 0)) continue;
       b.hits.add(z.id);
       using(g, ['gun', 'note', 'roll'][b.kind], b.a); g.hit(z, b.dmg, b.owner);
       if (b.boom) blast(g, b.owner, b.x, b.y, b.boom, b.dmg * 0.6, 3);
@@ -304,7 +317,7 @@ const MOVES = {
   },
   [DEVICE.jack](g, d, dt) {
     const vx = Math.cos(d.a) * 430 * dt, vy = Math.sin(d.a) * 430 * dt;
-    d.x += vx; d.y += vy;
+    d.x += vx; d.y += vy; if (g.tw) d.y = Math.min(settle(g.tw.S, d.x, d.y), d.y + 520 * dt);
     for (const z of near(g, d, 40)) {
       if (d.hits.has(z.id)) continue;
       d.hits.add(z.id);
@@ -314,11 +327,12 @@ const MOVES = {
     d.load = d.load.filter(z => z.hp > 0);
     d.load.forEach((z, i) => {
       const side = (i % 5 - 2) * 13, front = 24 + ((i / 5) | 0) * 12;
+      if (g.tw) { z.x = clamp(d.x + Math.cos(d.a) * (front + i * 3), SIDE.l + 15, SIDE.r - 15); z.y = d.y; z.up = null; z.vy = 0; z.stun = g.time + 0.15; return; }
       z.x = clamp(d.x + Math.cos(d.a) * front - Math.sin(d.a) * side, 15, WORLD.w - 15);
       z.y = clamp(d.y + Math.sin(d.a) * front + Math.cos(d.a) * side, 15, WORLD.h - 15);
       z.stun = g.time + 0.15;
     });
-    const wall = d.x < 25 || d.y < 25 || d.x > WORLD.w - 25 || d.y > WORLD.h - 25 || Math.hypot(d.x - g.obstacles.disc?.x, d.y - g.obstacles.disc?.y) > g.obstacles.disc?.r - 25
+    const wall = g.tw && (d.x < SIDE.l + 25 || d.x > SIDE.r - 25) || d.x < 25 || d.y < 25 || d.x > WORLD.w - 25 || d.y > WORLD.h - 25 || Math.hypot(d.x - g.obstacles.disc?.x, d.y - g.obstacles.disc?.y) > g.obstacles.disc?.r - 25
       || g.obstacles.some(f => d.x > f.x - 14 && d.x < f.x + f.w + 14 && d.y > f.y - 14 && d.y < f.y + f.h + 14);
     if (!wall && d.life > dt) return;
     // Contre un mur ou un meuble : écrasement. En fin de course : simple déchargement.

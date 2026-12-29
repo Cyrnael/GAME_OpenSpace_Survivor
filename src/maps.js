@@ -18,6 +18,10 @@ export const ARENA = 3, DISC = { x: 1200, y: 800, r: 752 };
 export const CAVE = 4;
 // La salle des serveurs (servers.js), vue à la première personne (fps).
 export const SERVERS = 5;
+// La tour de bureaux (tour.js), vue de côté (side) : ici, y est la hauteur.
+export const TOUR = 6;
+// La tournée de livraison (road.js) : le plateau du camion, dont les joueurs ne sortent pas, et le camion entier avec sa cabine.
+export const ROUTE = 7, BED = { x: 1000, y: 480, w: 400, h: 640 }, TRUCK = { kind: 'truck', x: 1000, y: 310, w: 400, h: 810 };
 // Câbles électriques en travers des allées : d'un bout à l'autre.
 export const CABLES = [[530, 200, 660, 215], [340, 240, 390, 370], [860, 440, 810, 570], [420, 440, 450, 570], [1440, 300, 1602, 330], [1672, 560, 1828, 520], [1898, 250, 2058, 280], [2128, 330, 2400, 300],
   [334, 1090, 500, 1120], [570, 1330, 726, 1290], [796, 1090, 956, 1060], [0, 1330, 264, 1300], [1520, 1030, 1570, 1160], [2060, 1030, 2010, 1160], [1560, 1230, 1610, 1360], [2100, 1230, 2070, 1360], [1740, 1190, 1870, 1200],
@@ -29,6 +33,8 @@ export const MAPS = [
   { key: 'arene', name: 'Le Bureau hors du temps', saved: 'plus personne ne déclare ses heures', arena: true, harm: 1.75, obstacles: Object.assign([], { disc: DISC }), lanes: [] },
   { key: 'caverne', name: 'La caverne de Gryzzly', saved: "l'hiver peut reprendre", arena: true, harm: 1.75, obstacles: Object.assign(cave(), { disc: DISC }), lanes: [] },
   { key: 'serveurs', name: 'Salle des serveurs', fps: true, obstacles: serverRoom(), lanes: [] },
+  { key: 'tour', name: 'La tour de bureaux', saved: 'la tour est sauvée', side: true, harm: 0.56, tough: 0.78, obstacles: [], lanes: [] },
+  { key: 'tournee', name: 'La tournée de livraison', saved: 'la livraison est arrivée', harm: 0.78, obstacles: Object.assign(cargo(), { hull: BED }), lanes: [] },
 ];
 export const validMap = n => Number.isInteger(n) && n >= 0 && n < MAPS.length ? n : 0;
 
@@ -45,6 +51,9 @@ function office() {
 }
 
 function cave() { return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => ({ kind: 'pillar', x: DISC.x + u * 270 - 48, y: DISC.y + v * 270 - 48, w: 96, h: 96 })); }
+
+// Deux grandes piles de colis au milieu du plateau, et deux petites près de la cabine et du hayon : de quoi se cacher, sans gêner le passage.
+function cargo() { return [['cargo', 1160, 600, 80, 120], ['cargo', 1160, 880, 80, 120], ['boxes', 1040, 560, 40, 80], ['boxes', 1320, 960, 40, 80]].map(([kind, x, y, w, h]) => ({ kind, x, y, w, h })); }
 
 // Quatre quartiers de baies, couchées puis debout, autour d'un pupitre de contrôle. Les climatiseurs sont contre les murs.
 function serverRoom() {

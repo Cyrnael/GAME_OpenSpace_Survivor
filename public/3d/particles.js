@@ -29,7 +29,7 @@ function cloud(scene, hot) {
   return {
     dim, m,
     // x et y en points du jeu, h et r en unités 3D.
-    put(x, h, y, r, color, force = 1, wear = 0, angle = 0, long = 0, seed = (x + y) * 0.0031) { if (k >= MAX || r <= 0 || force <= 0.01) return; C.set(color); a.setXYZW(k, x / U, h, y / U, r); c.setXYZW(k, C.r, C.g, C.b, force); d.setXYZW(k++, wear, angle, long, seed); },
+    put(x, h, y, r, color, force = 1, wear = 0, angle = 0, long = 0, seed = (x + y) * 0.0031) { if (k >= MAX || r <= 0 || force <= 0.01) return; C.set(color); flat ? a.setXYZW(k, x / U, flat.up - y / U + h, flat.z, r) : a.setXYZW(k, x / U, h, y / U, r); c.setXYZW(k, C.r, C.g, C.b, force); d.setXYZW(k++, wear, angle, long, seed); },
     end() { geo.instanceCount = k; m.visible = k > 0; if (k) for (const t of [a, c, d]) { t.clearUpdateRanges(); t.addUpdateRange(0, k * 4); t.needsUpdate = true; } k = 0; },
   };
 }
@@ -40,15 +40,16 @@ function stains(scene) {
     vertexShader: 'attribute vec4 a; varying float f; varying vec2 v; void main() { v = position.xz; f = a.w; gl_Position = projectionMatrix * viewMatrix * vec4(a.x + position.x * a.z, 0.022, a.y + position.z * a.z, 1.0); }',
     fragmentShader: 'varying float f; varying vec2 v; void main() { float r = 1.0 - dot(v, v); if (r < 0.0) discard; gl_FragColor = vec4(0.012, 0.012, 0.035, f * r * r); }' }));
   m.frustumCulled = false; m.renderOrder = 0.5; m.visible = false; scene.add(m); let k = 0;
-  return { put(x, y, r, force) { if (k < n && force > 0.01) a.setXYZW(k++, x / U, y / U, r / U, force); }, end() { geo.instanceCount = k; m.visible = k > 0; if (k) { a.clearUpdateRanges(); a.addUpdateRange(0, k * 4); a.needsUpdate = true; } k = 0; } };
+  return { put(x, y, r, force) { if (!flat && k < n && force > 0.01) a.setXYZW(k++, x / U, y / U, r / U, force); }, end() { geo.instanceCount = k; m.visible = k > 0; if (k) { a.clearUpdateRanges(); a.addUpdateRange(0, k * 4); a.needsUpdate = true; } k = 0; } };
 }
+let flat = null; // vue de côté : hauteur du sol et profondeur
 export function particles(scene) {
   const smoke = cloud(scene, false), hot = cloud(scene, true), stain = stains(scene), kinds = new Map(), hsl = {};
   let scars = [];
   // Ce que devient une bouffée d'après sa couleur : 1 fumée, 2 feu, 0 boule pleine (miel, gelée, étincelles colorées).
   const kind = c => { if (!kinds.has(c)) { C.set(c).getHSL(hsl, T.SRGBColorSpace); const chroma = hsl.s * (1 - Math.abs(2 * hsl.l - 1)); kinds.set(c, chroma < 0.17 && hsl.l > 0.2 ? 1 : hsl.s > 0.6 && hsl.h > 0.02 && hsl.h < 0.125 && hsl.l > 0.48 ? 2 : 0); } return kinds.get(c); };
   return {
-    smoke, hot, stain,
+    smoke, hot, stain, side(o) { flat = o; },
     // Vrai si la bouffée a été prise en charge ici.
     puff(x, h, y, r, c) { if (r < 0.1 || typeof c !== 'string') return r <= 0; const k = kind(c); if (k === 1) smoke.put(x, h, y, r * 1.75, c, 0.62, 0.05); else if (k === 2) hot.put(x, h, y, r * 1.8, c, 0.8, 0.05); return k > 0; },
     // Explosion : boule de feu qui se déchire, fumée qui monte, étincelles en gerbe. t de 0 à 1, k : quantité.

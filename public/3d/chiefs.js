@@ -2,6 +2,9 @@
 import { Kit } from './kit.js';
 import { figure, helmet, vest } from './people.js';
 import { SERVER_CHIEFS } from './chiefs-serveurs.js';
+import { TOWER_CHIEFS } from './tour-props.js';
+import { TRIP_CHIEFS } from './chiefs-livraison.js';
+import { radar } from './chiefs-route.js';
 
 const rig = joints => ({ body: new Kit(), legL: new Kit(), legR: new Kit(), armL: new Kit(), armR: new Kit(), joints: { body: [0, 0, 0], ...joints } });
 // Le bras est tendu devant : dans ce repère, posé sur la main, le haut est vraiment le haut.
@@ -207,4 +210,4 @@ export function reine(fake) {
   return f;
 }
 const MADE = [cariste, preparatrice, inventaire, securite, quai, cuisinier, general, controleur, compresseur, reine];
-export const chief = n => (SERVER_CHIEFS[n] ?? MADE[n - 7])();
+export const chief = n => (SERVER_CHIEFS[n] ?? TOWER_CHIEFS[n] ?? TRIP_CHIEFS[n] ?? (n === 26 ? radar : MADE[n - 7]))();

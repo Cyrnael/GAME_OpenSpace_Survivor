@@ -6,6 +6,7 @@ import { sees } from '../src/servers.js';
 import { THING, DUTY, errand, free } from '../src/fight-kit.js';
 import { TOWER } from '../src/fights-serveurs.js';
 import { nextSign } from './duels-serveurs2d.js';
+import { aids } from './signs2d.js';
 
 const PITCH = 0.7, ABOUT = 0.2, TURN = 2.4, KEYS = { ArrowLeft: -1, ArrowRight: 1 }, TRIGGER = ['Space', 'Enter'];
 
@@ -95,8 +96,8 @@ export function drawFps(o) {
   const list = o.ft?.[7] ?? [], own = o.mine?.() ?? eye, task = o.alive && errand(list, o.ft?.[8], me, own); if (task) arrow(task.x, task.y, '#ff9a50', o.ft[8][0] === DUTY.fix && list.some(e => e[1] === THING.lever) ? 'Relance' : 'Rebranche');
   // Serveur central : le côté du disque ouvert. Climatisation : la baie la plus proche pour s'abriter du souffle.
   const disk = list.find(e => e[1] === THING.disk), gust = list.find(e => e[1] === THING.gust);
-  if (o.alive && disk && Math.abs(Math.atan2(Math.sin(Math.atan2(own.y - disk[3], own.x - disk[2]) - disk[5]), Math.cos(Math.atan2(own.y - disk[3], own.x - disk[2]) - disk[5]))) > TOWER.face) arrow(disk[2] + Math.cos(disk[5]) * 230, disk[3] + Math.sin(disk[5]) * 230, '#25f58a', 'Passe par là');
-  if (o.alive && gust && sees({ x: gust[2], y: gust[3] }, own, obstacles)) { let goal = null; for (let d = 60; d < 560 && !goal; d += 50) for (let i = 0; i < 16 && !goal; i++) { const q = { x: own.x + Math.cos(i * Math.PI / 8) * d, y: own.y + Math.sin(i * Math.PI / 8) * d }; if (free({ obstacles }, q.x, q.y, 20) && !sees({ x: gust[2], y: gust[3] }, q, obstacles)) goal = q; } if (goal) arrow(goal.x, goal.y, '#25f58a', 'À l\'abri ici'); }
+  if (aids.level > 1 && o.alive && disk && Math.abs(Math.atan2(Math.sin(Math.atan2(own.y - disk[3], own.x - disk[2]) - disk[5]), Math.cos(Math.atan2(own.y - disk[3], own.x - disk[2]) - disk[5]))) > TOWER.face) arrow(disk[2] + Math.cos(disk[5]) * 230, disk[3] + Math.sin(disk[5]) * 230, '#25f58a', 'Passe par là');
+  if (aids.level > 1 && o.alive && gust && sees({ x: gust[2], y: gust[3] }, own, obstacles)) { let goal = null; for (let d = 60; d < 560 && !goal; d += 50) for (let i = 0; i < 16 && !goal; i++) { const q = { x: own.x + Math.cos(i * Math.PI / 8) * d, y: own.y + Math.sin(i * Math.PI / 8) * d }; if (free({ obstacles }, q.x, q.y, 20) && !sees({ x: gust[2], y: gust[3] }, q, obstacles)) goal = q; } if (goal) arrow(goal.x, goal.y, '#25f58a', 'À l\'abri ici'); }
   for (const e of list) if ((e[1] === THING.glyph || e[1] === THING.turret || e[1] === THING.popup) && e[6] > 0 && e[6] < 100 && sees(eye, { x: e[2], y: e[3] }, obstacles)) { const s = spot(e[2], e[3], e[1] === THING.turret ? 0.9 : 1.45); if (!s) continue; const R = clamp(s[2] * 0.85, 22, 120), bad = e[1] === THING.glyph && e[7] !== nextSign(list); g.lineWidth = 7 * q; g.strokeStyle = '#0b0f1acc'; g.beginPath(); g.arc(s[0], s[1], R, 0, 7); g.stroke(); g.strokeStyle = bad ? '#ff5a40' : '#ffffff'; g.beginPath(); g.arc(s[0], s[1], R, -Math.PI / 2, -Math.PI / 2 + 6.283 * e[6] / 100); g.stroke(); }
   const chief = !dark && b.z.find(e => e[3] >= FIRST_BOSS && e[5] !== 22 && e[5] !== 8); if (chief && !list.some(e => e[1] === THING.glyph) && ![TIP.virus].includes(o.ft?.[0])) { const s = spot(chief[1], chief[2], 1.5); if (!s || s[0] < 50 || s[0] > W - 50) arrow(chief[1], chief[2], BOSSES[chief[3] - FIRST_BOSS].color); }
   for (const { p, x, y, r } of team) if (!p[4] && p[10] > 0 && p[0] !== me) arrow(x, y, '#ff6b57', `Relève ${r?.name ?? 'ton collègue'}`);

@@ -81,6 +81,10 @@ export function createSound(ctx) {
     event4: [1, (o, t) => { for (let i = 0; i < 3; i++) { tone(o, t + i * 0.4, { f: 660, end: 990, dur: 0.18, g: 0.1, cut: 3000 }); tone(o, t + 0.2 + i * 0.4, { f: 990, end: 660, dur: 0.18, g: 0.1, cut: 3000 }); } }],
     // Transpalette de l'entrepôt : klaxon, moteur, choc, marche arrière
     horn: [1, (o, t) => { for (const d of [0, 0.28]) for (const f of [392, 494]) tone(o, t + d, { type: 'square', f, dur: 0.2, g: 0.09, cut: 1800 }); }],
+    // Tournée : pneus, flash du radar, Klaxon de 38 tonnes
+    tyres: [0.8, (o, t) => { noise(o, t, { f: 1500, end: 1050, q: 9, dur: 0.8, g: 0.3, attack: 0.1 }); tone(o, t, { type: 'sawtooth', f: 880, end: 720, dur: 0.7, g: 0.04, cut: 2200, attack: 0.1 }); }],
+    camera: [0.5, (o, t) => { noise(o, t, { kind: 'highpass', f: 4500, dur: 0.06, g: 0.3 }); noise(o, t + 0.1, { kind: 'highpass', f: 3800, dur: 0.08, g: 0.24 }); tone(o, t + 0.12, { type: 'sine', f: 2400, end: 5200, dur: 0.9, g: 0.05, attack: 0.1 }); }],
+    bighorn: [0.8, (o, t) => { for (const f of [147, 185, 220]) tone(o, t, { type: 'sawtooth', f, end: f * 0.985, dur: 0.75, g: 0.13, cut: 1500, attack: 0.03 }); noise(o, t, { kind: 'lowpass', f: 500, dur: 0.6, g: 0.14 }); }],
     truck: [1, (o, t) => { tone(o, t, { type: 'sawtooth', f: 70, end: 170, dur: 2.4, g: 0.16, cut: 700 }); noise(o, t, { f: 500, end: 900, q: 1, dur: 2.2, g: 0.08 }); }],
     crash: [0.5, (o, t) => { noise(o, t, { kind: 'lowpass', f: 900, dur: 0.45, g: 0.5 }); tone(o, t, { type: 'sine', f: 110, end: 38, dur: 0.4, g: 0.45 }); noise(o, t + 0.05, { f: 2600, q: 2, dur: 0.25, g: 0.15 }); }],
     wheels: [1, (o, t) => { noise(o, t, { f: 260, end: 700, q: 2, dur: 2, g: 0.2 }); for (let i = 0; i < 5; i++) tone(o, t + i * 0.32, { type: 'sine', f: 1500 + i % 2 * 300, end: 1900, dur: 0.12, g: 0.04 }); }],
@@ -93,6 +97,11 @@ export function createSound(ctx) {
     coin: [0.5, (o, t) => { for (const [d, f] of [[0, 430], [0.02, 646]]) tone(o, t + d, { type: 'sawtooth', f, end: f * 0.55, dur: 0.5, g: 0.17, cut: 1700 }); noise(o, t, { f: 900, q: 2, dur: 0.3, g: 0.12 }); }],
     dice: [0.2, (o, t) => { for (let i = 0; i < 6; i++) noise(o, t + i * i * 0.028, { f: 2300 + i % 3 * 500, q: 6, dur: 0.05, g: 0.3 }); }],
     // Chambre froide
+    // Musique d'ascenseur, la même qui ralentit et se dérègle, puis la clochette de l'arrivée.
+    lounge: [1, (o, t) => { [72, 0, 76, 79, 0, 76, 74, 0, 71, 0, 74, 77, 0, 74, 72, 0].forEach((n, i) => { if (n) tone(o, t + i * 0.21, { f: NOTE(n), dur: 0.4, g: 0.1, type: 'triangle' }); if (i % 4 === 0) for (const c of i < 8 ? [48, 55, 64] : [47, 55, 62]) tone(o, t + i * 0.21, { f: NOTE(c), dur: 0.5, g: 0.06, type: 'sine' }); if (i % 2) noise(o, t + i * 0.21, { kind: 'highpass', f: 6500, dur: 0.04, g: 0.03 }); }); }],
+    loungeSlow: [1, (o, t) => { let at = t; [72, 76, 79, 76, 74, 71].forEach((n, i) => { const f = NOTE(n) * 0.93 ** i; tone(o, at, { f, end: f * 0.86, dur: 0.45 + i * 0.12, g: 0.12, type: 'triangle' }); at += 0.22 * 1.28 ** i; }); }],
+    ding: [0.3, (o, t) => { for (const [d, n] of [[0, 88], [0.22, 84]]) tone(o, t + d, { type: 'sine', f: NOTE(n), dur: 0.7, g: 0.2 }); }],
+    button: [0.04, (o, t, n = 0) => { tone(o, t, { type: 'square', f: 900 + n * 70, dur: 0.05, g: 0.06 }); noise(o, t, { f: 2400, dur: 0.03, g: 0.1 }); }],
     powerdown: [1, (o, t) => tone(o, t, { type: 'square', f: 620, end: 90, dur: 0.6, g: 0.1, cut: 2000 })],
     stick: [0.2, (o, t) => { noise(o, t, { f: 700, end: 2600, q: 2, dur: 0.16, g: 0.24 }); tone(o, t, { type: 'sine', f: 220, end: 420, dur: 0.14, g: 0.16 }); }],
     portal: [0.5, (o, t) => { for (let i = 0; i < 3; i++) tone(o, t + i * 0.16, { type: 'square', f: 1760, dur: 0.1, g: 0.08, cut: 4200 }); }],

@@ -1,14 +1,18 @@
 // Mise en scène des combats de l'entrepôt et de la chambre froide : ce qui est posé au sol, et ce que fait le boss.
+import { glare } from './chiefs-route.js';
 import * as T from 'three';
 import { THING, DUTY, HELD } from '../../src/fight-kit.js';
 import { PARCELS } from '../../src/fights-depot.js';
-import { BOSSES } from '../../src/bosses.js';
+import { BOSSES, RADAR } from '../../src/bosses.js';
 import { MASTER } from '../../src/fights-arene.js';
 import { serverStage } from './duels-serveurs.js';
+import { officeStage, isOffice } from './duels-tour.js';
+import { tripStage, tripMood } from './chiefs-livraison.js';
 
 const COLD_ONES = 12; // à partir de ce numéro, les boss de la chambre froide
-export function duelStage({ item, mark, beam, puff, light, flake, chevron, signs, U }) {
-  const servers = serverStage({ item, mark, beam, puff, light, flake, chevron, U });
+export function duelStage({ item, mark, beam, puff, light, flake, chevron, signs, depth, U }) {
+  const office = officeStage({ item, mark, beam, puff, light, chevron, depth, U });
+  const servers = serverStage({ item, mark, beam, puff, light, flake, chevron, U }), trip = tripStage({ item, mark, beam, puff, light, chevron, U }), tripLook = tripMood({ mark, puff, light, U });
   const col = new T.Color(), cone = new Map(), wedge = half => { const key = Math.round(half * 100); if (!cone.has(key)) cone.set(key, new T.CircleGeometry(1, 24, -half, half * 2).rotateX(-Math.PI / 2)); return cone.get(key); };
   // Aiguilles du cadran : renvoie leur angle et leur hauteur, pour le décor.
   const hand = { a: -0.6, up: 0 };
@@ -19,7 +23,10 @@ export function duelStage({ item, mark, beam, puff, light, flake, chevron, signs
   // boss : sa position affichée, pour que ce qui part de lui le suive sans trembler.
   function things(list, boss, now, eye) {
     for (const [id, kind, x0, y0, r, a, k, c] of list) {
+      if (isOffice(kind)) { office.thing([id, kind, x0, y0, r, a, k, c], boss, now); continue; }
       const own = !id && boss, x = own ? boss.x : x0, y = own ? boss.y : y0, X = x / U, Z = y / U;
+      if (kind === THING.glare) { glare({ mark, beam, light }, x, y, k, now); continue; }
+      if (kind >= THING.trap && kind <= THING.trailer && trip([id, kind, x0, y0, r, a, k, c], x, y, now)) continue;
       if (signs.thing([id, kind, x0, y0, r, a, k, c], x, y, now, hand)) continue;
       if (servers.thing([id, kind, x0, y0, r, a, k, c], x, y, now, eye)) continue;
       if (kind === THING.lane) signs.lane(x, y, a, r, k, now);
@@ -49,6 +56,7 @@ export function duelStage({ item, mark, beam, puff, light, flake, chevron, signs
   function person(p, x, y, now) {
     if (p[13] === HELD.eaten) return true;
     if (p[13] === HELD.cuffed) { for (const h of [0.45, 0.95]) item('tape').at(x / U, h, y / U, 0, now / 900 * (h > 0.6 ? 1 : -1), 0, 1); mark('thick', x, y, 34, '#ffd21f', 0.9, 0.05); }
+    if (p[13] === HELD.stun) for (let j = 0; j < 4; j++) { const a = now / 280 + j * 1.571; item('star').at((x + Math.cos(a) * 20) / U, 2.5 + Math.sin(a * 2) * 0.08, (y + Math.sin(a) * 20) / U, 0, now / 200, 0, 0.7); }
     if (p[13] === HELD.frozen) { mark('disc', x, y, 40, '#7fb4ff', 0.55, 0.05); mark('ring', x, y, 40, '#ffffff', 0.9, 0.055); }
     return false;
   }
@@ -63,9 +71,12 @@ export function duelStage({ item, mark, beam, puff, light, flake, chevron, signs
     if (state === 18) { light(0, x, y, '#8fb4ff', 45); for (let j = 0; j < 12; j++) { const q = j * Math.PI / 6 - Math.PI / 2, d = r * 1.9, h = j % 3 ? 0.35 : 0.7; beam(x + Math.cos(q) * d, 0.12, y + Math.sin(q) * d, x + Math.cos(q) * (d + h * U * 0.6), 0.12, y + Math.sin(q) * (d + h * U * 0.6), 0.09, '#6f9bff', '#ffffff'); } mark('ring', x, y, r * 1.8, '#bcd2ff', 1, 0.05); }
     if (state === 19) for (let j = 0; j < 5; j++) { const f = 1 - (now / 1100 + j / 5) % 1; mark('dash', x, y, r + f * 200, '#ffcf6a', 0.8 * (1 - f), 0.05, -now / 500 * (1 + j * 0.1)); light(0, x, y, '#ffb347', 40); }
     if (state === 15) { light(0, x, y, '#ffd21f', 30); for (let j = 0; j < 3; j++) { const f = (now / 900 + j / 3) % 1; mark('ring', x, y, r + f * 170, '#ffe98a', 0.9 * (1 - f), 0.05); } }
+    if (n === RADAR) { if (state === 26) { mark('ring', x, y, 130 + 20 * Math.sin(now / 60), '#ff3b30', 1, 0.05); light(0, x, y, '#ff3b30', 45); } else if (now % 900 < 120) light(1, x, y, '#dff0ff', 20); return; }
+    if (n >= 32) return tripLook(n, x, y, state, size, r, now);
+    if (n > RADAR) return office.mood(n, x, y, state, size, yaw, now);
     if (n > 18) return servers.mood(n, x, y, state, size, r, melt, now);
     if (melt > 0.05) { mark('disc', x, y, r * (0.8 + melt), '#6fc8ff', 0.45 * melt, 0.035); for (let j = 0; j < 14 * melt; j++) { const f = (now / 600 + j * 0.37) % 1; flake(x + Math.cos(j * 2.4) * r * 0.7, size * 1.6 * (1 - f), y + Math.sin(j * 2.4) * r * 0.6, 0.09, '#8fdcff'); } }
     if (n === 16 && state !== 8) for (let j = 0; j < 4; j++) { const f = (now / 800 + j / 4) % 1; item('star').at((x + Math.cos(j * 1.57 + now / 900) * r * 0.55) / U, size * (1.95 + 0.25 * f), (y + Math.sin(j * 1.57 + now / 900) * r * 0.4) / U, 0, now / 200, 0, 0.55 * Math.sin(f * Math.PI)); } // l'or de la vraie couronne scintille
   }
-  return { things, person, duties, mood, hands, stare: servers.stare };
+  return { things, person, duties, mood, hands, stare: servers.stare, passing: office.fx };
 }
