@@ -4,6 +4,7 @@ import { WORLD } from '../src/shared.js';
 import { DISC } from '../src/maps.js';
 import { THING } from '../src/fight-kit.js';
 import { POWERS } from '../src/fights-arene.js';
+import { sign2d, loud } from './signs2d.js';
 import { SCREEN, SOCKET, THRONE } from '../src/story-arene.js';
 
 const FONT = '"Segoe UI",system-ui,sans-serif', TAU = Math.PI * 2, GOLD = '#e2ab3c', INK = '#1d1740', ROMAN = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
@@ -41,9 +42,10 @@ export function hourglass2d(g, x, y, hp, now) {
 }
 export const dart2d = (g, x, y, a) => { g.save(); g.translate(x, y); g.rotate(a); g.translate(-14, 0); needle(g, 34, 6, '#ffcf5a'); g.restore(); };
 export function arena2d(g, list, now) {
-  for (const [, kind, x, y, r, a, k, c] of list) {
-    if (kind === THING.hands) for (const [turn, len, w] of [[Math.PI, POWERS.hands.hour, 20], [0, r, 15]]) { g.save(); g.translate(x, y); g.rotate(a + turn); if (k) { g.globalAlpha = k >= 100 ? 0.5 : 0.25 + 0.2 * Math.sin(now / 90); box(g, 0, -26, len, 52, 12, '#ff3a20'); g.globalAlpha = 1; } needle(g, len, w, k >= 100 ? '#ffb070' : '#ffe2a0'); g.restore(); }
-    else if (kind === THING.tile) { const wait = k > 0; disc(g, x, y, r, '#fff0a0aa'); disc(g, x, y, r * (wait ? k / 100 : 1), '#ffd23fbb'); ring(g, x, y, r, '#fff', 6); ring(g, x, y, r * 1.18, '#ffcf3a', 4, [16, 10], -now / 40); }
+  if (loud(list)) disc(g, DISC.x, DISC.y, DISC.r + 8, '#0a0620a8');
+  for (const e of list) {
+    const [, kind, x, y, r, a, k, c] = e; if (sign2d(g, e, now)) continue;
+    if (kind === THING.hands) for (const [turn, len, w] of [[Math.PI, POWERS.hands.hour, 20], [0, r, 15]]) { g.save(); g.translate(x, y); g.rotate(a + turn); needle(g, len, w, k >= 100 ? '#ffb070' : '#ffe2a0'); g.restore(); }
     else if (kind === THING.portal) { const f = k / 100, hue = c === 1 ? '#7ed957' : c === 2 ? '#b06cf0' : HUES[a % 3]; disc(g, x, y + 8, r * f, hue + '44'); gate2d(g, x, y - 14, r * 0.95 * f, hue, now); }
   }
 }

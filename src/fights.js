@@ -4,16 +4,17 @@ import { PLAYER, WORLD, ZOMBIES, BONE, COPY, GUARD, GHOST, FIRST_BOSS, clamp } f
 import { RARE, YETI, RARES } from './bosses.js';
 import { YETI_ATTACKS, yetiActs, yetiSoak, stepYeti, yetiView } from './yeti.js';
 import { safeArea, inFire } from './events.js';
-import { alone, count, spread, near, clear, thingView } from './fight-kit.js';
+import { alone, count, spread, near, clear, lane, thingView, THING } from './fight-kit.js';
 import { DEPOT } from './fights-depot.js';
 import { FROID } from './fights-froid.js';
 import { ARENE } from './fights-arene.js';
 import { CAVERNE } from './fights-caverne.js';
+import { SERVEURS } from './fights-serveurs.js';
 import { TIP } from './tips.js';
-export { TIP, TIPS } from './tips.js';
+export { TIP, TIPS, ORDERS, HINTS, SOON_NAMES } from './tips.js';
 
 // Les boss de l'entrepôt et de la chambre froide : chacun a son combat, dans fights-depot.js et fights-froid.js. Les arènes : fights-arene.js et fights-caverne.js.
-export const FIGHTS = { ...DEPOT, ...FROID, ...ARENE, ...CAVERNE };
+export const FIGHTS = { ...DEPOT, ...FROID, ...ARENE, ...CAVERNE, ...SERVEURS };
 const HURT = 2; // dégâts multipliés quand un boss est assommé
 
 export const MEETING = { r: 215, loss: 0.4, time: n => alone(n, 7, 5.5) };
@@ -144,7 +145,7 @@ export function nextAttack(g, z) {
 }
 
 // Dégâts réellement reçus : bouclier, sommeil, et paliers du dernier boss, qui ne change pas de phase deux fois d'un coup.
-export function soak(g, z, loss) {
+export function soak(g, z, loss, p) {
   if (z.type === COPY) { // toucher une copie la fait exploser
     if (g.time > z.ready) { z.hp = 0; g.zones.push({ id: g.nextId++, x: z.x, y: z.y, r: HOLO.blast, left: HOLO.fuse, dmg: HOLO.dmg }); }
     return 0;
@@ -152,7 +153,7 @@ export function soak(g, z, loss) {
   const f = g.fight;
   if (!f || z !== g.boss) return loss;
   const own = FIGHTS[f.n]; if (own && f.daze > 0) loss *= HURT;
-  if (own) return f.holo > 0 && !(g.time > z.ready) ? 0 : own.soak?.(f, loss) ?? loss;
+  if (own) return f.holo > 0 && !(g.time > z.ready) ? 0 : own.soak?.(f, loss, g, z, p) ?? loss;
   if (f.n === 3) return f.holo > 0 && !(g.time > z.ready) ? 0 : loss * (f.nap > 0 ? NAP.harm : 1);
   if (f.n === YETI) return yetiSoak(f, loss);
   if (f.n !== 4) return loss;
@@ -248,12 +249,26 @@ function lastFight(g, f, b, alive, dt) {
   }
 }
 
+// Le prochain grand pouvoir d'un boss d'arène, et dans combien de secondes.
+function soon(g, own, b) {
+  const f = g.fight, list = ZOMBIES[b.type].phases[f.phase - 1]; let wait = Math.max(0, b.next);
+  if (f.rewind || f.sleep) return 0;
+  for (let i = 0; i < list.length; i++) { const [name, delay] = list[(b.step + i) % list.length]; if (own.big[name]) return [own.big[name], Math.ceil(wait)]; wait += delay / (b.quick ?? 1); }
+  return 0;
+}
+
 // Ce que les joueurs doivent savoir : consigne, secondes restantes, réunion, zone qui se referme.
 export function fightView(g) {
+  const v = viewOf(g), b = g.boss; if (!v || !(b.warn > 0)) return v;
+  // Toute charge montre sa bande rouge, même celle d'un boss qui n'a pas la sienne.
+  if (!v[7]?.some(q => q[1] === THING.lane)) { (v[7] ||= []).push(thingView(lane(b, g.fight.n === YETI ? 730 : 430, ZOMBIES[b.type].r))); v[0] ||= TIP.dash; }
+  return v;
+}
+function viewOf(g) {
   const f = g.fight, b = g.boss; if (!f || !b) return undefined;
   const m = f.meeting, a = f.area, r = Math.round;
   const hours = f.hours ? [r(f.hours.left / f.hours.total * 1000) / 1000, f.hours.boxes.map(q => [r(q.x), r(q.y)]), [...f.hours.who], (f.hours.set ?? 0) * 4] : 0; // le dernier : première tâche de la série
-  const own = FIGHTS[f.n]; if (own) return [f.daze > 0 ? f.n === 15 ? TIP.hot : TIP.dazed : own.tip?.(f, b) ?? 0, Math.max(0, Math.ceil(own.left?.(f) ?? 0)), 0, 0, 0, hours, [r(((own.scale?.(f) ?? 1) - 1) * 100), 0, r((own.melt?.(f) ?? 0) * 100)], (own.things?.(g, f, b) ?? []).map(thingView), own.duty?.(f, g) || 0];
+  const own = FIGHTS[f.n]; if (own) return [f.daze > 0 ? f.n === 15 ? TIP.hot : TIP.dazed : own.tip?.(f, b) ?? 0, Math.max(0, Math.ceil(own.left?.(f) ?? 0)), 0, 0, 0, hours, [r(((own.scale?.(f) ?? 1) - 1) * 100), 0, r((own.melt?.(f) ?? 0) * 100)], (own.things?.(g, f, b) ?? []).map(thingView), own.duty?.(f, g) || 0, own.big ? soon(g, own, b) : 0];
   const bones = f.n === 2 && count(g, BONE);
   const tip = f.n === YETI ? (f.wind ? TIP.wind : f.daze > 0 ? TIP.dazed : b.warn > 0 || b.dash > 0 ? TIP.slide : f.melt > 0.25 ? TIP.melt : TIP.tags) : f.hours ? TIP.hours : f.angry > 0 ? TIP.angry : f.away ? TIP.friday : m ? TIP.meeting : f.n === 2 && b.chew > 0 ? TIP.chew : bones ? TIP.bones : f.holo > 0 ? TIP.holo : f.nap > 0 ? TIP.nap : f.n === 4 ? (f.phase === 1 ? (b.shield ? TIP.shield : 0) : f.phase === 2 ? TIP.ghosts : TIP.area) : 0;
   return [tip, Math.max(0, Math.ceil(m?.left ?? f.hours?.left ?? (tip === TIP.nap ? f.nap : f.away ? WEEK.off - f.clock : 0))), m ? [r(m.x), r(m.y), MEETING.r, r(m.left / m.total * 1000) / 1000] : 0, a ? [r(a.x), r(a.y), a.r, r(a.k * 10000) / 10000] : 0, f.n === 3 ? [f.away ? 4 : Math.min(3, (f.clock / WEEK.day) | 0), f.week, f.away ? 1 : 0, r(f.away?.x ?? 0), r(f.away?.y ?? 0)] : 0,

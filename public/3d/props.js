@@ -1,4 +1,5 @@
 // Objets posés ou lancés pendant la partie : armes, projectiles, bonus et événements.
+import { SERVER_PROPS } from './duels-serveurs.js';
 import { Kit } from './kit.js';
 import { mug, COLD_TAG } from './people.js';
 import { word, bars, fish, expired } from './chiefs.js';
@@ -22,7 +23,7 @@ function heater(k, on) {
   if (!on) k.box(0.2, 0.14, 0.14, '#20262b', -1.1, 0.08, 0.6).box(0.03, 0.03, 0.14, '#c3ccd1', -1.05, 0.08, 0.72).box(0.03, 0.03, 0.14, '#c3ccd1', -1.15, 0.08, 0.72);
 }
 export const PROPS = {
-  ...DEN,
+  ...DEN, ...SERVER_PROPS,
   // --- Combats de boss de l'entrepôt et de la chambre froide
   order: k => k.box(0.95, 0.68, 0.8, '#ffffff', 0, 0.34, 0).box(0.14, 0.69, 0.81, '#d8d2c4', 0, 0.34, 0).box(0.3, 0.22, 0.03, '#f7f7f7', 0.27, 0.32, 0.4),
   panel: k => { k.soft(1.7, 1.15, 0.1, '#ffffff', 0, 0, 0, 0.04); bars(k, 0, 0.06, 0.065, 1.3, 0.72); bars(k, 0, 0.06, -0.065, 1.3, 0.72, [0, Math.PI, 0]); },

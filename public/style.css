@@ -45,7 +45,16 @@ ul{list-style:none;margin:0;padding:0}
 @media(prefers-reduced-motion:reduce){#cards button{transition:none}}
 #boss{position:absolute;top:70px;left:50%;transform:translateX(-50%);width:min(520px,60vw);text-align:center;font-weight:700}
 #boss .bar{height:12px;border-radius:6px;margin-top:4px}
-#boss-tip{display:inline-block;margin-top:8px;padding:6px 16px;border-radius:10px;background:#161b2ce6;color:#ffe14d;font-size:17px}#boss-tip[hidden],#boss-week[hidden]{display:none}
+/* La consigne : l'ordre en grand, sa couleur dit quoi faire (rouge fuir, vert y aller, bleu se répartir, jaune frapper) */
+#boss-tip{--c:#cfd8e6;--t:#10131d;position:relative;left:50%;transform:translateX(-50%);width:max-content;max-width:min(860px,94vw);margin-top:9px;padding:7px 14px 7px 7px;display:grid;grid-template-columns:auto auto auto;align-items:center;column-gap:12px;text-align:left;border-radius:14px;background:#10131df2;border:3px solid var(--c);color:#fff;box-shadow:0 4px 18px #0008}
+#boss-tip.danger{--c:#ff2a44;--t:#fff}#boss-tip.go{--c:#25f58a}#boss-tip.team{--c:#4aa8ff}#boss-tip.hit{--c:#ffd23f}
+#boss-tip svg{grid-row:1/3;width:50px;height:50px;padding:9px;border-radius:9px;background:var(--c);fill:var(--t)}#boss-tip svg .in{fill:var(--c)}
+#boss-tip b{font-size:26px;line-height:1.05;font-weight:800;letter-spacing:.01em;color:var(--c)}#boss-tip.danger b{color:#ff6b7c}#boss-tip span{grid-column:2;font-size:16px;line-height:1.25;font-weight:600}
+#boss-tip i{grid-column:3;grid-row:1/3;min-width:1.2em;font-style:normal;font-size:38px;line-height:1;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}#boss-tip i:empty{display:none}#boss-tip.last i{color:#ff6b7c}
+#boss-tip em{text-shadow:none;position:absolute;right:12px;top:-15px;display:none;padding:2px 10px;border-radius:99px;background:#25f58a;color:#06301b;font-style:normal;font-size:15px;font-weight:800}#boss-tip.ok em{display:block}
+#boss-tip.info{padding:5px 14px 5px 5px;border-width:2px;border-color:#cfd8e666}#boss-tip.info svg{width:32px;height:32px;padding:6px}#boss-tip.info b{font-size:13px}#boss-tip.info span{font-size:15px}
+#boss-tip.new{animation:order .38s cubic-bezier(.2,1.6,.4,1)}@keyframes order{from{transform:translateX(-50%) scale(1.3);opacity:.2}}@media(prefers-reduced-motion:reduce){#boss-tip.new{animation:none}}
+#boss-soon{display:inline-block;margin-top:7px;padding:3px 12px;border-radius:99px;background:#10131dcc;font-size:14px;font-weight:600;color:#dfe8f2}#boss-tip[hidden],#boss-week[hidden],#boss-soon[hidden]{display:none}
 #boss-week{display:flex;justify-content:center;gap:4px;margin-top:8px;font-size:14px}#boss-week span{padding:3px 11px;border-radius:7px;background:#161b2ccc;color:#dfe8f2}#boss-week .past{opacity:.55;text-decoration:line-through}#boss-week .today{background:#fff;color:#161b2c}#boss-week .today:last-child{background:#ff8a3c;color:#161b2c}#boss-week .week{background:none;text-shadow:0 1px 3px #000c}
 /* Phrase d'un boss : bandeau rouge à son arrivée, vert quand il est battu */
 #intro{position:absolute;left:0;right:0;top:64px;padding:16px 24px 20px;display:grid;gap:8px;justify-items:center;text-align:center;color:#fff;background:#a80f26f0;border-block:6px solid;box-shadow:0 0 60px #0009;animation:shout .45s cubic-bezier(.2,1.5,.4,1)}
@@ -55,7 +64,7 @@ ul{list-style:none;margin:0;padding:0}
 @keyframes shout{from{transform:scale(1.25);opacity:0}}@media(prefers-reduced-motion:reduce){#intro{animation:none}}
 @media(max-width:760px){#intro{padding:12px 14px 14px}}@media(max-height:480px){#intro{top:54px;padding:6px 14px 8px;gap:2px}}
 :is(#boss,#event,#news){margin-top:var(--shout,0)}#hud.speech #boss-name{display:none}#hud.farewell:not(:has(#event:not([hidden]))) #news{margin-top:calc(var(--shout) - 56px)} /* sous le bandeau tant que le boss parle ; son nom y est déjà */
-@media(max-width:600px){#boss{top:150px;width:calc(100vw - 28px);font-size:14px}#gear{bottom:auto;top:200px}}
+@media(max-width:600px){#boss-tip svg{width:36px;height:36px;padding:7px}#boss-tip b{font-size:18px}#boss-tip span,#boss-tip.info span{font-size:13px}#boss{top:150px;width:calc(100vw - 28px);font-size:14px}#gear{bottom:auto;top:200px}}
 #lives{position:absolute;top:12px;right:16px;font-weight:700;color:#ff8f9d}
 #news{position:absolute;top:128px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:9px 18px;white-space:pre-line;text-align:center;font-weight:700;background:#20262be6;border-radius:6px}
 #gear .full{color:#ffe08a;box-shadow:inset 0 0 0 2px #d9a520}
@@ -277,7 +286,7 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 #top li span{display:block;font-size:14px;color:#5c6167}#top li strong{display:block;font-size:17px;line-height:1.25;overflow-wrap:anywhere}#top .more{text-align:right}#top .won .more strong{color:#14633a}
 #top .place{font-size:24px;font-weight:900;text-align:center;color:#8f8c7e}#top li:first-child .place{color:#b07a00}#top .none{padding:26px 6px;font-size:16px;color:#23292e;text-align:center;border-block:1px solid #d6d2c2}
 @media(max-width:600px){#top{padding:16px 14px}#top-pick button{padding:7px 10px;font-size:14px}#top li{grid-template-columns:28px 1fr}#top .more{grid-column:2;text-align:left}}
-@media(max-height:480px){#boss{top:48px;font-size:13px;width:min(520px,56vw)}#boss .bar{height:7px;margin-top:1px}#boss-tip{font-size:13px;margin-top:4px;padding:3px 12px}#level{display:none}}
+@media(max-height:480px){#boss{top:48px;font-size:13px;width:min(520px,56vw)}#boss .bar{height:7px;margin-top:1px}#boss-tip{margin-top:4px;padding:3px 8px 3px 4px}#boss-tip svg{width:32px;height:32px;padding:6px}#boss-tip b{font-size:16px}#boss-tip span,#boss-tip.info span{font-size:12px}#boss-tip i{font-size:24px}#boss-soon{display:none}#level{display:none}}
 /* Arène : carte fermée, et choix du style au début du combat. */
 #maps .locked{cursor:not-allowed;background:#eceade;color:#5c6167}#maps .locked canvas{filter:grayscale(1) brightness(.45)}
 #maps .locked::after{content:"";position:absolute;left:calc(50% - 13px);top:calc(50% - 28px);width:26px;height:20px;border-radius:4px;background:#ffd54f;box-shadow:0 -9px 0 -4px #ffd54f}
@@ -312,3 +321,27 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 @media(min-width:1840px) and (min-height:1010px){#panel.home.talk{padding-inline:calc(50vw - 897px)}.talk :is(h1,#lobby){zoom:1.3}}
 @media(max-width:1259px){#chat{margin:0;border-radius:0;border-top:1px solid #d6d2c2}#chat-log{flex:none;height:110px}}
 @media(max-width:860px){#chat{margin:14px 0;padding:12px 14px 14px;border-radius:12px;border:0}}
+#lock{position:fixed;left:50%;top:62%;transform:translateX(-50%);padding:8px 16px;border-radius:6px;background:#0b0f1ad9;color:#fff;font-weight:700;pointer-events:none}
+#mouse-box{display:block;margin:14px 0 4px;font-size:15px;font-weight:600}#mouse-box input{display:block;width:100%;margin-top:4px}
+#gear .stuck{color:#ffb4a8;background:#5a1f1ad9;text-decoration:line-through}#gear .stuck .icon{filter:grayscale(1)}
+#maps{grid-template-columns:repeat(6,1fr)}@media(max-width:700px){#maps{grid-template-columns:repeat(2,1fr)}}
+/* Jeu de tir : vie, armes, éliminations */
+#life,#guns,#feed{position:absolute;margin:0}
+#life{left:18px;bottom:18px;display:grid;grid-template-columns:30px auto 190px;align-items:center;gap:10px;padding:8px 16px 8px 12px;border-radius:8px;background:#0b1424d0}
+#life svg{width:28px;height:28px;fill:#5fe08f}#life b{min-width:1.9em;font-size:40px;line-height:1;font-variant-numeric:tabular-nums;text-align:right}
+.gauge{position:relative;height:16px;border-radius:4px;background:#000a;overflow:hidden}.gauge i{position:absolute;inset:0 auto 0 0}#life-lag{background:#fff}#life-now{background:#5fe08f}
+#life.mid svg{fill:#ffc84a}#life.mid #life-now{background:#ffc84a}#life.low svg{fill:#ff5a4a}#life.low #life-now{background:#ff5a4a}#life.low b{color:#ff9a8c}
+#guns{left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:7px}
+#guns li{position:relative;width:56px;height:62px;padding:5px 7px 0;border-radius:7px;background:#ece9dce6;overflow:hidden}#guns .icon{width:42px;height:42px}
+#guns .empty{background:#0b142480;box-shadow:inset 0 0 0 2px #ffffff30}#guns .top{box-shadow:0 0 0 3px #ffc84a}
+#guns .veil{position:absolute;left:0;right:0;bottom:0;background:#0b142480}
+.lv{position:absolute;left:6px;right:6px;bottom:4px;display:flex;gap:2px}.lv b{flex:1;height:5px;border-radius:1px;background:#0b142455}.lv .on{background:#1f7a4a}#guns .top .on{background:#c98a00}
+#guns .stuck{background:#ff9a8c}#guns .stuck .icon{filter:grayscale(1)}
+.said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#feed{right:18px;top:250px;display:grid;gap:4px;justify-items:end;font-size:14px;font-weight:600}
+#feed li{display:flex;align-items:center;gap:7px;padding:3px 9px;border-radius:5px;background:#0b1424c0}#feed .icon{width:22px;height:22px;padding:2px;border-radius:4px;background:#ece9dc}
+#foes{position:absolute;top:62px;left:50%;transform:translateX(-50%);font-size:14px;font-weight:600;white-space:nowrap;color:#ffd0c8}
+#hud.fps #gear{bottom:92px;left:18px}
+#low{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 150px 40px #d0141499;animation:low 1s ease-in-out infinite alternate}@keyframes low{from{opacity:.45}}@media(prefers-reduced-motion:reduce){#low{animation:none}}
+@media(max-width:1000px){#life{grid-template-columns:22px auto 84px;padding:6px 10px}#life b{font-size:28px}#life svg{width:20px;height:20px}#guns{bottom:78px}#hud.fps #gear{bottom:150px;top:auto}}
+@media(max-width:600px),(max-height:480px){#guns li{width:42px;height:48px;padding:4px 5px 0}#guns .icon{width:32px;height:32px}#feed{display:none}#foes{display:none}}

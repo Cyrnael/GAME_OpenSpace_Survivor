@@ -44,7 +44,7 @@ test('une partie finit toujours, seul ou à plusieurs', () => {
 
 test('les zombies contournent les meubles et atteignent un joueur', () => {
   for (const [m, { obstacles }] of MAPS.entries()) for (const f of obstacles) {
-    if (f.y + f.h > 1560) continue; // mur collé au bord : rien derrière
+    if (f.y + f.h > 1560 || f.y === 0) continue; // collé au bord : rien derrière
     const g = new Game(rng(3), m); const p = g.addPlayer(1, 'A', 0); g.start();
     Object.assign(p, { x: f.x + f.w / 2, y: f.y + f.h + PLAYER.r + 1 }); p.up.fill(0);
     g.toSpawn = 0; g.waveLeft = 1e9;
@@ -150,7 +150,7 @@ test('les deux cartes : tout le sol est accessible, même pour le plus gros boss
   for (const [m, { obstacles }] of MAPS.entries()) {
     // Remplissage depuis le centre avec le rayon du plus gros boss, sur une grille de 20.
     const R = Math.max(...[...ORDER[m], RARES[m]].map(n => BOSSES[n].r)), free = (x, y) => x >= R && y >= R && x <= 2400 - R && y <= 1600 - R && !obstacles.some(f => Math.hypot(x - Math.max(f.x, Math.min(x, f.x + f.w)), y - Math.max(f.y, Math.min(y, f.y + f.h))) < R);
-    const seen = new Set(), queue = [[1200, 620 + 20 * m]]; let all = 0;
+    const seen = new Set(), queue = [[1200, m === 5 ? 680 : 620 + 20 * m]]; let all = 0;
     for (let x = 0; x <= 2400; x += 20) for (let y = 0; y <= 1600; y += 20) if (free(x, y)) all++;
     while (queue.length) { const [x, y] = queue.pop(), k = x + ',' + y; if (seen.has(k) || !free(x, y)) continue; seen.add(k); queue.push([x + 20, y], [x - 20, y], [x, y + 20], [x, y - 20]); }
     expect([m, seen.size]).toEqual([m, all]);
@@ -421,7 +421,7 @@ test('connexions réelles : 8 joueurs, le 9e est refusé, les messages invalides
 
 test('chaque carte a son introduction, jouable du début à la fin pour huit joueurs', async () => {
   const { TALES } = await import('../src/story.js'), { MAPS } = await import('../src/maps.js');
-  expect(TALES.length).toBe(MAPS.length);
+  expect(MAPS.every((m, i) => TALES[i])).toBe(true);
   for (const { time, scene, speaker, cues, words } of TALES) {
     expect(words.length).toBeGreaterThan(5); expect(cues.every(([t], i) => t < time && (!i || t >= cues[i - 1][0]))).toBe(true); expect(scene(time - 0.1).end).toBe(true);
     for (let t = 0; t <= time; t += 0.1) { const o = scene(t); expect(o.cam.every(Number.isFinite)).toBe(true); if (o.line) expect(typeof speaker(o.line.who, t, 'A')).toBe('string'); if (o.crew) for (let i = 0; i < 8; i++) { const c = o.crew(i); expect(Number.isFinite(c.x + c.z + c.yaw)).toBe(true); } }

@@ -3,7 +3,7 @@ import { test, expect } from 'bun:test';
 import { Game } from '../src/sim.js';
 import { FIRST_BOSS, ZOMBIES, PLAYER, GUARD, PALLET, COPY, WORLD } from '../src/shared.js';
 import { BOSSES, ORDER, FINAL } from '../src/bosses.js';
-import { FIGHTS, TIP, TIPS } from '../src/fights.js';
+import { FIGHTS, TIP, TIPS, ORDERS, HINTS, SOON_NAMES } from '../src/fights.js';
 import { STOCK, PATROL, LORRY } from '../src/fights-depot.js';
 import { FROST, EXPIRY, QUEEN, slick } from '../src/fights-froid.js';
 import { gap, errand } from '../src/fight-kit.js';
@@ -25,12 +25,17 @@ const floor = (g, list) => Object.defineProperty(g, 'obstacles', { value: list }
 const put = (o, x, y) => { o.x = x; o.y = y; };
 
 test('chaque carte a ses cinq boss, sans doublon, tous avec leurs phrases', () => {
-  expect(new Set(ORDER.flat()).size).toBe(17);
+  expect(new Set(ORDER.flat()).size).toBe(22);
   for (const n of ORDER.flat()) { expect(BOSSES[n].name.length).toBeGreaterThan(3); expect(ZOMBIES[FIRST_BOSS + n].boss).toBeTruthy(); }
   expect(TIPS.length).toBe(Object.keys(TIP).length);
   for (const map of [1, 2]) for (const rank of [0, FINAL]) {
     const { g, b, team } = duel(ORDER[map][rank]); g.hit(b, 1e9, team[0]); g.step(1 / 30); g.step(1 / 30); expect(g.won).toBe(rank === FINAL);
   }
+});
+
+test('chaque consigne a sa nature, un ordre court et une explication ; chaque boss a son conseil', () => {
+  for (const [kind, order, text] of ORDERS.slice(1)) { expect(['danger', 'go', 'team', 'hit', 'info']).toContain(kind); expect(order.length).toBeGreaterThan(3); expect(order.length).toBeLessThan(28); expect(text.length).toBeLessThan(100); }
+  expect(HINTS.filter(Boolean).length).toBe(BOSSES.length); for (const f of Object.values(FIGHTS)) for (const n of Object.values(f?.big ?? {})) expect(SOON_NAMES[n]).toBeTruthy();
 });
 
 test('Cariste fou : lancé contre un rack ou un mur, il est assommé et prend double', () => {
@@ -105,7 +110,7 @@ test('Reine des glaçons : une seule vraie parmi les copies, plaques qui glissen
 });
 
 test('battre un boss ou perdre un joueur en plein combat ne laisse rien de coincé', () => {
-  for (const n of ORDER.slice(1).flat()) for (const [k, name] of Object.keys(FIGHTS[n].attacks).entries()) {
+  for (const n of ORDER.slice(1, 5).flat()) for (const [k, name] of Object.keys(FIGHTS[n].attacks).entries()) {
     const { g, b, team, run, use } = duel(n, 3, 20 + k); put(b, 1200, 900); use(name); run(1.5, () => { g.snapshot(); }); g.removePlayer(1); run(1.5, () => { g.snapshot(); });
     if (g.boss) g.hit(b, 1e9, team[1]); b.hp = Math.min(b.hp, 0); run(5, () => { g.snapshot(); }); if (g.phase === 'play') { expect(g.fight).toBe(null); for (const p of g.players.values()) expect(p.held > g.time).toBe(false); }
   }

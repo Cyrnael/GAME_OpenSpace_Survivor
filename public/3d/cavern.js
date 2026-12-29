@@ -64,11 +64,11 @@ export function buildCavern() {
   hub.add(...asKit(k));
   const dx = Math.cos(GATE) * (R + 0.9), dz = Math.sin(GATE) * (R + 0.9); for (const [i, [x, z, s, y = 0]] of PLUG.entries()) rock(plug, dx + x, y + s * 0.65, dz + z, [s, s * 0.9, s], i, true);
   const shut = new T.Group(); shut.add(...asKit(plug)); hub.add(shut);
-  group.userData = { shine: { color: new T.Color() }, racks: new Map(), shut, plug: { x: dx, z: dz } }; return group;
+  group.userData = { floor: floor.material, shine: { color: new T.Color() }, racks: new Map(), shut, plug: { x: dx, z: dz } }; return group;
 }
 
 // --- Pendant le combat -------------------------------------------------------
-export function cavernStage({ item, mark, beam, puff, light, chevron, U }) {
+export function cavernStage({ item, mark, beam, puff, light, chevron, signs, U }) {
   const col = new T.Color(), wedge = new T.CircleGeometry(1, 28, -CLAWS.swipe.half, CLAWS.swipe.half * 2).rotateX(-Math.PI / 2), arc = new T.RingGeometry(0.86, 1, 28, 1, -CLAWS.swipe.half, CLAWS.swipe.half * 2).rotateX(-Math.PI / 2);
   let claw = null, slash = null;
   function things(list, boss, now) {
@@ -76,12 +76,12 @@ export function cavernStage({ item, mark, beam, puff, light, chevron, U }) {
     if (slash) { const f = (now - slash.at) / 280; if (f > 1 || f < 0) slash = null; else for (let j = 0; j < 4; j++) mark(arc, slash.x, slash.y, 330 * (0.45 + j * 0.17) * (0.75 + f * 0.3), j % 2 ? '#ffffff' : '#ffd0ff', 1 - f, 0.4 + j * 0.02, -slash.a); }
     for (const [id, kind, x0, y0, r, a, k, c] of list) {
       const own = kind === THING.claw && boss, x = own ? boss.x : x0, y = own ? boss.y : y0, X = x / U, Z = y / U, f = k / 100;
-      if (kind === THING.claw) { mark(wedge, x, y, r, '#ff3020', 0.3, 0.05, -a); mark(wedge, x, y, r * f, '#ff3020', 0.45, 0.055, -a); mark(arc, x, y, r, '#ffd0c0', 0.95, 0.06, -a); for (const s of [-1, 1]) beam(x + Math.cos(a) * 30, 0.1, y + Math.sin(a) * 30, x + Math.cos(a + s * CLAWS.swipe.half) * r, 0.1, y + Math.sin(a + s * CLAWS.swipe.half) * r, 0.07, '#ff5a3a', '#ffe0d0'); }
+      if (kind === THING.claw) signs.sector(x, y, r, a, CLAWS.swipe.half, f, now);
       else if (kind === THING.cover) { // l'ombre du pilier, où le rugissement ne porte pas
         const beat = 0.5 + 0.5 * Math.sin(now / 140); for (const [d, w] of [[95, 46], [150, 54], [210, 62]]) mark('disc', x + Math.cos(a) * d, y + Math.sin(a) * d, w, '#4be08a', 0.42 - d / 900, 0.05); mark('dash', x + Math.cos(a) * 95, y + Math.sin(a) * 95, 46 + beat * 4, '#ffffff', 1, 0.07, now / 900); beam(x + Math.cos(a) * 95, 0.1, y + Math.sin(a) * 95, x + Math.cos(a) * 95, 4.5, y + Math.sin(a) * 95, 0.22, '#4be08a', '#d8ffe6');
       } else if (kind === THING.stack) {
         const t = c ? '#ff4a30' : '#3b8bff', pulse = 0.5 + 0.5 * Math.sin(now / 110); mark('disc', x, y, r, t, 0.28, 0.04); mark('disc', x, y, r * f, t, 0.35, 0.045); mark('thick', x, y, r, '#ffffff', 0.9, 0.05); mark('dash', x, y, r + 16, t, 1, 0.05, now / 800);
-        for (let j = 0; j < 4; j++) { const q = j * Math.PI / 2 + 0.785, d = r + (c ? 46 + pulse * 16 : 62 - pulse * 18); mark(chevron, x + Math.cos(q) * d, y + Math.sin(q) * d, 26, c ? '#ff7a50' : '#8fd0ff', 1, 0.06, Math.PI / 2 - q + (c ? 0 : Math.PI)); }
+        for (let j = 0; j < 4; j++) { const q = j * Math.PI / 2 + 0.785, d = r + (c ? 46 + pulse * 16 : 62 - pulse * 18); signs.arrow(x + Math.cos(q) * d, y + Math.sin(q) * d, q + (c ? 0 : Math.PI), 36, c ? '#ff7a50' : '#8fd0ff'); }
         mark('disc', x, y, 20 + 60 * f, '#140a20', 0.4 * f, 0.06);
       } else if (kind === THING.honey) { mark('disc', x, y, r, '#e8920c', 0.8 * f, 0.03); mark('disc', x + 14, y - 10, r * 0.72, '#ffbe2e', 0.75 * f, 0.034); mark('disc', x - r * 0.55, y + r * 0.45, r * 0.42, '#e8920c', 0.8 * f, 0.031); mark('disc', x + 4, y - 22, r * 0.2, '#fff3c0', 0.9 * f, 0.038); const b = (now / 900 + id * 0.37) % 1; puff(x + Math.sin(id) * 26, 0.05, y + Math.cos(id) * 20, 0.16 * Math.sin(b * Math.PI) * f, '#ffc52e'); }
       else if (kind === THING.clock) {

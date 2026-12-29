@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.19.2
+OPEN SPACE SURVIVOR : version 0.22.0
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -30,7 +30,7 @@ jeu se met en pause et chacun choisit une amélioration (clic, ou touches 1 à 4
 Il y a 15 armes et 10 bonus passifs. Chacun peut porter 4 armes et 4 bonus :
 essayez d'être complémentaires.
 À son dernier niveau (carte dorée), chaque arme et chaque bonus passif débloque un pouvoir.
-Cinq cartes, décrites plus bas. Dans la chambre
+Six cartes, décrites plus bas. Dans la chambre
 froide, le sol glisse et le froid vide ta batterie (barre bleue sous ta vie) :
 à plat, tes armes ralentissent. Recharge-la aux bornes vertes. Les étiquettes au
 sol collent, les portiques révèlent un bonus mais attirent les zombies, et la
@@ -41,9 +41,20 @@ Au bout d'une minute à terre, un joueur meurt pour le reste de la partie. Chaqu
 boss battu a une chance sur deux de donner une vie au groupe : elle ramène un
 mort, ou reste en réserve pour le prochain.
 Un boss arrive toutes les 3 vagues. Battez les cinq pour gagner la partie.
-Chaque carte a ses cinq boss, et chaque boss sa façon de se battre : la consigne
-s'affiche sous sa barre de vie.
-Les cercles rouges au sol annoncent une attaque : sortez-en vite.
+Chaque carte a ses cinq boss, et chaque boss sa façon de se battre.
+
+COMPRENDRE UN BOSS
+Sous sa barre de vie, un panneau dit quoi faire, en quelques mots, avec le temps
+qu'il reste. Sa couleur est la même que celle des marques au sol :
+- Rouge : danger, va-t'en.
+- Vert : vas-y, tu y seras à l'abri.
+- Bleu : répartissez-vous ou regroupez-vous.
+- Jaune : c'est le moment de frapper.
+À tes pieds, une grosse flèche montre où aller ; elle devient une coche verte
+quand tu es bien placé. Les flèches rouges au sol montrent le danger et par où
+en sortir, ou dans quel sens il avance.
+Entre deux attaques, le panneau rappelle le conseil à retenir contre ce boss.
+Dans les arènes, « À suivre » annonce le pouvoir suivant.
 
 SON
 En haut à droite dans les menus, en bas à droite pendant la partie : couper le
@@ -65,11 +76,39 @@ et en équipe, avec la version du jeu. Elles sont gardées sur le PC de l'hôte 
 pas. Chaque PC qui héberge a son propre classement.
 
 CARTES
-Cinq cartes : l'open space, l'entrepôt, la chambre froide, la caverne de Gryzzly
-et le Bureau hors du temps. Les quatre premières sont ouvertes dès le départ. Le
-Bureau hors du temps s'ouvre quand Gryzzly est battu dans sa caverne, et reste
+Six cartes : l'open space, l'entrepôt, la chambre froide, la salle des serveurs,
+la caverne de Gryzzly et le Bureau hors du temps. Les cinq premières sont
+ouvertes dès le départ. Le Bureau hors du temps s'ouvre quand Gryzzly est battu dans sa caverne, et reste
 ouvert sur le PC de l'hôte. À plusieurs, la carte se choisit dans le lobby et vaut
 pour tout le monde.
+
+LA SALLE DES SERVEURS
+Tu vois par les yeux de ton personnage, et c'est toi qui vises.
+- Souris : tourner la tête. Clic gauche gardé appuyé : tirer. ZQSD : bouger.
+- Touche A : demi-tour d'un coup.
+- Un chevron orange autour du viseur signale un zombie proche hors de ta vue. Il
+  devient rouge quand ce zombie lève les bras pour frapper : tu as le temps de
+  reculer. Dans ton dos, les zombies avancent moins vite et frappent moins fort.
+- En bas : ta vie et tes armes, qui s'assombrissent le temps de se recharger.
+- Sans souris : flèches gauche et droite pour tourner, Espace pour tirer.
+- Si la souris n'est pas prise par le jeu, clique une fois dans l'image. Échap la
+  libère et ouvre le menu, où se règle la vitesse de la souris.
+- Tout le monde a le pistolet à étiquettes en plus de l'arme de son métier, et
+  peut porter 5 armes. Les baies arrêtent les tirs.
+- Câbles au sol : quand ils crépitent, écarte-toi. Ils électrocutent aussi les
+  zombies, attire-les dessus.
+- Panne de courant : il ne reste que ta lampe de poche, et le radar est éteint.
+- Mise à jour : une de tes armes ne répond plus pendant 7 secondes.
+Cinq boss, un toutes les trois vagues, chacun avec sa parade :
+- Le Stagiaire informatique débranche les prises : rebranche-les en restant à
+  côté.
+- Le Mot de passe est protégé : tire sur les symboles dans l'ordre du code.
+- La Climatisation souffle, puis tombe en panne et la salle chauffe : remets les
+  disjoncteurs en marche.
+- Le Technicien fantôme coupe la lumière et se rend invisible : éclaire-le avec
+  ta lampe.
+- Le Serveur central ne craint que les tirs sur son côté ouvert, là où l'on voit
+  les disques.
 
 LA CAVERNE DE GRYZZLY
 Une arène sans vagues, avec un seul boss : Gryzzly, réveillé en pleine
@@ -94,12 +133,20 @@ choisit son style : Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure » (te
 armes et tes 4 bonus, gardés pour la prochaine fois). Tout commence à
 mi-puissance ; les petits zombies que le boss appelle donnent des niveaux, et
 chaque niveau mène une arme ou un bonus à son pouvoir ultime.
-- Portails : ses attaques en sortent, et tu peux les traverser.
-- Arrêt du temps : monte vite sur une case éclairée, sinon tu es figé.
-- Aiguilles géantes : elles balaient le cadran, tourne avec elles.
+Il lance un seul grand pouvoir à la fois, toujours dans le même ordre :
+- Quarts d'heure : les parts rouges du cadran explosent, puis ce sont les autres.
+- Demi-journée : la moitié rouge explose. Cours de l'autre côté, ou prends un
+  portail.
+- Aiguilles géantes : elles balaient le cadran, tourne avec elles. Vers la fin du
+  combat, elles repartent dans l'autre sens.
+- Pointeuses : il faut quelqu'un dans chaque cercle bleu avant la fin.
+- Dossier urgent : si tu le portes, va le poser au bord, loin des autres. Il
+  laisse un trou au sol pendant un moment.
+- Arrêt du temps : monte vite sur une case verte, sinon tu es figé, puis frappé.
 - Tâche à déclarer : cours sur la case de la couleur demandée.
-- Retour en arrière : casse les trois sabliers, sinon il reprend de la vie.
 - La boucle : ils sont trois. Sur le vrai, la montre avance.
+- Retour en arrière : deux fois dans le combat, il devient intouchable. Cassez
+  ses trois sabliers, sinon il reprend de la vie.
 
 Quand une allée clignote, quitte-la : une course de chaises (open space) ou un
 transpalette (entrepôt) va passer et t'emporter contre le mur. Les chaises

@@ -35,14 +35,16 @@ export function around(g, c, n, [from, to], apart, r) {
 }
 
 // Objets propres à un combat, envoyés aux joueurs et dessinés par kind : [id, kind, x, y, r, angle, k, c].
-export const THING = { lane: 1, parcel: 2, panel: 3, beam: 4, post: 5, heater: 6, pull: 7, gust: 8, chest: 9, ice: 10, portal: 11, tile: 12, hands: 13, claw: 14, cover: 15, stack: 16, honey: 17, clock: 18, burrow: 19 };
+export const THING = { lane: 1, parcel: 2, panel: 3, beam: 4, post: 5, heater: 6, pull: 7, gust: 8, chest: 9, ice: 10, portal: 11, tile: 12, hands: 13, claw: 14, cover: 15, stack: 16, honey: 17, clock: 18, burrow: 19, plug: 20, glyph: 21, code: 22, lever: 23, disk: 24, laser: 25, turret: 26, popup: 27,
+  // Le Maître du Temps : part du cadran qui va exploser, part qui explose, pointeuse, dossier urgent, faille.
+  slice: 28, burst: 29, tower: 30, bomb: 31, rift: 32 };
 export const thing = (g, kind, at, o = {}) => ({ id: g.nextId++, kind, x: at.x, y: at.y, r: 0, a: 0, k: 0, c: 0, ...o });
 const r = Math.round;
 export const thingView = q => [q.id, q.kind, r(q.x), r(q.y), r(q.r), r(q.a * 1000) / 1000, r(q.k * 100), q.c];
 // Ce que chaque joueur a à faire, affiché au-dessus de lui : [nature, [joueur, valeurs…]…].
-export const DUTY = { order: 1, badge: 2, label: 3, frost: 4, honey: 5 };
+export const DUTY = { order: 1, badge: 2, label: 3, frost: 4, honey: 5, fix: 6, bomb: 7 };
 // Un joueur retenu ne bouge plus : menotté par la Sécurité, avalé par le camion, ou figé par le Maître du Temps.
-export const HELD = { cuffed: 6, eaten: 7, frozen: 8 };
+export const HELD = { cuffed: 6, eaten: 7, frozen: 8, shock: 9 };
 export function hold(g, p, time, as) { p.held = g.time + time; p.heldAs = as; p.beams = []; }
 
 // Endroit où un joueur doit aller, d'après ce que l'hôte envoie. Sert aux flèches et aux joueurs simulés.
@@ -53,6 +55,7 @@ export function errand(things, duty, id, at) {
   if (duty[0] === DUTY.badge) return pick(q => q[1] === THING.post);
   // Trop froid : le radiateur allumé le plus proche, sinon celui à rebrancher.
   if (duty[0] === DUTY.frost) return mine[1] > 50 ? pick(q => q[1] === THING.heater && q[6] >= 100) ?? pick(q => q[1] === THING.heater) : null;
+  if (duty[0] === DUTY.fix) return pick(q => (q[1] === THING.plug || q[1] === THING.lever) && q[6] < 100);
   return null;
 }
 

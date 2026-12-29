@@ -7,12 +7,16 @@ import { JOBS } from './jobs.js';
 import { nearest } from './sim.js';
 import { EVENT, RFID, running } from './events.js';
 import { BATTERY, flat } from './cold.js';
+import { sighted, holds, updating, blocked, reach } from './servers.js';
 
 const RANGE = 430, TAU = Math.PI * 2;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const near = (g, o, r) => g.zombies.filter(z => z.hp > 0 && dist(z, o) < r + ZOMBIES[z.type].r * 0.5);
 const up = (lvl, ...at) => at.filter(l => lvl >= l).length; // nombre de paliers atteints
+
+// Cible d'une arme que l'on tient : le zombie le plus proche, ou un point droit devant sur les cartes où l'on vise soi-même.
+const ahead = (g, p, range) => !g.fps ? nearest(p, g.zombies, range) : p.view.fire ? { x: p.x + Math.cos(p.aim) * range, y: p.y + Math.sin(p.aim) * range } : null;
 
 // Centre du groupe le plus dense autour d'un joueur.
 function crowd(g, p, range, r) {
@@ -33,7 +37,11 @@ const sized = (g, p, r) => Math.round(r * wide(p) * huge(g, p));
 const lasting = p => 1 + 0.15 * p.up[UP.battery];
 const BURST = { r: 80, dmg: 30 }, LASTING = [DEVICE.printer, DEVICE.gate, DEVICE.ink];
 
+// Arme qui frappe, et d'où vient le coup : pour les chocs vus de près dans la salle des serveurs.
+const using = (g, tool, from = null) => { if (g.srv) { g.srv.tool = tool; g.srv.from = from; } };
+
 function blast(g, p, x, y, base, dmg, look) {
+  using(g, 'blast', { x, y });
   const r = sized(g, p, base);
   for (const z of near(g, { x, y }, r)) g.hit(z, dmg, p);
   g.rings.push([Math.round(x), Math.round(y), r, look]);
@@ -49,20 +57,20 @@ function place(g, p, kind, d) { g.devices.push({ id: g.nextId++, kind: DEVICE[ki
 // Pour chaque arme : délai selon le niveau, puis action (renvoie false s'il n'y a pas de cible).
 const WEAPONS = {
   gun: { delay: l => l >= 6 ? 0.31 : 0.4, use(g, p, l) {
-    const z = nearest(p, g.zombies, RANGE);
+    const z = ahead(g, p, RANGE);
     if (!z) return false;
     p.aim = angle(p, z);
     volley(g, p, p.aim, 1 + up(l, 3, 5), 0.13, { kind: 0, speed: 720, life: 0.7, dmg: 12 * (1 + 0.3 * up(l, 2, 4)), pierce: 1, boom: isUltimate(p, 'gun') ? 58 : 0 });
     return true;
   } },
   note: { delay: l => l >= 4 ? 1.25 : 1.6, use(g, p, l) {
-    const z = nearest(p, g.zombies, RANGE + 120);
+    const z = ahead(g, p, RANGE + 120);
     if (!z) return false;
     volley(g, p, angle(p, z), isUltimate(p, 'note') ? 5 : 1 + up(l, 3), 0.3, { kind: 1, speed: 420, life: 1.7, dmg: l >= 2 ? 25 : 18, pierce: 99 });
     return true;
   } },
   roll: { delay: l => l >= 5 ? 1.5 : 2, use(g, p, l) {
-    const z = nearest(p, g.zombies, RANGE);
+    const z = ahead(g, p, RANGE);
     if (!z) return false;
     const out = l >= 3 ? 0.85 : 0.6;
     volley(g, p, angle(p, z), 1 + up(l, 4), 0.7, { kind: 2, speed: 460, life: 4, out, dmg: l >= 2 ? 21 : 15, pierce: 99, size: 10, grow: isUltimate(p, 'roll') });
@@ -101,7 +109,7 @@ const WEAPONS = {
     return true;
   } },
   gate: { delay: () => 6, use(g, p, l) {
-    const z = nearest(p, g.zombies, 380);
+    const z = ahead(g, p, 380);
     if (!z) return false;
     // Posé entre le joueur et la menace, en travers de son chemin.
     const a = angle(p, z), x = p.x + Math.cos(a) * 70, y = p.y + Math.sin(a) * 70;
@@ -113,7 +121,7 @@ const WEAPONS = {
     return true;
   } },
   chip: { delay: l => l >= 4 ? 1.3 : 1.7, use(g, p, l) {
-    let z = nearest(p, g.zombies, 370);
+    let z = !g.fps ? nearest(p, g.zombies, 370) : p.view.fire ? sighted(g, p, g.zombies, 420) : null;
     if (!z) return false;
     const hit = new Set(), ultimate = isUltimate(p, 'chip'), next = [];
     const bolt = (from, z, jumps) => {
@@ -132,7 +140,7 @@ const WEAPONS = {
     return true;
   } },
   jack: { delay: l => l >= 4 ? 3.6 : 5, use(g, p, l) {
-    const z = nearest(p, g.zombies, 480);
+    const z = ahead(g, p, 480);
     if (!z) return false;
     return place(g, p, 'jack', { a: angle(p, z), life: 1.7, load: [], hits: new Set(), max: l >= 3 ? 14 : 8, dmg: 45 * (1 + 0.5 * up(l, 2, 5)), boom: isUltimate(p, 'jack') });
   } },
@@ -149,7 +157,7 @@ const WEAPONS = {
     return true;
   } },
   film: { delay: () => 1.6, use(g, p, l) {
-    const base = l >= 2 ? 235 : 180, half = l >= 4 ? 0.85 : 0.55, z = nearest(p, g.zombies, base * wide(p));
+    const base = l >= 2 ? 235 : 180, half = l >= 4 ? 0.85 : 0.55, z = ahead(g, p, base * wide(p));
     if (!z) return false;
     const r = sized(g, p, base), a = angle(p, z);
     for (const o of near(g, p, r)) {
@@ -185,20 +193,21 @@ export function fire(g, alive, dt) {
     const haste = hasteOf(p);
     for (const key in WEAPONS) {
       const l = p.up[UP[key]];
-      if (!l || (offline && RFID.includes(key))) continue;
-      p.cd[key] = (p.cd[key] ?? 0) - dt * haste;
+      if (!l || (offline && RFID.includes(key)) || updating(g, p, key)) continue;
+      p.cd[key] = (p.cd[key] ?? 0) - dt * haste; using(g, key);
       if (p.cd[key] <= 0 && WEAPONS[key].use(g, p, l)) {
         const again = !p.again[key] && twice(g, p); p.again[key] = again;
         p.cd[key] = again ? 0.12 : WEAPONS[key].delay(l);
       }
+      if (g.srv) p.view.load[UP[key]] = Math.round(clamp(1 - p.cd[key] / WEAPONS[key].delay(l), 0, 1) * 100);
     }
-    orbit(g, p, p.up[UP.pda]);
-    laser(g, p, p.up[UP.scanner], dt * haste);
+    if (!updating(g, p, 'pda')) orbit(g, p, p.up[UP.pda]);
+    laser(g, p, updating(g, p, 'scanner') ? 0 : p.up[UP.scanner], dt * haste);
   }
 }
 
 function orbit(g, p, l) {
-  const n = terminals(l), rings = isUltimate(p, 'pda') ? 2 : 1;
+  using(g, 'pda'); const n = terminals(l), rings = isUltimate(p, 'pda') ? 2 : 1;
   for (let i = 0; i < n * rings; i++) {
     const outer = i >= n, r = outer ? ORBIT.outer : ORBIT.r;
     const a = g.time * ORBIT.speed * (outer ? -1 : 1) + i * TAU / n, at = { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r };
@@ -219,22 +228,22 @@ const along = (g, o, a, len) => g.zombies.filter(z => {
 // Laser verrouillé : il garde sa cible et chauffe jusqu'à quadrupler ses dégâts.
 function laser(g, p, l, dt) {
   if (!l) return;
-  const range = l >= 2 ? 375 : 300;
+  using(g, 'scanner'); const range = l >= 2 ? 375 : 300;
   for (let i = 0; i < 1 + up(l, 5); i++) {
     const b = p.beams[i] ??= { z: null, heat: 0, tick: 0 };
-    if (!b.z || b.z.hp <= 0 || dist(b.z, p) > range) {
+    if (!b.z || b.z.hp <= 0 || dist(b.z, p) > range || g.fps && !holds(g, p, b.z, range)) {
       const other = p.beams[1 - i]?.z;
-      b.z = nearest(p, g.zombies.filter(z => z !== other), range); b.heat = 0;
+      b.z = !g.fps ? nearest(p, g.zombies.filter(z => z !== other), range) : p.view.fire ? sighted(g, p, g.zombies.filter(z => z !== other), range) : null; b.heat = 0;
     }
     if (!b.z) continue;
-    const through = isUltimate(p, 'scanner'), a = angle(p, b.z);
-    b.end = through ? { x: p.x + Math.cos(a) * range, y: p.y + Math.sin(a) * range } : null;
+    const through = isUltimate(p, 'scanner'), a = angle(p, b.z), len = g.fps ? reach(p, a, range, g.obstacles) : range;
+    b.end = through ? { x: p.x + Math.cos(a) * len, y: p.y + Math.sin(a) * len } : null;
     b.heat = Math.min(1, b.heat + dt / (l >= 4 ? 1.1 : 2.2));
     b.tick -= dt;
     if (b.tick > 0) continue;
     b.tick += 0.1;
     const dmg = (l >= 3 ? 3.3 : 2.2) * (1 + 3 * b.heat);
-    for (const z of through ? along(g, p, a, range) : [b.z]) for (let n = twice(g, p) ? 2 : 1; n--;) g.hit(z, dmg, p);
+    for (const z of through ? along(g, p, a, len) : [b.z]) for (let n = twice(g, p) ? 2 : 1; n--;) g.hit(z, dmg, p);
   }
 }
 
@@ -246,10 +255,11 @@ export function moveBullets(g, dt) {
     }
     b.x += Math.cos(b.a) * b.speed * dt; b.y += Math.sin(b.a) * b.speed * dt;
     b.life -= dt;
+    if (g.fps && !(b.out <= 0) && blocked(b.x, b.y, g.obstacles)) { if (b.out === undefined) return false; b.out = 0; b.hits.clear(); } // une baie arrête les tirs ; le rouleau fait demi-tour
     for (const z of g.zombies) {
       if (z.hp <= 0 || b.hits.has(z.id) || dist(z, b) > ZOMBIES[z.type].r + 11 + (b.size ?? 0)) continue;
       b.hits.add(z.id);
-      g.hit(z, b.dmg, b.owner);
+      using(g, ['gun', 'note', 'roll'][b.kind], b.a); g.hit(z, b.dmg, b.owner);
       if (b.boom) blast(g, b.owner, b.x, b.y, b.boom, b.dmg * 0.6, 3);
       if (b.grow) { b.size = Math.min(46, b.size + 4); b.dmg = Math.min(45, b.dmg * 1.08); }
       if (b.hits.size >= b.pierce) return false;
@@ -333,6 +343,7 @@ const MOVES = {
     if (!d.goal || d.goal.hp <= 0 || dist(d.goal, p) > 480) d.goal = crowd(g, p, 450, 70);
     const to = d.goal ?? { x: p.x + 40, y: p.y - 40 }, m = dist(d, to), v = Math.min(m, 330 * dt);
     if (m > 1) { d.x += (to.x - d.x) / m * v; d.y += (to.y - d.y) / m * v; }
+    if (updating(g, p, 'drone')) return;
     d.tick -= dt * hasteOf(p);
     if (d.tick > 0 || !d.goal || m > 30) return;
     d.tick = l >= 3 ? 0.95 : 1.25; d.goal = null;
@@ -351,13 +362,14 @@ const MOVES = {
   },
 };
 
+const FROM = { [DEVICE.ink]: 'ink', [DEVICE.wave]: 'stamp', [DEVICE.gate]: 'gate', [DEVICE.jack]: 'jack', [DEVICE.qr]: 'qr', [DEVICE.parcel]: 'parcel', [DEVICE.drone]: 'drone', [DEVICE.printer]: 'printer' };
 export function moveDevices(g, alive, dt) {
   // Les appareils créés pendant ce tour (nouvelle flaque, petits colis) s'ajoutent à la fin de la liste.
   const now = g.devices, offline = running(g, EVENT.wifi);
   for (let i = 0, n = now.length; i < n; i++) {
     // Sans Wi-Fi, portiques et drones attendent sur place, sans s'user.
     if (offline && (now[i].kind === DEVICE.gate || now[i].kind === DEVICE.drone) && now[i].owner.alive) continue;
-    MOVES[now[i].kind](g, now[i], dt); now[i].life -= dt;
+    using(g, FROM[now[i].kind], now[i].kind === DEVICE.gate ? null : now[i].kind === DEVICE.jack ? now[i].a : now[i]); MOVES[now[i].kind](g, now[i], dt); now[i].life -= dt;
   }
   g.devices = now.filter(d => d.life > 0);
   for (const d of now) if (d.life <= 0 && LASTING.includes(d.kind) && isUltimate(d.owner, 'battery')) blast(g, d.owner, d.x, d.y, BURST.r, BURST.dmg, 2);

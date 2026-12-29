@@ -4,7 +4,7 @@
 import { PLAYER, ZOMBIES, TEMP, clamp } from './shared.js';
 import { alone, gap, spread, standing, middle, near, around, THING, DUTY, thing, lane, daze, knock, aim, turnTo, say } from './fight-kit.js';
 import { CAVE, DISC, MAPS } from './maps.js';
-import { TIP } from './tips.js';
+import { TIP, SOON } from './tips.js';
 
 export const BEAR = 18;
 export const CLAWS = {
@@ -91,6 +91,7 @@ const bear = {
     return list;
   },
   duty: f => f.carrier ? [DUTY.honey, [[f.carrier.on.id]]] : 0,
+  big: { swipe: SOON.swipe, stampede: SOON.stampede, roar: SOON.roar, pounce: SOON.pounce, honey: SOON.honey, rocks: SOON.rocks },
 };
 
 // Le pouvoir annoncé se prépare, puis frappe.

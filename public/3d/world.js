@@ -1,5 +1,8 @@
 // Affichage 3D : reçoit l'état du jeu à chaque image et le met en scène. Les textes restent dessinés à plat, par-dessus.
 import * as T from 'three';
+import { SERVER_CAPS } from './duels-serveurs.js';
+import { VIRUS } from '../../src/bosses.js';
+import { VIRUS as VIRUS_FIGHT } from '../../src/fights-serveurs.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { WORLD, PLAYER, ZOMBIES, ORBIT, DUCK, GIANT, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, FIVE_S, BONE, COPY, GUARD, GHOST, FIRST_BOSS, terminals, clamp } from '../../src/shared.js';
@@ -9,13 +12,15 @@ import { HOURS, TASKS } from '../../src/fights.js';
 import { DEVICE } from '../../src/devices.js';
 import { UP, isUltimate } from '../../src/upgrades.js';
 import { JOBS, AURA } from '../../src/jobs.js';
-import { MAPS, GAPS, ARENA, CAVE } from '../../src/maps.js';
+import { MAPS, GAPS, ARENA, CAVE, SERVERS } from '../../src/maps.js';
 import { RIDE, groups, spotOf } from '../../src/traffic.js';
 import { GAG, GAGS, LORRY } from '../../src/gags.js';
 import { BELT, TRACKS, slats, crates } from '../../src/belts.js';
 import { EVENT, SIGHT, safeArea, inFire } from '../../src/events.js';
 import { LAST, HOLO } from '../../src/fights.js';
 import { TIP } from '../../src/tips.js';
+import { signStage } from './signs.js';
+import { loud } from '../signs2d.js';
 import { Kit } from './kit.js';
 import { JOINTS, employee, zombie, boss, gun, bruno, baker, duck, storeman, sleeper } from './people.js';
 import { prop } from './props.js';
@@ -27,6 +32,8 @@ import { reine } from './chiefs.js';
 import { buildArena, DIAL } from './arena.js';
 import { buildSet, arenaTale } from './story-arene.js';
 import { buildCavern, cavernStage, cavernTale } from './cavern.js';
+import { serverTale } from './story-serveurs.js';
+import { buildServers, sparks, sleeve, grip as grasp } from './servers.js';
 import { hourglass } from './master.js';
 import { MASTER } from '../../src/fights-arene.js';
 import { BEAR } from '../../src/fights-caverne.js';
@@ -36,7 +43,7 @@ import { HORDE, DUCK_SIZE, MAN_SIZE } from '../../src/story-depot.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
 // Nombre maximal d'exemplaires affichés de chaque objet.
-const CAPS = { alarm: 5, alarmOn: 5, stalactite: 60, boulder: 12, burrow: 6, nest: 1, honeypot: 1, lamp: 8, leaflet: 40, chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 30, page: 170, slat: 260, freight: 260, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90, shot5: 90, shot6: 90, shot7: 90, cup: 1, shard: 110, sticker: 14, portal: 4, portalOff: 4, probe: 8, battery: 10, star: 16, order: 40, panel: 3, badger: 1, heater: 5, heaterOff: 5, chest: 1, tape: 16, expired: 4, shot8: 90, shot9: 60, shot10: 60, shot11: 60, shot12: 90, shot13: 60, shot14: 90, gate0: 6, gate1: 6, gate2: 6, gateZombie: 6, gateBoss: 3, tie: 1, plug: 1 };
+const CAPS = { ...SERVER_CAPS, alarm: 5, alarmOn: 5, stalactite: 60, boulder: 12, burrow: 6, nest: 1, honeypot: 1, lamp: 8, leaflet: 40, chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 30, page: 170, slat: 260, freight: 260, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90, shot5: 90, shot6: 90, shot7: 90, cup: 1, shard: 110, sticker: 14, portal: 4, portalOff: 4, probe: 8, battery: 10, star: 16, order: 40, panel: 3, badger: 5, heater: 5, heaterOff: 5, chest: 1, tape: 16, expired: 4, shot8: 90, shot9: 60, shot10: 60, shot11: 60, shot12: 90, shot13: 60, shot14: 90, gate0: 6, gate1: 6, gate2: 6, gateZombie: 6, gateBoss: 3, tie: 1, plug: 1 };
 // Axes de l'image des ombres, vue depuis le soleil.
 const sunX = new T.Vector3(0, 1, 0).cross(SUN).normalize(), sunY = SUN.clone().normalize().cross(sunX);
 const NIGHT = 0.6; // part de lumière qui reste pendant la coupure de courant
@@ -49,7 +56,9 @@ export function createWorld(canvas, ground) {
   const R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   R.setPixelRatio(1); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 0.9;
   const env = new T.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 1, 3, 140), BACK = new T.Color('#141a2c');
+  const scene = new T.Scene(), top = new T.PerspectiveCamera(FOV, 1, 3, 140), eyes = new T.PerspectiveCamera(68, 1, 0.05, 80), BACK = new T.Color('#141a2c');
+  let cam = top; // vue du dessus, ou par les yeux du personnage (eyes)
+  const torch = new T.SpotLight('#fff1d6', 0, 34, 0.58, 0.6, 0.72); torch.visible = false; scene.add(torch, torch.target);
   scene.background = BACK; scene.environment = env;
   const sky = new T.HemisphereLight('#cfe0ff', '#8a6a5a', 0.8), sun = new T.DirectionalLight('#ffe2b4', 3); scene.add(sky, sun, sun.target);
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: -30, far: 80 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035;
@@ -92,7 +101,7 @@ export function createWorld(canvas, ground) {
   const GRIP = new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -0.55, 0.06);
   const made = new Map(), crowd = (key, make, cap, skin) => { if (!made.has(key)) made.set(key, new Crowd(make(), cap, undefined, skin)); return made.get(key); };
   // Zombies d'un type donné. style : numéro de la carte, plusieurs types y changent de tenue.
-  const horde = (type, n, style) => { const own = style && type < BONE && type !== DUCK && type !== GIANT && type !== PALLET && type !== BARCODE && (style === 2 || type !== FIVES); return type === BONE && n ? crowd('sablier', () => { const k = new Kit(); hourglass(k); return { body: k }; }, 3) : type === COPY && n > 1 ? chief(MASTER) : type === COPY && n ? crowd('copie-reine', () => reine(true), 6) : type === COPY || type === GHOST ? chief(type === COPY ? 3 : n, type === GHOST) : crowd('z' + type + (type === FIVES ? n % 2 : '') + (own ? 'w' + style : ''), () => zombie(type, n, own ? style : 0), 250); };
+  const horde = (type, n, style) => { const own = style && type < BONE && type !== DUCK && type !== GIANT && type !== PALLET && type !== BARCODE && (style === 2 || type !== FIVES); return type === BONE && n ? crowd('sablier', () => { const k = new Kit(); hourglass(k); return { body: k }; }, 3) : type === COPY && n === VIRUS_FIGHT.mark ? crowd('copie-virus', () => boss(VIRUS), 6) : type === COPY && n > 1 ? chief(MASTER) : type === COPY && n ? crowd('copie-reine', () => reine(true), 6) : type === COPY || type === GHOST ? chief(type === COPY ? 3 : n, type === GHOST) : crowd('z' + type + (type === FIVES ? n % 2 : '') + (own ? 'w' + style : ''), () => zombie(type, n, own ? style : 0), 250); };
   const chief = (n, ghost) => ghost ? crowd('g' + n, () => boss(n), 1, ghostly) : crowd('b' + (FIRST_BOSS + n), () => boss(n), n === 3 ? 1 + HOLO.copies : n === MASTER ? 3 : 1);
   const props = {}, item = (name, cap = CAPS[name]) => props[name] ??= new Batch(prop(name).body, cap);
   const guns = new Batch(gun(), 8);
@@ -169,10 +178,10 @@ export function createWorld(canvas, ground) {
 
   // --- Cartes, construites à la première utilisation
   const maps = [];
-  const mapAt = i => maps[i] ??= (() => { const m = i === ARENA ? buildArena() : i === CAVE ? buildCavern() : buildMap(MAPS[i], ground[MAPS[i].key]); m.visible = false; scene.add(m); return m; })();
+  const mapAt = i => maps[i] ??= (() => { const m = i === ARENA ? buildArena() : i === CAVE ? buildCavern() : i === SERVERS ? buildServers() : buildMap(MAPS[i], ground[MAPS[i].key]); m.visible = false; scene.add(m); return m; })();
 
   const place = (m, x, z) => m.position.set(x, 0, z), CHILL = new T.Color('#86a8ff'); // une introduction peut emprunter une carte : elle retrouve sa place ici
-  let frozen = 0, flow = 0, level = 2, W = 1, H = 1, scale = 1, night = 1, unit = 30;
+  let power = 1, frozen = 0, flow = 0, hush = 1, level = 2, W = 1, H = 1, scale = 1, night = 1, unit = 30;
   const yaws = new Map();
   function setQuality(n) {
     level = n; const s = n === 2 ? 2048 : 1024; sun.castShadow = n > 0;
@@ -184,7 +193,7 @@ export function createWorld(canvas, ground) {
     // Nombre de points plafonné : un écran 4K ne doit pas demander quatre fois plus de travail.
     const k = Math.min(level === 2 ? Math.min(dpr, 1.5) : level === 1 ? 1 : 0.75, Math.sqrt([0.75e6, 1.5e6, 2.6e6][level] / (w * h)));
     if (w === W && h === H && k === scale) return;
-    W = w; H = h; scale = k; R.setSize(Math.round(w * k), Math.round(h * k), false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    W = w; H = h; scale = k; R.setSize(Math.round(w * k), Math.round(h * k), false); for (const c of [top, eyes]) { c.aspect = w / h; c.updateProjectionMatrix(); }
   }
   // Point du jeu vers pixels de la page. h : hauteur au-dessus du sol.
   const project = (x, y, h = 0) => { v1.set(x / U, h, y / U).project(cam); return [(v1.x + 1) * W / 2, (1 - v1.y) * H / 2]; };
@@ -197,6 +206,32 @@ export function createWorld(canvas, ground) {
     const texel = 52 / sun.shadow.mapSize.x, across = v1.set(x / U, 0, y / U).dot(sunX), along = v1.dot(sunY);
     sun.target.position.set(0, 0, 0).addScaledVector(sunX, Math.round(across / texel) * texel).addScaledVector(sunY, Math.round(along / texel) * texel); sun.position.copy(sun.target.position).add(SUN);
     return { x, y, vw, vh };
+  }
+  // Vue à la première personne. eye : place du joueur ; f : regard (yaw, pitch), hauteur, roulis.
+  const FOG = new T.Fog('#070b16', 12, 58), DIM = new T.Color('#04060c'), LIT = new T.Color('#1b2536'), ahead = new T.Vector3();
+  function lookFirst(eye, f) {
+    // Collé à soi, un personnage remplirait l'écran : il est dessiné un peu plus loin, dans la même direction.
+    const push = (x, y) => { const dx = x - eye.x, dy = y - eye.y, d = Math.hypot(dx, dy) || 1, k = Math.max(d, 38 + d * 0.45) / d; return d > 69 ? [x, y] : [eye.x + dx * k, eye.y + dy * k]; };
+    const c = Math.cos(f.yaw), s = Math.sin(f.yaw); ahead.set(c * Math.cos(f.pitch), Math.sin(f.pitch), s * Math.cos(f.pitch));
+    cam.position.set(eye.x / U, f.h, eye.y / U); cam.up.set(0, 1, 0); cam.lookAt(v1.copy(cam.position).add(ahead)); if (f.roll) cam.rotateZ(f.roll); cam.updateMatrixWorld(); unit = 34;
+    const texel = 52 / sun.shadow.mapSize.x, tx = eye.x / U + c * 11, tz = eye.y / U + s * 11, across = v1.set(tx, 0, tz).dot(sunX), along = v1.dot(sunY);
+    sun.target.position.set(0, 0, 0).addScaledVector(sunX, Math.round(across / texel) * texel).addScaledVector(sunY, Math.round(along / texel) * texel); sun.position.copy(sun.target.position).add(SUN);
+    torch.position.copy(cam.position).addScaledVector(ahead, 0.55); torch.position.y -= 0.12; torch.target.position.copy(cam.position).addScaledVector(ahead, 6); torch.target.updateMatrixWorld();
+    // vw et vh : assez larges pour ne rien couper ; sees écarte ce qui est derrière soi.
+    return { x: eye.x, y: eye.y, vw: 3400, vh: 2000, sees: (x, y) => (x - eye.x) * c + (y - eye.y) * s > -90, push };
+  }
+  // Point du jeu vers l'écran : [x, y, pixels par unité, distance], ou rien s'il est derrière soi.
+  const spot = (x, y, h = 0) => { v1.set(x / U, h, y / U).applyMatrix4(cam.matrixWorldInverse); const d = -v1.z; if (d < 0.3) return null; v1.applyMatrix4(cam.projectionMatrix); return [(v1.x + 1) * W / 2, (1 - v1.y) * H / 2, H / (2 * Math.tan(eyes.fov * Math.PI / 360) * d), d]; };
+  // Lampes des collègues pendant une panne : un cône de lumière, sans calcul d'éclairage.
+  const cones = Array.from({ length: 8 }, () => { const m = new T.Mesh(new T.ConeGeometry(1.7, 6.5, 20, 1, true).translate(0, -3.25, 0).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffe9bf', transparent: true, opacity: 0.045, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false })); m.visible = false; scene.add(m); return m; });
+  const arm = new Batch(sleeve(), 1), hand = new Batch(grasp(), 1), flashlight = new Batch(prop('lamp').body, 1);
+  // L'arme tenue, en bas à droite de l'image ; elle balance avec les pas et recule à chaque tir.
+  function hold(s, f) {
+    const p = s.b?.P.get(s.me); if (!p?.[4] || f.hide !== s.me) return;
+    const sway = f.still ? 0 : 1, x = 0.17 + Math.sin(f.bob) * 0.008 * sway, y = -0.155 - Math.abs(Math.cos(f.bob)) * 0.01 * sway - (f.off ? 0.09 : 0), z = -0.34 + f.kick * 0.035;
+    m1.compose(v1.set(x, y, z), q1.setFromEuler(e1.set(0.03 + f.kick * 0.09 + (f.off ? -0.5 : 0), Math.PI + 0.06, 0, 'YXZ')), v2.setScalar(0.36)).premultiply(cam.matrixWorld);
+    hand.put(m1); arm.put(m1, col.set(s.roster.get(s.me)?.color ?? '#999999'));
+    if (f.kick > 0.75) { v1.set(x, y + 0.02, z - 0.2).applyMatrix4(cam.matrixWorld); puff(v1.x * U, v1.y, v1.z * U, 0.018 + Math.random() * 0.012, '#ffd27a'); light(0, v1.x * U, v1.z * U, '#ffc47a', 9); }
   }
   const turn = (key, goal, dt) => { const old = yaws.get(key) ?? goal, d = Math.atan2(Math.sin(goal - old), Math.cos(goal - old)), y = old + d * Math.min(1, dt * 12); yaws.set(key, y); return y; };
   const nearest = (ps, x, y) => { let best = null, bd = Infinity; for (const p of ps) { const d = (p[1] - x) ** 2 + (p[2] - y) ** 2; if (p[4] && d < bd) { bd = d; best = p; } } return best; };
@@ -212,16 +247,20 @@ export function createWorld(canvas, ground) {
   function zombies(s, view) {
     const { b, a, k, now, dt, at } = s, heads = [];
     for (const e of b.z) {
-      const [x, y] = at(a.Z, e); if (Math.abs(x - view.x) > view.vw * 0.75 + 120 || y < view.y - view.vh * 1.05 - 120 || y > view.y + view.vh * 0.8 + 120) continue;
+      if (e[3] === COPY && e[6] === VIRUS_FIGHT.mark && (now + e[0] * 377) % 1050 < 85) continue; // une copie du virus grésille
+      let [x, y] = at(a.Z, e); if (view.push) [x, y] = view.push(x, y); if (view.sees && !view.sees(x, y) || Math.abs(x - view.x) > view.vw * 0.75 + 120 || y < view.y - view.vh * 1.05 - 120 || y > view.y + view.vh * 0.8 + 120) continue;
       const [id, , , type, hp, state, n] = e, t = ZOMBIES[type], big = type >= FIRST_BOSS, old = a.Z.get(id), p = nearest(b.p, x, y);
-      const post = big && s.ft?.[7]?.find(q => q[1] === THING.beam || q[1] === THING.lane || q[1] === THING.claw), rolling = big && state === 14 && old && Math.hypot(e[1] - old[1], e[2] - old[2]) > 1; // il regarde là où va sa lampe ou sa charge
+      const post = big && s.ft?.[7]?.find(q => q[1] === THING.beam || q[1] === THING.lane || q[1] === THING.claw || q[1] === THING.disk), rolling = big && state === 14 && old && Math.hypot(e[1] - old[1], e[2] - old[2]) > 1; // il regarde là où va sa lampe ou sa charge
       const moved = post ? yawOf(post[5]) : rolling ? Math.atan2(e[1] - old[1], e[2] - old[2]) : type === FIVES && old && Math.hypot(e[1] - old[1], e[2] - old[2]) > 1 ? Math.atan2(e[1] - old[1], e[2] - old[2]) : p ? Math.atan2(p[1] - x, p[2] - y) : 0;
-      const yaw = turn(id, moved, dt), size = big ? t.r / 14.1 * (n && type === FIRST_BOSS + 4 ? LAST.size : type === FIRST_BOSS + YETI ? 1 - YETI_FIGHT.small * (s.ft?.[6]?.[0] ?? 0) / 100 : type > FIRST_BOSS + YETI && type < FIRST_BOSS + MASTER ? 1 + (s.ft?.[6]?.[0] ?? 0) / 100 : 1) : type === COPY && n > 1 ? ZOMBIES[FIRST_BOSS + MASTER].r / 14.1 : type === COPY || type === GHOST ? t.r / 14.1 : type === BONE ? 1.15 : type === DUCK || type === GIANT ? t.r / 12 : type === PALLET ? t.r / 17 : t.r / 14;
+      const face = turn(id, moved, dt), size = type > FIRST_BOSS + BEAR || type === COPY && n === VIRUS_FIGHT.mark ? (type === COPY ? BOSSES[VIRUS].r : t.r) / 14.1 * 0.78 : big ? t.r / 14.1 * (n && type === FIRST_BOSS + 4 ? LAST.size : type === FIRST_BOSS + YETI ? 1 - YETI_FIGHT.small * (s.ft?.[6]?.[0] ?? 0) / 100 : type > FIRST_BOSS + YETI && type < FIRST_BOSS + MASTER ? 1 + (s.ft?.[6]?.[0] ?? 0) / 100 : 1) : type === COPY && n > 1 ? ZOMBIES[FIRST_BOSS + MASTER].r / 14.1 : type === COPY || type === GHOST ? t.r / 14.1 : type === BONE ? 1.15 : type === DUCK || type === GIANT ? t.r / 12 : type === PALLET ? t.r / 17 : t.r / 14;
+      if (s.hits?.dead(id)) continue; const hit = s.hits?.react(id, now, x, y, face), yaw = face + (hit?.twist ?? 0);
       if (type === BONE) { horde(type, n).put(x / U, 0, y / U, id * 1.7, size, { tint: hp < 100 ? col.set('#ffffff').lerp(new T.Color('#ff9a80'), 0.5 - hp / 200) : WHITE }); heads.push({ x, y, type, hp, size, n, state, yaw: 0 }); mark('ring', x, y, n ? 36 : 30, n ? '#ffb53a' : '#fff3cf', n ? 1 : 0.7, 0.04); if (n) { light(0, x, y, '#ffb53a', 25); beam(x, 2.2, y, x, 6, y, 0.12, '#ffb53a', '#fff0c0'); } continue; }
-      const doze = big && type === FIRST_BOSS + BEAR && state === 5, kind = doze ? crowd('gryzzly-dort', () => sleeper(), 1) : big ? chief(type - FIRST_BOSS) : horde(type, n, s.map);
+      const doze = big && type === FIRST_BOSS + BEAR && state === 5, kind = doze ? crowd('gryzzly-dort', () => sleeper(), 1) : big ? chief(type - FIRST_BOSS, type === FIRST_BOSS + 22) : horde(type, n, s.map === SERVERS ? 0 : s.map);
+      if (big && state === 22) { duels.stare(x, y, size, face, now); heads.push({ x, y, type, hp, size, n, state, yaw: face }); continue; } // le fantôme, invisible : deux yeux dans le noir
       const sat = seated(s, x, y);
       const held = state === 2 || state === 10 || state === 11 || state === 18 && !big, off = state === 4, shake = state === 10 ? Math.sin(now / 30 + id) * 0.05 : state === 1 ? Math.sin(now / 18) * 0.12 : 0;
-      kind.put(x / U + shake, doze ? 0.25 : sat ? 0.42 : off ? 0.3 : type === DUCK || type === GIANT ? Math.abs(Math.sin(now / (type === GIANT ? 170 : 90) + id)) * (type === GIANT ? 0.4 : 0.12) : 0, y / U, doze ? 0 : yaw, doze ? size * (0.84 + 0.012 * Math.sin(now / 700)) : size, { walk: held || off || sat || state === 5 || state === 7 || state >= 12 ? 0.01 : now / (big ? 160 : 130) + id, arms: state === 5 || state === 12 ? undefined : big && (state === 18 || state === 19 || state === 20) ? 'up' : state === 13 || state === 17 ? 'hold' : state === 15 ? RADIO : 'zombie', lie: off ? -1.4 : doze ? 0 : state === 5 ? 0.24 + Math.sin(now / 700) * 0.05 : state === 7 ? 0.35 + Math.sin(now / 70) * 0.1 : state === 14 ? 0.5 : state === 13 ? 0.16 : state === 20 ? -0.2 + Math.sin(now / 40) * 0.02 : state === 16 ? -0.12 + Math.sin(now / 50) * 0.02 : state === 17 ? 0.3 + Math.sin(now / 110) * 0.12 : 0, tilt: held || off || doze ? 0 : state === 12 ? Math.sin(now / 240) * 0.2 : Math.sin(now / 260 + id) * 0.05, tint: state === 10 ? WHITE : state === 18 && !big ? col.set('#8fb0ff') : held ? col.set('#a9d8ff') : state === 3 ? col.set('#d0ecff') : state === 1 || state === 9 && now % 300 < 150 ? col.set(type === FIRST_BOSS + YETI ? '#8fd0ff' : '#ffb0a0') : off ? col.set('#8a93a0') : state === 8 ? col.set(now % 160 < 80 ? '#7fe9ff' : '#dffaff') : state === 5 ? col.set('#aab4d8') : WHITE });
+      kind.put(x / U + shake + (hit?.dx ?? 0), doze ? 0.25 : sat ? 0.42 : off ? 0.3 : type === DUCK || type === GIANT ? Math.abs(Math.sin(now / (type === GIANT ? 170 : 90) + id)) * (type === GIANT ? 0.4 : 0.12) : 0, y / U + (hit?.dy ?? 0), doze ? 0 : yaw, doze ? size * (0.84 + 0.012 * Math.sin(now / 700)) : size, { walk: held || off || sat || state === 5 || state === 7 || state >= 12 ? 0.01 : now / (big ? 160 : 130) + id, arms: state === 5 || state === 12 ? undefined : state === 21 || big && (state === 18 || state === 19 || state === 20) ? 'up' : state === 13 || state === 17 ? 'hold' : state === 15 ? RADIO : 'zombie', lie: (hit?.lie ?? 0) + (off ? -1.4 : state === 21 ? 0.3 : doze ? 0 : state === 5 ? 0.24 + Math.sin(now / 700) * 0.05 : state === 7 ? 0.35 + Math.sin(now / 70) * 0.1 : state === 14 ? 0.5 : state === 13 ? 0.16 : state === 20 ? -0.2 + Math.sin(now / 40) * 0.02 : state === 16 ? -0.12 + Math.sin(now / 50) * 0.02 : state === 17 ? 0.3 + Math.sin(now / 110) * 0.12 : 0), tilt: (hit?.tilt ?? 0) + (held || off || doze ? 0 : state === 12 ? Math.sin(now / 240) * 0.2 : Math.sin(now / 260 + id) * 0.05), tint: hit?.tint ? col.setRGB(...hit.tint) : state === 21 ? col.set('#ffc2b0') : state === 10 ? WHITE : state === 18 && !big ? col.set('#8fb0ff') : held ? col.set('#a9d8ff') : state === 3 ? col.set('#d0ecff') : state === 1 || state === 9 && now % 300 < 150 ? col.set(type === FIRST_BOSS + YETI ? '#8fd0ff' : '#ffb0a0') : off ? col.set('#8a93a0') : state === 8 ? col.set(now % 160 < 80 ? '#7fe9ff' : '#dffaff') : state === 5 ? col.set('#aab4d8') : WHITE });
+      if (hit?.tags && !big && !off) stickers(id, x, y, yaw, size, hit.tags, (hit?.lie ?? 0) + (state === 21 ? 0.3 : 0));
       if (type >= COPY) extras(s, { id, x, y, type, state, n, size, yaw, r: t.r });
       if (state === 11) stage.ice(x, y, yaw, size * 0.92); else if (state === 10) mark('ring', x, y, 26 * size, '#ffd21f', 0.9, 0.09);
       if (state === 2) item('film').at(x / U, 0, y / U, 0, yaw, 0, size);
@@ -230,6 +269,16 @@ export function createWorld(canvas, ground) {
       heads.push({ x, y, type, hp, size, n, state, yaw });
     }
     return heads;
+  }
+  // Étiquettes restées collées sur la poitrine d'un zombie touché au pistolet.
+  function stickers(id, x, y, yaw, size, n, lie) {
+    for (let j = 0; j < n; j++) { const u = (hashed(id, j) - 0.5) * 0.42, h = 1.02 + hashed(j, id) * 0.36, f = 0.31 + j * 0.006 + h * Math.sin(lie) * 0.9; item('label').at((x / U) + (Math.cos(yaw) * u + Math.sin(yaw) * f) * size, h * Math.cos(lie) * size, (y / U) + (Math.cos(yaw) * f - Math.sin(yaw) * u) * size, Math.PI / 2 + lie, yaw, (hashed(id + j, 5) - 0.5) * 1.3, 0.5 * size); }
+  }
+  const hashed = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233 + 3) * 43758.5; return v - Math.floor(v); };
+  // Zombies battus qui tombent, et éclats des coups : seulement dans la vue à la première personne.
+  function fallen(s, view) {
+    for (const b of s.hits.bodies(s.now)) { if (!view.sees(b.x, b.y)) continue; const t = ZOMBIES[b.type], size = b.type === DUCK ? t.r / 12 : b.type === PALLET ? t.r / 17 : t.r / 14; horde(b.type, b.n, 0).put(b.x / U, b.h * size, b.y / U, b.yaw, size, { walk: 0.01, arms: b.t < 0.5 ? 'up' : undefined, lie: b.lie + b.roll, tilt: b.tilt, tint: col.setRGB(...b.tint) }); if (b.look === 4 && b.t < 1.2) for (let j = 0; j < 3; j++) { const f = (s.now / 700 + j / 3) % 1; puff(b.x + Math.sin(j * 4 + b.at) * 12, 0.3 + f * 1.3, b.y + Math.cos(j * 4) * 12, 0.13 * Math.sin(f * Math.PI), '#4a464a'); } }
+    for (const p of s.hits.specks(s.now)) if (view.sees(p.x, p.y)) p.shape === 'puff' ? puff(p.x, p.h, p.y, p.r, p.color) : item('chunk').at(p.x / U, p.h, p.y / U, p.spin, p.spin * 0.7, 0, p.r, col.set(p.color));
   }
   // Ce qui distingue chaque combat : café fumant du vrai Samuel, bouclier et liens de Cryptophe, lueur des fantômes.
   const bubble = new T.Mesh(new T.SphereGeometry(1, 28, 18), new T.MeshBasicMaterial({ color: '#b06cf0', transparent: true, opacity: 0.26, depthWrite: false, toneMapped: false })); bubble.visible = false; scene.add(bubble);
@@ -273,14 +322,15 @@ export function createWorld(canvas, ground) {
       const r = roster.get(p[0]), color = r?.color ?? '#999999', job = r?.job ?? 0, old = a.P.get(p[0]);
       const dx = p[0] === me ? dir.x : old ? p[1] - old[1] : 0, dy = p[0] === me ? dir.y : old ? p[2] - old[2] : 0, moving = Math.hypot(dx, dy) > 0.01, armed = !!p[9][UP.gun];
       const yaw = turn('p' + p[0], moving ? Math.atan2(dx, dy) : armed ? yawOf(p[5]) : yaws.get('p' + p[0]) ?? 0, dt), X = x / U, Z = y / U;
-      out.push({ p, x, y, r });
+      out.push({ p, x, y, r }); const hidden = s.fps?.hide === p[0];
       if (p[10] === -1) { item('tomb').at(X, 0, Z, 0, 0.15, 0, 1); mark('thick', x, y, 26, color, 0.9); continue; }
       const kind = crowd('p' + job + color, () => employee(job, color), 8);
+      if (!p[4] && hidden) continue;
       if (!p[4]) { kind.put(X, 0.32, Z + 0.5, yaw, 1.12, { lie: -1.5, tint: col.set('#b9c0cc') }); mark('disc', x, y, 44, '#ff4a3a', 0.16 + Math.sin(now / 200) * 0.06); continue; }
       if (duels.person(p, x, y, now)) continue;
       const sat = p[13] === 2;
-      kind.put(X, sat ? 0.42 : 0, Z, yaw, 1.12, { walk: moving && !sat ? now / 75 : 0, arms: armed ? 'aim' : null, hand: armed ? guns : null });
-      mark('thick', x, y, 25, color, 0.95, 0.035);
+      if (!hidden) kind.put(X, sat ? 0.42 : 0, Z, yaw, 1.12, { walk: moving && !sat ? now / 75 : 0, arms: armed ? 'aim' : null, hand: armed ? guns : null });
+      if (!hidden) mark('thick', x, y, 25, color, 0.95, 0.035);
       if (p[13] === 3) item('film').at(X, 0, Z, 0, now / 900, 0, 1.12);
       if (p[14]) { // le Canard en plastique doré trottine derrière son joueur
         const pet = pets.get(p[0]) ?? { x: x - 30, y: y + 20 }, gap = Math.hypot(x - pet.x, y - pet.y), pull = gap > 400 ? 1 : gap > 38 ? 1 - Math.exp(-dt * 6) : 0, face = Math.atan2(x - pet.x, y - pet.y);
@@ -293,7 +343,7 @@ export function createWorld(canvas, ground) {
         spin(orbit + j * Math.PI * 2 / n, ORBIT.r); if (isUltimate({ up: p[9] }, 'pda')) spin(-orbit + j * Math.PI * 2 / n, ORBIT.outer);
       }
     }
-    for (const [id, tx, ty, heat] of b.l) { const o = out.find(o => o.p[0] === id); if (o) { beam(o.x, 1.15, o.y, tx, 0.9, ty, 0.07 + heat / 700, '#ff1a30', heat > 70 ? '#fff4e0' : '#ffc4c4'); mark('disc', tx, ty, 18 + heat / 8, '#ff5a3a', 0.4, 0.9, 0, null, true); } }
+    for (const [id, tx, ty, heat] of b.l) { const o = out.find(o => o.p[0] === id); if (o) { const own = s.fps?.hide === id, c = own ? Math.cos(s.fps.yaw) : 0, n = own ? Math.sin(s.fps.yaw) : 0; beam(o.x + c * 20 - n * 6, own ? 1.45 : 1.15, o.y + n * 20 + c * 6, tx, 0.9, ty, 0.07 + heat / 700, '#ff1a30', heat > 70 ? '#fff4e0' : '#ffc4c4'); mark('disc', tx, ty, 18 + heat / 8, '#ff5a3a', 0.4, 0.9, 0, null, true); } }
     return out;
   }
   function devices(s) {
@@ -320,7 +370,7 @@ export function createWorld(canvas, ground) {
     } else { const [x, y] = at(a.G, e), big = e[3] >= 6, w = big ? 0.5 : 0.35, bob = Math.sin(now / 300 + e[0]) * 0.05; item('note').at(x / U, 0.2 + bob, y / U, 0.35, e[0] % 7 * 0.2 - 0.6, 0.12, w, col.set(big ? '#ff6aa8' : '#ffdc2e')); }
     for (const [id, x, y, left] of b.o) if (left > 10 || now % 500 > 180) { item('donut').at(x / U, 0.62 + Math.sin(now / 250 + id) * 0.09, y / U, -0.35, now / 900 + id, 0, 1.15); mark('disc', x, y, 26, '#ff9ecb', 0.35); }
     for (const [id, x, y] of b.k) { item('trap').at(x / U, 0, y / U, 0, 0.2, 0, 1); mark('ring', x, y, 27 + Math.sin(now / 150 + id) * 4, '#ff3b30', 0.9); }
-    for (const q of b.w) { const f = clamp(1 - q[4] / 1.6, 0, 1); if (q[5]) stage.burning(q, now); mark('disc', q[1], q[2], q[3], '#ff2a20', 0.28); mark('disc', q[1], q[2], q[3] * f, '#ff2a20', 0.4); mark('ring', q[1], q[2], q[3], '#ff5a4a', 1); if (s.map === CAVE) cavern.falling(q, now); }
+    for (const q of b.w) { const f = clamp(1 - q[4] / 1.6, 0, 1); if (q[5]) stage.burning(q, now); signs.zone(q[1], q[2], q[3], f, now); if (s.map === CAVE) cavern.falling(q, now); }
     for (const e of b.z) if (e[3] === DEADZONE) { const [x, y] = at(a.Z, e); mark('disc', x, y, ZOMBIES[DEADZONE].jam, '#1b222c', 0.32); mark('dash', x, y, ZOMBIES[DEADZONE].jam, '#d6dde2', 0.8, 0.03, now / 5000); }
     if (ev?.[0] === EVENT.drill) { mark('disc', ev[2], ev[3], ev[4], '#1fd07a', 0.3); mark('dash', ev[2], ev[3], ev[4], '#d9ffe8', 1, 0.03, now / 1500); mark('square', ev[2], ev[3], 40, '#ffffff', 1, 0.03, 0, meet); }
     if (s.belt) belts(s);
@@ -375,12 +425,12 @@ export function createWorld(canvas, ground) {
     }
     if (ev?.[0] === EVENT.delivery) { const open = ev[5] >= ev[6]; item('crate').at(ev[2] / U, open ? Math.abs(Math.sin(now / 180)) * 0.25 : 0, ev[3] / U, 0, 0.2, 0, 1); mark('disc', ev[2], ev[3], 64, open ? '#6ff0a0' : '#ffb347', 0.3); mark('ring', ev[2], ev[3], 64 + Math.sin(now / 200) * 3, open ? '#6ff0a0' : '#ffb347', 1); if (open) beam(ev[2], 0, ev[3], ev[2], 7, ev[3], 0.5, '#2ee67a', '#0c4a28'); }
     for (const e of b.b) {
-      const [x, y] = at(a.B, e), yaw = yawOf(e[3]);
+      const [x, y] = at(a.B, e), yaw = yawOf(e[3]); if (s.fps && Math.hypot(x - s.eye.x, y - s.eye.y) < 62) continue; // au ras de l'œil, un tir couvrirait l'écran
       if (e[4] === 0) { item('label').at(x / U, 1.1, y / U, 0, yaw, 0, 1); beam(x - Math.cos(e[3]) * 26, 1.1, y - Math.sin(e[3]) * 26, x, 1.1, y, 0.05, '#ffb84a', '#fff0c0'); }
       else if (e[4] === 1) item('plane').at(x / U, 1.1, y / U, 0, yaw, Math.sin(now / 150 + e[0]) * 0.15, 1.15);
       else item('roll').at(x / U, 0.7, y / U, 0, now / 70, 0, 1 + Math.max(0, (e[5] || 10) - 10) / 22);
     }
-    for (const e of b.h) { const [x, y] = at(a.H, e), k = e[4]; mark('disc', x, y, 19, '#ff2a20', 0.45); item('shot' + k).at(x / U, 0.85, y / U, k === 4 ? 0.9 : 0, k === 11 || k === 12 || k === 14 ? yawOf(e[3]) : k === 1 || k >= 5 && k < 8 || k === 9 || k === 13 ? 0 : k === 0 || k === 3 ? yawOf(e[3]) : now / 160, 0, 1.05); }
+    for (const e of b.h) { const [x, y] = at(a.H, e), k = e[4]; mark('disc', x, y, 19, '#ff2a20', 0.45); item('shot' + k).at(x / U, 0.85, y / U, k === 4 ? 0.9 : 0, k === 11 || k === 12 || k === 14 || k === 18 ? yawOf(e[3]) : k === 1 || k >= 5 && k < 8 || k === 9 || k === 13 || k === 16 || k === 19 ? s.fps ? Math.atan2(s.eye.x - x, s.eye.y - y) : 0 : k === 0 || k === 3 ? yawOf(e[3]) : now / 160, 0, 1.05); }
   }
   function effects(s) {
     const { fx, rings, parts, dt, now } = s;
@@ -409,30 +459,40 @@ export function createWorld(canvas, ground) {
     }
     for (const p of parts) { const t = 1 - p.life * 2; item('drop').at(p.x / U, 0.7 + t * (1 - t) * 3 - t * 0.55, p.y / U, 0, 0, 0, p.r / U * 1.7 * (1 - t * 0.6), col.set('#7ed04a')); }
   }
+  const signs = signStage({ item, mark, beam, puff, light, U });
   stage = coldStage({ item, mark, beam, puff, light, horde, scene, U });
-  const duels = duelStage({ item, mark, beam, puff, light, flake: (...a) => stage.flake(...a), chevron, U }), RADIO = { l: -2.3, r: -1.2, wide: 0.05 };
-  const cavern = cavernStage({ item, mark, beam, puff, light, chevron, U });
+  const duels = duelStage({ item, mark, beam, puff, light, flake: (...a) => stage.flake(...a), chevron, signs, U }), RADIO = { l: -2.3, r: -1.2, wide: 0.05 };
+  const cavern = cavernStage({ item, mark, beam, puff, light, chevron, signs, U });
   function light(i, x, y, color, power) { const l = flashes[i]; if (level < 1 || power < l.intensity) return; l.color.set(color); l.position.set(x / U, 2.4, y / U); l.intensity = power; }
 
   function draw(s) {
     leave(); bubble.visible = false;
-    resize(s.W, s.H, s.dpr); const view = look(s.eye); let heads = [], team = [];
+    cam = s.fps ? eyes : top; resize(s.W, s.H, s.dpr); const view = s.fps ? lookFirst(s.eye, s.fps) : look(s.eye); let heads = [], team = [];
     for (let i = 0; i < MAPS.length; i++) if (i === s.map || maps[i]) mapAt(i).visible = i === s.map;
     if (s.ev?.[0] === EVENT.drill) burn(s.ev[2], s.ev[3], s.ev[4], s.ev[7], view, s.now); else if (s.ft?.[3]) burn(...s.ft[3], view, s.now, true); else blaze.visible = flames.visible = false;
     for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
     const dark = s.ev?.[0] === EVENT.blackout; night += ((dark ? NIGHT : 1) - night) * Math.min(1, s.dt * 6);
     sun.color.set(s.cd ? s.cd[3] ? '#ffb48a' : '#e6f1ff' : '#ffe2b4'); sun.intensity = 3 * night; sky.intensity = 0.8 * night; scene.environmentIntensity = 0.32 * night; place(maps[s.map], 0, 0);
     sky.color.set(s.map === ARENA ? '#d8ccff' : s.map === CAVE ? '#c9b3ff' : '#cfe0ff'); if (s.map === CAVE) { sun.color.set('#ffd2a0'); sun.intensity = 2.5; maps[CAVE].userData.shut.visible = true; } if (s.map === ARENA) { const held = s.ft?.[0] === TIP.stopped; frozen += ((held ? 1 : 0) - frozen) * Math.min(1, s.dt * 8); sun.color.lerp(CHILL, frozen); sun.intensity *= 1 - 0.45 * frozen; if (!held) flow += s.dt; const h = s.b ? duels.hands(s) : null; maps[ARENA].userData.tick(flow, h?.a, h?.up); }
+    const calm = maps[s.map].userData.floor; if (calm) { hush += ((loud(s.ft?.[7]) ? 0.36 : 1) - hush) * Math.min(1, s.dt * 6); calm.color.setScalar(hush); } // les signaux ressortent sur un sol assombri
     maps[s.map].userData.shine.color.setScalar(night);
+    const room = s.map === SERVERS; torch.visible = room; scene.fog = room ? FOG : null; for (const c of cones) c.visible = false;
+    if (room) { // panne : la lumière vacille, puis il ne reste que les lampes de poche
+      const out = s.sv?.[0] ?? 0, goal = out === 2 ? 0 : out === 1 && Math.floor(s.now / 70) % 3 ? 0.25 : 1; power += (goal - power) * Math.min(1, s.dt * (out === 1 ? 30 : 9));
+      sun.color.set('#dbe9ff'); sun.intensity = 1.5 * power; sky.color.set('#b9d2ff'); sky.intensity = 0.09 + 0.88 * power; scene.environmentIntensity = 0.015 + 0.25 * power; torch.intensity = 42 * (1 - power); FOG.color.lerpColors(DIM, LIT, power); maps[SERVERS].userData.light(power, s.now); maps[SERVERS].userData.roof.visible = !!s.fps; maps[s.map].userData.shine.color.setScalar(0.35 + 0.65 * power);
+      if (s.sv) sparks(s.sv[2], s.now, { mark, beam, light }, s.eye);
+    }
     if (s.b) { s.view = view; devices(s); items(s); bubble.visible = false; if (s.ft?.[4]?.[2]) { const [, , , x, y] = s.ft[4]; item('cup').at(x / U, 0, y / U, 0, 0.4, 0, 1); mark('ring', x, y, 42 + Math.sin(s.now / 200) * 3, '#ffb36a', 0.8, 0.04); wisps(x, y, 0.9, 1.7, 0.24, s.now); }
-      if (s.ft?.[2]) meetingRoom(s.ft[2], s.now); if (s.ft?.[5]) desks(s.ft[5], s.me, s.now); team = people(s); if (s.cd) stage.draw({ cd: s.cd, now: s.now, view, wind: s.ft?.[6]?.[1], players: team.filter(o => o.p[4] && o.p[17] >= 0).map(o => ({ x: o.x, y: o.y, frozen: true, crack: o.p[17] > 0 })) }); heads = zombies(s, view); if (s.ft?.[7]?.length) { const boss = heads.find(h => h.type > FIRST_BOSS + YETI); duels.things(s.ft[7], boss, s.now); if (s.map === CAVE) cavern.things(s.ft[7], boss, s.now); } duels.duties(s.ft?.[8], team, s.now); cavern.duties(s.ft?.[8], team, s.now); effects(s); if (level === 0) { for (const t of team) mark('disc', t.x, t.y + 4, 22, '#05081a', 0.35, 0.02); for (const h of heads.slice(0, 120)) mark('disc', h.x, h.y + 4, 18 * h.size, '#05081a', 0.3, 0.02); } }
+      if (s.ft?.[2]) meetingRoom(s.ft[2], s.now); if (s.ft?.[5]) desks(s.ft[5], s.me, s.now); team = people(s); if (s.cd) stage.draw({ cd: s.cd, now: s.now, view, wind: s.ft?.[6]?.[1], players: team.filter(o => o.p[4] && o.p[17] >= 0).map(o => ({ x: o.x, y: o.y, frozen: true, crack: o.p[17] > 0 })) }); heads = zombies(s, view); if (s.hits && s.fps) fallen(s, view); if (s.ft?.[7]?.length) { const boss = heads.find(h => h.type >= FIRST_BOSS); duels.things(s.ft[7], boss, s.now, s.fps && s.eye); if (s.map === CAVE) cavern.things(s.ft[7], boss, s.now); } duels.duties(s.ft?.[8], team, s.now); cavern.duties(s.ft?.[8], team, s.now); effects(s); if (level === 0) { for (const t of team) mark('disc', t.x, t.y + 4, 22, '#05081a', 0.35, 0.02); for (const h of heads.slice(0, 120)) mark('disc', h.x, h.y + 4, 18 * h.size, '#05081a', 0.3, 0.02); } }
     if (yaws.size > 900) yaws.clear();
+    if (s.fps) hold(s, s.fps);
+    if (s.sv?.[0] === 2) for (const [i, t] of team.entries()) if (t.p[4] && t.p[0] !== s.fps?.hide && cones[i]) { const m = cones[i], a = t.p[5]; m.visible = true; m.position.set(t.x / U + Math.cos(a) * 0.5, 1.35, t.y / U + Math.sin(a) * 0.5); m.rotation.y = Math.PI / 2 - a; mark('disc', t.x + Math.cos(a) * 150, t.y + Math.sin(a) * 150, 70, '#ffe9bf', 0.07, 0.03, 0, null, true); }
     flush();
     R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
     return { team, heads, view };
   }
   function flush() {
-    for (const c of made.values()) c.end(); for (const p of Object.values(props)) p.end(); guns.end(); stage.end();
+    for (const c of made.values()) c.end(); for (const p of Object.values(props)) p.end(); guns.end(); arm.end(); hand.end(); flashlight.end(); stage.end();
     for (const [k, pool] of [plain, printed].entries()) for (let i = taken[k]; i < pool.length; i++) pool[i].visible = false;
     for (const r of [cores, halos]) { r.m.count = r.n; r.m.visible = r.n > 0; if (r.n) send(r.m, r.n); r.m.instanceMatrix.needsUpdate = r.m.instanceColor.needsUpdate = true; r.n = 0; }
     steam.count = steams; steam.visible = steams > 0; steam.instanceMatrix.needsUpdate = true; steams = 0;
@@ -442,7 +502,8 @@ export function createWorld(canvas, ground) {
   // --- Introduction : la salle de réunion, montée loin des cartes le temps de la scène.
   const FAR = -400, rooms = {};
   function intro({ W: w, H: h, dpr, t, team, tale }) { // tale : introduction ou cinématique de victoire, voir src/story.js
-    const arena = tale.key === 'arena' || tale.key === 'freedom', name = arena ? 'arena' : tale.key; resize(w, h, dpr); const room = rooms[name] ??= (() => { const g = { depot: buildDepot, cold: buildFreezer, meeting: buildMeeting, arena: buildSet, cave: () => new T.Group() }[name](); g.position.x = FAR; scene.add(g); return g; })(); leave();
+    if (tale.key === 'servers') return firstPerson({ w, h, dpr, t, team, o: tale.scene(t) });
+    const arena = tale.key === 'arena' || tale.key === 'freedom', name = arena ? 'arena' : tale.key; cam = top; plainAir(); resize(w, h, dpr); const room = rooms[name] ??= (() => { const g = { depot: buildDepot, cold: buildFreezer, meeting: buildMeeting, arena: buildSet, cave: () => new T.Group() }[name](); g.position.x = FAR; scene.add(g); return g; })(); leave();
     for (const m of maps) if (m) m.visible = false; room.visible = true; blaze.visible = flames.visible = false;
     for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
     const o = tale.scene(t), [cx, cy, cz, far, tip] = o.cam, wide = far * Math.max(1, 1.45 / (w / h)), jolt = Math.sin(t * 70) * 0.05 * o.shake + (o.burst !== null ? Math.sin(t * 90) * 0.1 * (1 - o.burst) : 0);
@@ -466,6 +527,19 @@ export function createWorld(canvas, ground) {
     flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
     return { state: o, heads: { bruno: head(c.x, o.zombie ? 3.9 : 2.75, c.z), baker: head(k.x, 2.75, k.z) } };
   }
+  // Salle des serveurs : la scène se joue dans la vraie carte, par les yeux du premier joueur.
+  function firstPerson({ w, h, dpr, t, team, o }) {
+    const [x, y, z, yaw, pitch] = o.cam, jolt = Math.sin(t * 70) * 0.03 * o.shake, room = mapAt(SERVERS), on = o.power, now = t * 1000; leave(); plainAir(); cam = eyes; resize(w, h, dpr);
+    for (const m of maps) if (m) m.visible = false; room.visible = true; place(room, 0, 0); bubble.visible = blaze.visible = flames.visible = false; for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
+    lookFirst({ x: x * U, y: z * U }, { yaw: yaw + jolt, pitch: pitch + jolt, h: y, roll: jolt });
+    scene.fog = FOG; FOG.color.lerpColors(DIM, LIT, on); sun.color.set('#dbe9ff'); sun.intensity = 1.5 * on; sky.color.set('#b9d2ff'); sky.intensity = 0.05 + 0.92 * on; scene.environmentIntensity = 0.01 + 0.255 * on;
+    torch.visible = true; torch.intensity = 48 * o.lamp; room.userData.light(on, now); room.userData.roof.visible = true; room.userData.shine.color.setScalar(on < 0.1 ? 0.12 : 0.35 + 0.65 * on);
+    const heads = serverTale(o, t, team, { crowd, horde, item, mark, light, spot });
+    if (t > 18.6) { // la lampe, tenue à la main
+      const up = Math.min(1, (t - 18.6) * 2.5), bob = Math.sin(o.walk) * 0.012; m1.compose(v1.set(0.2, -0.36 + 0.18 * up + bob, -0.42), q1.setFromEuler(e1.set(0.06, Math.PI + 0.08, 0, 'YXZ')), v2.setScalar(0.42)).premultiply(cam.matrixWorld); flashlight.put(m1); arm.put(m1, col.set(team[0].color));
+    }
+    flush(); power = 1; R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam); sky.color.set('#cfe0ff'); return { state: o, heads };
+  }
   function depot(o, t, team, room, head) {
     room.userData.open(o.door); const at = (x, y, z) => [(FAR + x) * U, y, z * U];
     room.userData.roof.visible = !o.inside;
@@ -480,6 +554,7 @@ export function createWorld(canvas, ground) {
     flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); R.render(scene, cam);
     const first = o.crew(0); return { duck: head(o.duck.x, o.duck.y + 0.9, o.duck.z), worker: head(o.worker.x, 2.75, o.worker.z), team: first.seen ? head(first.x, 2.75, first.z) : head(o.car.x, 2.7, o.car.z) };
   }
+  const plainAir = () => { scene.fog = null; torch.visible = false; for (const c of cones) c.visible = false; };
   const leave = () => { for (const r of Object.values(rooms)) r.visible = false; };
 
   // --- Studio : portraits des personnages, sur fond transparent, recopiés dans les pages du menu.
@@ -499,7 +574,7 @@ export function createWorld(canvas, ground) {
   const foe = (type, o) => ({ key: 'z' + type, make: () => zombie(type), arms: 'zombie', ...o });
   // Vue d'ensemble d'une carte, pour sa vignette.
   function thumb(target, i) {
-    const w = Math.min(target.width, canvas.width), t = Math.min(target.height, canvas.height), shown = maps.map(m => m?.visible); for (const [j, m] of maps.entries()) if (m) m.visible = j === i; mapAt(i).visible = true; place(mapAt(i), 0, 0);
+    const w = Math.min(target.width, canvas.width), t = Math.min(target.height, canvas.height), shown = maps.map(m => m?.visible); for (const [j, m] of maps.entries()) if (m) m.visible = j === i; mapAt(i).visible = true; place(mapAt(i), 0, 0); plainAir(); if (i === SERVERS) { mapAt(i).userData.light(1, 0); mapAt(i).userData.roof.visible = false; }
     const c = new T.PerspectiveCamera(24, target.width / target.height, 4, 300), round = !!MAPS[i].arena, x = round ? DIAL.x : i ? 26 : 30, z = round ? DIAL.z + 1 : i ? 17 : 20, far = round ? 1.6 : 1; c.position.set(x, 44 * far, z + 40 * far); c.lookAt(x, 0, z); sun.target.position.set(x, 0, z); sun.position.copy(sun.target.position).add(SUN);
     R.setScissorTest(true); R.setScissor(0, 0, w, t); R.setViewport(0, 0, w, t); R.render(scene, c); R.setScissorTest(false);
     target.getContext('2d').drawImage(canvas, 0, canvas.height - t, w, t, 0, 0, target.width, target.height); for (const [j, m] of maps.entries()) if (m) m.visible = shown[j] ?? false;
@@ -507,7 +582,7 @@ export function createWorld(canvas, ground) {
   setQuality(2); mapAt(0);
   // Prépare d'avance tous les modèles et réglages de la carte graphique, sous le sol : sinon l'image se fige à chaque nouveau zombie.
   function warm() {
-    for (let n = 0; n < 4; n++) chief(n, true).put(30, -40, 20, 0, 1);
+    for (const n of [0, 1, 2, 3, 22]) chief(n, true).put(30, -40, 20, 0, 1); horde(COPY, VIRUS_FIGHT.mark).put(30, -40, 20, 0, 1);
     for (let t = 0; t < FIRST_BOSS; t++) if (t !== FIVES && t !== COPY && t !== GHOST) for (const style of [0, 1, 2]) horde(t, 0, style).put(30, -40, 20, 0, 1);
     for (const n of [0, 1]) crowd('z' + FIVES + n, () => zombie(FIVES, n), 250).put(30, -40, 20, 0, 1);
     for (let n = 0; n < BOSSES.length; n++) chief(n).put(30, -40, 20, 0, 1); horde(BONE, 1).put(30, -40, 20, 0, 1);
@@ -519,5 +594,5 @@ export function createWorld(canvas, ground) {
   const gl = R.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   const advice = /swiftshader|llvmpipe|basic render|software/i.test(card) ? -1 : /intel|radeon\(tm\) graphics|vega|mali|adreno|powervr/i.test(card) && !/arc/i.test(card) ? 1 : 2;
   if (advice >= 0) warm();
-  return { advice, renew, intro, card, warm, draw, project, resize, setQuality, shoot, hero, foe, thumb, get unit() { return unit; }, get level() { return level; }, info: R.info, renderer: R };
+  return { advice, renew, intro, card, warm, draw, project, spot, resize, setQuality, shoot, hero, foe, thumb, get unit() { return unit; }, get level() { return level; }, info: R.info, renderer: R };
 }

@@ -1,12 +1,13 @@
 // Les boss de l'entrepôt (7 à 11) et de la chambre froide (12 à 16). Des personnages et des machines inventés.
 import { Kit } from './kit.js';
 import { figure, helmet, vest } from './people.js';
+import { SERVER_CHIEFS } from './chiefs-serveurs.js';
 
 const rig = joints => ({ body: new Kit(), legL: new Kit(), legR: new Kit(), armL: new Kit(), armR: new Kit(), joints: { body: [0, 0, 0], ...joints } });
 // Le bras est tendu devant : dans ce repère, posé sur la main, le haut est vraiment le haut.
 const held = (f, side, fn, x = 0, z = 0) => f[side].at(x, -0.47, z, fn, [1.42, 0, 0]);
 // Petites lettres en relief, faites de pavés : 3 points de large, 5 de haut.
-const FONT = { G: '61556', A: '25755', C: '61116', D: '35553', E: '71317', É: '71317', I: '72227', L: '11117', M: '57755', N: '35555', O: '25552', P: '35311', Q: '25576', R: '35355', S: '61243', T: '72222', U: '55557', V: '55552', X: '55255', Z: '74217', 0: '75557', 1: '23227', 3: '74647', 4: '55744', '-': '00700', ' ': '00000' };
+const FONT = { B: '35353', F: '71311', H: '55755', K: '55355', '%': '54215', '!': '22202', '?': '74202', '#': '57575', '*': '05250', 2: '74717', 5: '71747', 8: '75757', 9: '75747', G: '61556', A: '25755', C: '61116', D: '35553', E: '71317', É: '71317', I: '72227', L: '11117', M: '57755', N: '35555', O: '25552', P: '35311', Q: '25576', R: '35355', S: '61243', T: '72222', U: '55557', V: '55552', X: '55255', Z: '74217', 7: '74222', 0: '75557', 1: '23227', 3: '74647', 4: '55744', '-': '00700', ' ': '00000' };
 export function word(k, text, x, y, z, h, color, o = {}) {
   const u = h / 5, w = (text.length * 4 - 1) * u;
   return k.at(x, y, z, q => [...text].forEach((c, i) => {
@@ -206,4 +207,4 @@ export function reine(fake) {
   return f;
 }
 const MADE = [cariste, preparatrice, inventaire, securite, quai, cuisinier, general, controleur, compresseur, reine];
-export const chief = n => MADE[n - 7]();
+export const chief = n => (SERVER_CHIEFS[n] ?? MADE[n - 7])();

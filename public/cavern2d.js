@@ -3,6 +3,7 @@ import { WORLD } from '../src/shared.js';
 import { DISC } from '../src/maps.js';
 import { THING } from '../src/fight-kit.js';
 import { CLAWS, PILLARS } from '../src/fights-caverne.js';
+import { sector2d } from './signs2d.js';
 import { MOUTH } from '../src/story-caverne.js';
 
 const FONT = '"Segoe UI",system-ui,sans-serif', TAU = Math.PI * 2, INK = '#1d1528', HUES = ['#b98cff', '#6fe3ff', '#ffb95a'];
@@ -71,7 +72,7 @@ export function falling2d(g, [id, x, y, r, left]) { disc(g, x, y, r * 0.4 * Math
 export function cavern2d(g, list, now) {
   for (const [id, kind, x, y, r, a, k, c] of list) {
     const f = k / 100;
-    if (kind === THING.claw) { const w = CLAWS.swipe.half, cone = (d, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x, y); g.arc(x, y, d, a - w, a + w); g.fill(); }; cone(r, '#ff302044'); cone(r * f, '#ff302055'); g.strokeStyle = '#ffd0c0'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, a - w, a + w); g.closePath(); g.stroke(); }
+    if (kind === THING.claw) sector2d(g, x, y, r, a, CLAWS.swipe.half, f, now);
     else if (kind === THING.cover) { // l'ombre du pilier, où le rugissement ne porte pas
       for (const [d, w] of [[210, 62], [150, 54], [95, 46]]) disc(g, x + Math.cos(a) * d, y + Math.sin(a) * d, w, '#4be08a55'); ring(g, x + Math.cos(a) * 95, y + Math.sin(a) * 95, 46 + 4 * Math.sin(now / 140), '#fff', 4, [14, 9], -now / 30);
     } else if (kind === THING.stack) {

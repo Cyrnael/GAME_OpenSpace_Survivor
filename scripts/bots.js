@@ -1,5 +1,5 @@
 // Équipe simulée qui esquive, ramasse, relève et suit les consignes : sert à mesurer la difficulté, pas à jouer.
-// bun scripts/bots.js <dossier du jeu> <carte 0 à 4> <joueurs> <première partie> <dernière + 1> [options JSON : style (0 à 3, sinon tous), job, hard (0 à 2), noEvents, noRides, noGags ; slow et err : joueurs moins vifs (pas entre deux décisions, part d'erreurs)]
+// bun scripts/bots.js <dossier du jeu> <carte 0 à 5> <joueurs> <première partie> <dernière + 1> [options JSON : style (0 à 3, sinon tous), job, hard (0 à 2), noEvents, noRides, noGags ; slow et err : joueurs moins vifs (pas entre deux décisions, part d'erreurs)]
 const [,,dir,map,n,from,to,opt]=process.argv,O=JSON.parse(opt??'{}');
 const {Game}=await import(dir+'/src/sim.js'),{UPGRADES}=await import(dir+'/src/upgrades.js'),S=await import(dir+'/src/shared.js'),EV=await import(dir+'/src/events.js').catch(()=>({})),MP=await import(dir+'/src/maps.js').catch(()=>null),CO=await import(dir+'/src/cold.js').catch(()=>null);
 const {PLAYER,WORLD,ZOMBIES}=S;
@@ -7,12 +7,15 @@ const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.i
 const deaths={};const {sheltered}=await import(dir+'/src/yeti.js').catch(()=>({}));
 const KIT=await import(dir+'/src/fight-kit.js').catch(()=>null),FI=await import(dir+'/src/fights.js');
 const CV=await import(dir+'/src/fights-caverne.js').catch(()=>null);
+const FA=await import(dir+'/src/fights-arene.js').catch(()=>null);
+const GD=await import(dir+'/src/guide.js').catch(()=>null);
 const TR=await import(dir+'/src/traffic.js').catch(()=>({}));
+const SV=await import(dir+'/src/servers.js').catch(()=>null);
 const DIRS=[[0,0]];for(let i=0;i<16;i++)DIRS.push([Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
 const sp0=PLAYER.speed;
 function think(g,p,i){
   const obs=g.obstacles??MP?.MAPS[g.map]?.obstacles??S.OBSTACLES??[],e=g.event,k=e?.kind,E=EV.EVENT??{};
-  const near=g.zombies.filter(z=>z.hp>0&&Math.hypot(z.x-p.x,z.y-p.y)<330),shots=g.shots.filter(s=>Math.hypot(s.x-p.x,s.y-p.y)<330),zones=g.zones.filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<q.r+250),traps=(g.traps??[]).filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<200);
+  const near=g.zombies.filter(z=>z.hp>0&&Math.hypot(z.x-p.x,z.y-p.y)<330&&(!g.fps||O.allSeeing||Math.hypot(z.x-p.x,z.y-p.y)<95||(!SV.behind(p,z)&&SV.sees(p,z,obs)))),shots=g.shots.filter(s=>Math.hypot(s.x-p.x,s.y-p.y)<330),zones=g.zones.filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<q.r+250),traps=(g.traps??[]).filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<200);
   const down=[...g.players.values()].filter(q=>!q.alive&&!q.dead).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0],mates=[...g.players.values()].filter(q=>q!==p&&q.alive);
   let goal=null,w=0; const close=(l,m)=>{let b=null,d=m;for(const o of l){const v=Math.hypot(o.x-p.x,o.y-p.y);if(v<d){d=v;b=o}}return b};
   if(e&&k===E.drill&&!O.ignoreDrill){goal={x:e.x,y:e.y};w=Math.hypot(p.x-e.x,p.y-e.y)>60?3:0}
@@ -25,10 +28,10 @@ function think(g,p,i){
     else if(todo.length&&!O.ignoreChain){goal=todo.length>1&&mates.length?todo[i%todo.length]:close(todo,9999);w=Math.hypot(goal.x-p.x,goal.y-p.y)>40?2.5:0.1}
     else if(p.cold.bat<0.3||p.cold.plug&&p.cold.bat<0.95){goal=close(MP.STATIONS,9999);p.cold.plug=true;w=Math.hypot(goal.x-p.x,goal.y-p.y)>70?1.8:0.3}else p.cold.plug=false;
   }
-  if(g.fight?.n===17){const F=g.fight,B=g.boss;if(goal&&w===0.3)w=0;
-    if(!down){if(!goal||!w){goal=B;w=Math.hypot(B.x-p.x,B.y-p.y)>(melee0(p)?70:300)?0.8:0}
-      if(F.rewind){const l=g.zombies.filter(z=>z.type===S.BONE&&z.hp>0);if(l.length){goal=l[i%l.length];w=Math.hypot(goal.x-p.x,goal.y-p.y)>(melee0(p)?50:130)?3:0.1}}
-      if(F.stop){const l=F.stop.tiles.slice().sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));goal=l[0];w=Math.hypot(goal.x-p.x,goal.y-p.y)>35?6:0.1}}
+  let led=null;if(g.fight?.n===17){const F=g.fight,B=g.boss;if(goal&&w===0.3)w=0; // arène : il suit la flèche de la consigne, comme un joueur
+    if(!down&&(!goal||!w)){goal=B;w=Math.hypot(B.x-p.x,B.y-p.y)>(melee0(p)?70:300)?0.8:0}
+    if(!O.ignoreFight){const s=GD.guide({ft:FI.fightView(g),zones:g.zones.map(q=>[q.id,q.x,q.y,q.r]),zombies:g.zombies.filter(z=>z.hp>0).map(z=>[z.id,z.x,z.y,z.type,100]),team:[...g.players.values()].filter(q=>q.alive),me:p.id,at:p,obstacles:obs});
+      if(s?.ok){if(!F.rewind){goal=null;led='ok'}}else if(s?.look==='hit'){const d=Math.hypot(s.x-p.x,s.y-p.y);goal=s;w=d>(melee0(p)?50:130)?3:0.1}else if(s){goal=s;w=7;led='go'}}
   }
   if(g.fight?.n===18){const F=g.fight,B=g.boss,c=F.cast;if(goal&&w===0.3)w=0; // caverne : piliers, cercle, miel et réveils
     const behind=q=>{const d=Math.hypot(q.x-B.x,q.y-B.y)||1;return{x:q.x+(q.x-B.x)/d*95,y:q.y+(q.y-B.y)/d*95}},cover=()=>CV.PILLARS.map(behind).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0],go=(q,k,d)=>{goal=q;w=Math.hypot(q.x-p.x,q.y-p.y)>d?k:0.1};
@@ -50,6 +53,12 @@ function think(g,p,i){
     else if(V[8]&&V[8][0]===KIT.DUTY.label&&V[8][1].some(r=>r[0]===p.id)){goal=g.boss;w=4}
     else if(!down){const pan=V[7].filter(o=>o[1]===T.panel&&!o[7]),off=V[7].filter(o=>o[1]===T.heater&&o[6]<100);
       if(pan.length){const o=pan[i%pan.length];goal={x:o[2],y:o[3]};w=2.6}else if(off.length&&(i+g.wave)%2===0){const o=off.sort((a,b)=>Math.hypot(a[2]-p.x,a[3]-p.y)-Math.hypot(b[2]-p.x,b[3]-p.y))[0];goal={x:o[2],y:o[3]};w=Math.hypot(o[2]-p.x,o[3]-p.y)>50?1.8:0.4}}}
+  let shootAt=null;p.away=null;if(g.srv&&F&&!O.ignoreFight&&!down){const B=g.boss,go=(q,k,d)=>{goal=q;w=Math.hypot(q.x-p.x,q.y-p.y)>d?k:0.1},at=(q,d,k)=>{if(Math.hypot(q.x-p.x,q.y-p.y)<520&&SV.sees(p,q,obs))shootAt=q;else go(q,k,d)}; // boss de la salle des serveurs
+    if(F.n===20&&!(F.open>0)){const q=F.pads.find(o=>!o.a&&o.c===F.code[F.at]);if(q)at(q,60,2.2)}
+    if(F.n===20&&F.open>0||F.n===21&&F.broken&&!goal)go(B,1.6,melee0(p)?75:260);
+    if(F.n===22&&F.dark){go(B,1.4,260);if(Math.hypot(B.x-p.x,B.y-p.y)<520&&SV.sees(p,B,obs))shootAt=B}
+    if(F.n===23){const T=F.turrets.find(o=>Math.hypot(o.x-p.x,o.y-p.y)<520&&SV.sees(p,o,obs));if(T)shootAt=T;const a=F.face+(i%2?0.45:-0.45)*(i?1:0),d=melee0(p)?80:230;if(!(p.hp<p.maxHp*0.4))go({x:B.x+Math.cos(a)*d,y:B.y+Math.sin(a)*d},2,40)}
+    if(F.n===24){const q=F.popups.slice().sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];if(q&&Math.hypot(q.x-p.x,q.y-p.y)<330&&SV.sees(p,q,obs))shootAt=q}}
   const melee=p.hp>p.maxHp*0.35&&UPGRADES.every((u,i)=>!u.weapon||!p.up[i]||u.key==='pda'||u.key==='stamp');if(melee&&g.boss&&!down){const B=g.boss;if(B){goal=B;w=1.2}}
   let best=1e9,bd=DIRS[0];const sp=PLAYER.speed;
   for(const d of DIRS){let c=0;
@@ -65,10 +74,18 @@ function think(g,p,i){
       if(beam&&Math.hypot(x-beam[2],y-beam[3])<beam[4]&&KIT.turnTo(beam[5],Math.atan2(y-beam[3],x-beam[2]))<0.5)c+=2.2*f;
       if(pull){const q=Math.hypot(x-pull[2],y-pull[3]);if(q<pull[4])c+=3*(1-q/pull[4])*f+(q<130?4*f:0)}
       if(gust&&!sheltered(obs,{x,y},Math.atan2(y-gust[3],x-gust[2])))c+=0.9*f;
-      if(g.fight?.sweep){const s=g.fight.sweep,a=g.fight.a+(s.warn>0?0:s.dir*0.5*t);for(const [b,len] of [[0,735],[Math.PI,470]]){const u=x-1200,v=y-800,on=u*Math.cos(a+b)+v*Math.sin(a+b),off=(-u*Math.sin(a+b)+v*Math.cos(a+b))*s.dir;if(on>-20&&on<len+20&&off>-45&&off<150)c+=(off<48?7:2*(1-(off-48)/100))*f}}
+      if(g.fight?.n===17&&!O.ignoreFight){const F=g.fight,A=FA,u=x-1200,v=y-800;
+        for(const q of [...F.quarts?.slices??[],...F.half?.slices??[]])if(led==='ok'&&A.inSlice(q,{x,y}))c+=6*f;
+        for(const q of F.rifts)if(Math.hypot(x-q.x,y-q.y)<q.r+18)c+=4*f;
+        for(const q of F.bombs?.list??[])if(q.on!==p&&Math.hypot(x-q.x,y-q.y)<q.r+20)c+=5*f;
+        if(led==='ok'){for(const q of [...F.stop?.tiles??[],...F.towers?.list??[]]){const d0=Math.hypot(p.x-q.x,p.y-q.y);if(d0<q.r&&Math.hypot(x-q.x,y-q.y)>q.r-12)c+=8*f}}
+        if(F.sweep){const s=F.sweep,a=F.a+(s.warn>0?0:s.dir*0.5*t);for(const [b,len] of [[0,735],[Math.PI,470]]){const on=u*Math.cos(a+b)+v*Math.sin(a+b),off=(-u*Math.sin(a+b)+v*Math.cos(a+b))*s.dir;if(on>-20&&on<len+20&&off>-45&&off<150)c+=(off<48?7:2*(1-(off-48)/100))*f}}}
       if(g.fight?.n===18&&!O.ignoreFight){const F=g.fight,B=g.boss,q=F.cast,u=x-B.x,v=y-B.y;if(q?.name==='swipe'&&Math.hypot(u,v)<360&&KIT.turnTo(Math.atan2(v,u),B.a)<1.2)c+=6*f;
         if(q?.name==='stampede'||B.dash>0){const al=u*Math.cos(B.a)+v*Math.sin(B.a),off=Math.abs(-u*Math.sin(B.a)+v*Math.cos(B.a));if(al>-20&&off<90&&!CV.hidden(B,{x,y}))c+=5*f}
         if(q?.solo&&Math.hypot(x-q.x,y-q.y)<150)c+=6*f;for(const h of F.honey)if(Math.hypot(x-h.x,y-h.y)<h.r+10)c+=1.4*f}
+      if(g.fight?.laser){const l=g.fight.laser,B=g.boss;for(let i=0;i<l.n;i++){const a=l.a+i*Math.PI+(l.warn>0?0:l.dir*0.5*t),u=x-B.x,v=y-B.y,on=u*Math.cos(a)+v*Math.sin(a),off=(-u*Math.sin(a)+v*Math.cos(a))*l.dir;if(on>0&&off>-45&&off<150&&SV.reach(B,a,1000,obs)>on-20)c+=(off<48?7:2.5*(1-(off-48)/100))*f}}
+      if(g.fight?.popups)for(const q of g.fight.popups)if(Math.hypot(x-q.x,y-q.y)<145&&q.left<1.6)c+=5*f;
+      if(g.srv)for(const [i,w] of g.srv.wires.entries())if(w.state&&SV.toCable({x,y},MP.CABLES[i])<34)c+=(w.state===2?4:1.5)*f;
       for(const q of traps)if(Math.hypot(x-q.x,y-q.y)<55)c+=3*f;
       if(C){for(const q of C.labels??[])if(!q.back&&!(p.cold.peel>g.time)&&Math.hypot(x-q.x,y-q.y)<52)c+=2.5*f;if(F?.wind&&!sheltered(obs,{x,y},F.wind.a))c+=0.8*f}
       if(F?.area?.k>0&&EV.inFire(EV.safeArea(F.area.x,F.area.y,F.area.r,Math.min(1,F.area.k+0.04)),x,y))c+=6*f;
@@ -82,6 +99,11 @@ function think(g,p,i){
     if(p.lx!==undefined)c-=0.15*(d[0]*p.lx+d[1]*p.ly);
     if(c<best){best=c;bd=d}}
   p.lx=bd[0];p.ly=bd[1];g.setInput(p.id,bd[0],bd[1]);
+  if(g.fps){ // salle des serveurs : il se tourne vers le zombie visible le plus proche, à vitesse humaine et sans viser parfaitement
+    let t=null,m=650;for(const z of g.zombies){const d=Math.hypot(z.x-p.x,z.y-p.y)+(SV.behind(p,z)?200:0);if(z.hp>0&&d<m&&SV.sees(p,z,obs)){m=d;t=z}}
+    if(shootAt&&!(m<130))t=shootAt;
+    const goalA=t?Math.atan2(t.y-p.y,t.x-p.x)+(g.random()-0.5)*0.16:Math.atan2(bd[1],bd[0]),dA=Math.atan2(Math.sin(goalA-p.aim),Math.cos(goalA-p.aim)),max=(O.turn??5)*(O.slow??3)/30;
+    g.setAim(p.id,p.aim+Math.max(-max,Math.min(max,dA)),!!t&&Math.abs(dA)<0.5)}
 }
 const melee0=p=>UPGRADES.every((u,i)=>!u.weapon||!p.up[i]||['pda','stamp','ink','jack'].includes(u.key));
 let LV=0,wins=0,N=0,W=0,T=0;const fights={};const why={},ends=[];

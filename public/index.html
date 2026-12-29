@@ -15,7 +15,13 @@
   <ul id="team"></ul>
   <div id="xp"><i></i></div><div id="level"></div><div id="lives" hidden></div>
   <ul id="gear"></ul>
-  <div id="boss" hidden><div id="boss-name"></div><div class="bar"><i id="boss-hp"></i></div><div id="boss-week" hidden></div><div id="boss-tip" hidden></div></div>
+  <div id="shooter" hidden>
+    <div id="foes"></div>
+    <ul id="feed"></ul>
+    <div id="life"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><b id="life-n">100</b><span class="gauge"><i id="life-lag"></i><i id="life-now"></i></span></div>
+    <ul id="guns" aria-label="Tes armes"></ul>
+  </div>
+  <div id="boss" hidden><div id="boss-name"></div><div class="bar"><i id="boss-hp"></i></div><div id="boss-week" hidden></div><div id="boss-tip" hidden></div><div id="boss-soon" hidden></div></div>
   <div id="event" role="status" hidden><span id="event-icon"></span><div><strong id="event-name"></strong><span id="event-text"></span></div><b id="event-left"></b><i id="event-bar"></i></div>
   <div id="news" role="status" hidden></div>
   <div id="intro" hidden><strong id="intro-name"></strong><em id="intro-line"></em></div>
@@ -57,7 +63,7 @@
       <button id="solo" value="solo"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="15" r="9"/><path d="M7 43c0-11 7-17 17-17s17 6 17 17z"/></svg><span><strong>Jouer en solo</strong>Seul contre tous, avec pause</span></button>
       <button id="multi" value="multi"><svg viewBox="0 0 64 48" aria-hidden="true"><circle cx="13" cy="19" r="7"/><circle cx="51" cy="19" r="7"/><path d="M0 43c0-9 5-14 13-14 3 0 5 1 7 2-4 3-6 7-6 12zM64 43c0-9-5-14-13-14-3 0-5 1-7 2 4 3 6 7 6 12z"/><circle cx="32" cy="14" r="9"/><path d="M17 43c0-11 6-16 15-16s15 5 15 16z"/></svg><span><strong>Multijoueur</strong>Jusqu'à 8 sur le même réseau</span></button>
     </div>
-    <div id="help"><span><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou les flèches pour bouger. Tes armes attaquent toutes seules.</span><div><button class="top-open" type="button">Classement</button><button id="rules-open" type="button">Voir les règles</button></div></div>
+    <div id="help"><span><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> <span id="how"></span></span><div><button class="top-open" type="button">Classement</button><button id="rules-open" type="button">Voir les règles</button></div></div>
   </form>
   <section id="lobby" hidden>
     <div id="sum"><p id="result" hidden></p><button id="swap" type="button" hidden></button></div>
@@ -91,6 +97,7 @@
     <dt>Bureau hors du temps</dt><dd>L'arène du Maître du Temps. Elle s'ouvre quand Gryzzly est battu dans sa caverne.</dd>
     <dt>Réagir</dt><dd>Un bandeau jaune annonce un événement surprise : lis la consigne.</dd>
     <dt>Chambre froide</dt><dd>Le sol glisse et le froid vide ta batterie : à plat, tes armes ralentissent. Recharge-la aux bornes vertes.</dd>
+    <dt>Salle des serveurs</dt><dd>Tu vois par les yeux de ton personnage. La souris tourne la tête, le clic gauche gardé appuyé tire là où tu regardes, la touche A te retourne d'un coup. Un chevron orange signale un zombie hors de vue, rouge quand il va frapper : recule ou tue-le avant. Au clavier : flèches gauche et droite pour tourner, Espace pour tirer. Chaque boss a sa parade : lis la consigne en haut de l'écran. Écarte-toi des câbles qui crépitent, et garde une deuxième arme pour les mises à jour.</dd>
     <dt>S'entraider</dt><dd>Reste à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.</dd>
     <dt>Revenir</dt><dd>Un boss battu a une chance sur deux de donner une vie au groupe.</dd>
   </dl>
@@ -107,12 +114,15 @@
   <div>
     <h2 id="pause-title">Pause</h2>
     <button id="resume">Reprendre</button>
+    <label id="mouse-box" hidden>Vitesse de la souris <input id="mouse" type="range" min="5" max="100" step="5"></label>
     <button id="quit" class="plain">Retour au menu</button>
     <p id="pause-text"></p>
     <p>Échap pour reprendre</p>
   </div>
 </section>
 <div id="burn" hidden></div>
+<div id="low" hidden></div>
+<div id="lock" hidden>Clique pour viser à la souris</div>
 <section id="dice" aria-labelledby="dice-title" hidden>
   <h2 id="dice-title">Objet unique : le Canard en plastique doré</h2>
   <p id="dice-text" role="status"></p>

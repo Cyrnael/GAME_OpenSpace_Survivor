@@ -86,7 +86,7 @@ const REWARD = {
 };
 
 // Sans arme de secours, une panne de Wi-Fi laisserait un joueur sans défense : elle attend.
-const allowed = (g, kind, alive, UP, weapons) => kind !== EVENT.wifi || alive.every(p => weapons.some(k => !RFID.includes(k) && p.up[UP[k]]));
+const allowed = (g, kind, alive, UP, weapons) => !(g.srv && (kind === EVENT.blackout || kind === EVENT.drill)) && (kind !== EVENT.wifi || alive.every(p => weapons.some(k => !RFID.includes(k) && p.up[UP[k]])));
 
 export function startEvent(g, kind, alive) {
   g.event = { kind, left: EVENTS[kind].time };

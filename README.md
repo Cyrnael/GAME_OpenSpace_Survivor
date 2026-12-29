@@ -4,9 +4,9 @@
 
 Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un jeu coopératif façon *Vampire Survivors*, de 1 à 8 joueurs : tes armes attaquent toutes seules, à toi de bouger, de choisir tes améliorations et de relever ceux qui tombent.
 
-[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.2.zip)
+[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.22.0.zip)
 
-**[Télécharger la version Windows (v0.19.2)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.2.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
+**[Télécharger la version Windows (v0.22.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.22.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
 
 **Un seul PC lance le jeu. Les autres le rejoignent dans leur navigateur, sur le même réseau, sans rien installer.**
 
@@ -14,7 +14,7 @@ Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un 
 
 ![Extraits de parties : l'open space, l'entrepôt et la caverne de Gryzzly](docs/jeu.webp)
 
-### Cinq cartes
+### Six cartes
 
 ![L'open space : huit joueurs entre les bureaux, au milieu des zombies et des explosions](docs/open-space.jpg)
 
@@ -25,9 +25,13 @@ Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un 
 | ![L'entrepôt : l'équipe affronte le Cariste fou entre les racks et les convoyeurs](docs/entrepot.jpg) | ![La chambre froide : l'équipe affronte la Reine des glaçons sur un sol gelé](docs/chambre-froide.jpg) |
 | Des racks, des quais et des convoyeurs sur lesquels on peut marcher. | Le sol glisse et le froid vide ta batterie. Recharge-la à temps. |
 
+![La salle des serveurs : des zombies de bureau avancent entre les baies, vus par les yeux du joueur](docs/salle-des-serveurs.jpg)
+
+**La salle des serveurs.** Ici, tu vois par les yeux de ton personnage et c'est toi qui vises, entre les baies et les câbles qui crépitent.
+
 | La caverne de Gryzzly | Le Bureau hors du temps |
 |---|---|
-| ![La caverne : Gryzzly, un ours violet géant en bonnet de nuit, face à l'équipe](docs/caverne.jpg) | ![Le Bureau hors du temps : le Maître du Temps sur un cadran géant](docs/bureau-hors-du-temps.jpg) |
+| ![La caverne : Gryzzly, un ours violet géant en bonnet de nuit, face à l'équipe](docs/caverne.jpg) | ![Le Bureau hors du temps : le Maître du Temps sur un cadran géant, avec les zones dangereuses en rouge](docs/bureau-hors-du-temps.jpg) |
 | Une arène, un seul boss, réveillé en pleine hibernation. Chacun de ses pouvoirs a sa parade. | Bats Gryzzly pour l'ouvrir, puis affronte le Maître du Temps, Grand Sorcier des Feuilles d'Heures. |
 
 ### Six métiers
@@ -57,7 +61,7 @@ Neuf sortes de zombies arrivent au fil des vagues, et un boss toutes les trois v
 
 ## Jouer
 
-1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.19.2.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
+1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.22.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
 2. Double-clique sur **OpenSpaceSurvivor.exe**. Il n'est pas signé, donc Windows peut afficher un avertissement : **Informations complémentaires**, puis **Exécuter quand même**.
 3. Choisis **Jouer en solo** ou **Multijoueur**. À plusieurs, donne à tes collègues l'adresse affichée : ils l'ouvrent dans leur navigateur.
 
@@ -81,7 +85,8 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 
 - **Niveaux :** ramasse les post-it pour faire monter l'équipe. Chacun peut porter 4 armes et 4 bonus passifs, parmi 15 armes et 10 bonus.
 - **Pouvoirs ultimes :** un par arme et par bonus passif, au dernier niveau.
-- **Boss :** cinq par carte dans l'open space, l'entrepôt et la chambre froide. Chacun se bat autrement.
+- **Boss :** cinq par carte dans l'open space, l'entrepôt, la chambre froide et la salle des serveurs. Chacun se bat autrement.
+- **Consignes claires :** un panneau dit quoi faire, une flèche montre où aller, et le sol se marque en rouge (danger), en vert (à l'abri) ou en bleu (ensemble).
 - **Arènes :** pas de vagues. Choisis un style de combat (Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure »), puis affronte le boss.
 - **Entraide :** reste à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
 - **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
@@ -100,6 +105,9 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 <details>
 <summary><b>Toutes les versions</b></summary>
 
+- **0.22 :** combats de boss bien plus clairs, sur toutes les cartes : un ordre en gros, une flèche à tes pieds, des zones et des flèches rouges au sol. Le combat du Maître du Temps est entièrement refait, avec trois phases et quatre nouveaux pouvoirs.
+- **0.21 :** cinq boss pour la salle des serveurs et sa scène d'introduction.
+- **0.20 :** sixième carte, la salle des serveurs, à la première personne : tu vises toi-même.
 - **0.19.2 :** Gryzzly endormi redessiné : couché en entier sur son lit de feuilles, dans l'introduction et pendant le combat.
 - **0.19.1 :** course de chaises renforcée dans l'open space : deux ou trois par partie, des chaises dans presque toutes les allées, en travers puis de haut en bas, et moins d'endroits où s'abriter.
 - **0.19 :** cinquième carte, la caverne de Gryzzly : une arène où chaque pouvoir du boss a sa parade, avec sa scène d'introduction. Le Bureau hors du temps s'ouvre une fois Gryzzly battu dans sa caverne.
@@ -155,15 +163,17 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `src/weapons.js` | Les 15 armes |
 | `src/upgrades.js` | Noms, textes et niveaux des armes et des bonus |
 | `src/bosses.js` | Les boss de chaque carte |
-| `src/fights.js`, `src/fights-depot.js`, `src/fights-froid.js`, `src/fights-caverne.js`, `src/fights-arene.js` | Leurs combats : open space, entrepôt, chambre froide, caverne, arène |
+| `src/fights.js`, `src/fights-depot.js`, `src/fights-froid.js`, `src/fights-serveurs.js`, `src/fights-caverne.js`, `src/fights-arene.js` | Leurs combats : open space, entrepôt, chambre froide, salle des serveurs, caverne, arène |
 | `src/styles.js` | Les quatre styles de départ des arènes |
 | `src/jobs.js` | Les six métiers |
-| `src/maps.js` | Les cinq cartes |
+| `src/maps.js` | Les six cartes |
+| `src/servers.js` | Règles de la salle des serveurs |
+| `src/tips.js`, `src/guide.js` | Consignes des boss, et l'endroit où aller |
 | `src/cold.js` | Règles de la chambre froide |
 | `src/events.js` | Les six événements surprises |
 | `src/traffic.js`, `src/belts.js`, `src/gags.js` | Ce qui bouge dans le décor : passages, convoyeurs, incidents |
 | `scripts/icon.js`, `assets/icon.ico` | L'icône du `.exe` |
-| `src/story.js`, `src/story-depot.js`, `src/story-cold.js`, `src/story-caverne.js`, `src/story-arene.js` | Déroulé des introductions, une par carte |
+| `src/story.js`, `src/story-depot.js`, `src/story-cold.js`, `src/story-serveurs.js`, `src/story-caverne.js`, `src/story-arene.js` | Déroulé des introductions, une par carte |
 | `src/levels.js` | Niveaux de difficulté |
 | `src/records.js` | Classement et son fichier |
 | `src/awards.js` | Bilan de fin de partie et titres |

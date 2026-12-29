@@ -76,5 +76,5 @@ export function buildArena() {
   for (let j = 0; j < 3; j++) { const g = piece(k => { for (let i = 0; i < 34; i++) { const a = i * TAU / 34 + j, r = 21.6 + (i * 7 + j * 5) % 11 * 0.95; k.at(Math.cos(a) * r, (i * 5 + j * 3) % 9 * 0.42 - 2, Math.sin(a) * r, q => leaf(q, 0.62, 0.8, i % 3 ? '#fffaf0' : '#d9c8ff', '#7a55cc', i), [i * 1.3, i * 2.1, i * 0.7]); } }); moving.push(t => { g.rotation.y = -t * (0.03 + j * 0.015); }); }
   const pit = new T.Mesh(new T.PlaneGeometry(210, 210).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: abyss(), toneMapped: false })); pit.position.y = -26; hub.add(pit); moving.push(t => { pit.rotation.y = t * 0.02; });
   const tick = (t, a = -0.6 - t * 0.05, up = 0) => { for (const m of moving) m(t); for (const h of hands) { h.g.rotation.y = -a - h.more - Math.PI / 2; h.g.position.y = h.y + up; } }; tick(0);
-  group.userData = { tick, shine: { color: new T.Color() }, racks: new Map() }; return group;
+  group.userData = { tick, shine: { color: new T.Color() }, racks: new Map(), floor: floor.material }; return group;
 }

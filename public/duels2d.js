@@ -2,8 +2,10 @@
 // ce que chaque joueur doit faire (commande, badge, étiquette, jauge de gel).
 import { THING, DUTY, errand } from '../src/fight-kit.js';
 import { PARCELS } from '../src/fights-depot.js';
+import { lane2d } from './signs2d.js';
 import { SPRITES } from './chiefs2d.js';
 import { honeypot2d } from './cavern2d.js';
+import { serverThing2d, serverShot2d } from './duels-serveurs2d.js';
 
 const FONT = '"Segoe UI",system-ui,sans-serif', disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fill(); };
 const ring = (g, x, y, r, c, w = 3, dash, off = 0) => { g.save(); g.strokeStyle = c; g.lineWidth = w; if (dash) { g.setLineDash(dash); g.lineDashOffset = off; } g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.stroke(); g.restore(); };
@@ -17,7 +19,8 @@ export function chief2d(g, n, x, y, r, f, bob, angry) {
 }
 export function duels2d(g, list, now) {
   for (const [id, kind, x, y, r, a, k, c] of list) {
-    if (kind === THING.lane) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = `rgba(255,58,32,${0.22 + 0.12 * Math.sin(now / 90)})`; g.fillRect(0, -k, r, k * 2); g.strokeStyle = '#ff5a40'; g.lineWidth = 5; for (let d = 40; d < r; d += 70) { g.beginPath(); g.moveTo(d - 14, -k * 0.6); g.lineTo(d + 8, 0); g.lineTo(d - 14, k * 0.6); g.stroke(); } g.restore(); }
+    if (kind >= THING.slice) continue; if (kind >= THING.plug) { serverThing2d(g, [id, kind, x, y, r, a, k, c], now); continue; }
+    if (kind === THING.lane) lane2d(g, x, y, a, r, k, now);
     else if (kind === THING.parcel) { disc(g, x, y, r, PARCELS[c] + '55'); ring(g, x, y, r, '#fff'); box(g, x - 17, y - 16, 34, 28, 3, PARCELS[c]); box(g, x - 3, y - 16, 6, 28, 0, '#fff8'); box(g, x + 5, y - 2, 9, 8, 1, '#fff'); }
     else if (kind === THING.panel) { const done = c > 0; disc(g, x, y, r, done ? '#5fe08f33' : '#ff3a2033'); if (!done) { disc(g, x, y, r * k / 100, '#ffffff66'); ring(g, x, y, r, '#fff', 3, [14, 10], -now / 40); } box(g, x - 33, y - 24, 66, 42, 4, done ? '#a8f0c0' : '#fff'); for (let i = 0; i < 13; i++) box(g, x - 27 + i * 4.3, y - 18, i % 3 ? 1.6 : 3, 30, 0, '#14181b'); if (!done) box(g, x - 36, y - 4 + Math.sin(now / 160) * 13, 72, 3, 1, '#ff2030'); }
     else if (kind === THING.beam) { const h = k / 100, q = g.createRadialGradient(x, y, 20, x, y, r); q.addColorStop(0, '#fff3a0cc'); q.addColorStop(1, '#fff3a033'); g.fillStyle = q; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, a - h, a + h); g.fill(); }
@@ -31,6 +34,7 @@ export function duels2d(g, list, now) {
 function fish2d(g, x, y, a, s) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#7fc3e0'; g.beginPath(); g.ellipse(0, 0, s, s * 0.45, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-s * 0.8, 0); g.lineTo(-s * 1.4, -s * 0.45); g.lineTo(-s * 1.4, s * 0.45); g.fill(); g.fillStyle = '#e4f7ff'; g.beginPath(); g.ellipse(0, s * 0.16, s * 0.8, s * 0.22, 0, 0, 7); g.fill(); disc(g, s * 0.6, -s * 0.1, s * 0.13, '#14181b'); g.restore(); }
 // Projectiles 8 à 13 : carton, badge, palette, poisson, éclat de glace, étiquette « PÉRIMÉ ».
 export function shotDuel2d(g, x, y, a, kind, now) {
+  if (kind > 14) return serverShot2d(g, x, y, a, kind, now);
   if (kind === 11) return fish2d(g, x, y, a, 17); g.save(); g.translate(x, y);
   if (kind === 8) { g.rotate(now / 160); box(g, -10, -8, 20, 16, 2, '#b98549'); box(g, -2, -8, 4, 16, 0, '#e8cf9c'); }
   else if (kind === 9) { box(g, -8, -11, 16, 22, 3, '#fff'); box(g, -8, -11, 16, 6, 3, '#d8302a'); disc(g, 0, 0, 4, '#8fae78'); }

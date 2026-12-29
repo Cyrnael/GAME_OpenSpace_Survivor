@@ -91,7 +91,7 @@ export class Room {
       if (this.solo) this.start();
       this.roster();
     } else if (!m.joined) return;
-    else if (msg.t === 'move') this.game.setInput(m.id, msg.x, msg.y);
+    else if (msg.t === 'move') { this.game.setInput(m.id, msg.x, msg.y); if (this.game.fps) this.game.setAim(m.id, msg.a, msg.f); }
     else if (msg.t === 'pick' && !this.paused) this.game.pick(m.id, msg.i);
     else if (msg.t === 'style' && !this.paused) this.game.dress(m.id, msg.i, msg.up);
     else if (msg.t === 'roll' && !this.paused) roll(this.game, m.id);

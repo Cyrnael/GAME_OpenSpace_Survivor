@@ -1,12 +1,13 @@
 import { test, expect } from 'bun:test';
 import { Game } from '../src/sim.js';
 import { ARENA, CAVE, DISC, MAPS } from '../src/maps.js';
-import { MASTER, POWERS } from '../src/fights-arene.js';
+import { MASTER, POWERS, inSlice } from '../src/fights-arene.js';
 import { FIRST_BOSS, BONE, COPY, PLAYER } from '../src/shared.js';
 import { STYLES, CUSTOM, gearOf, half } from '../src/styles.js';
 import { UPGRADES, UP, isUltimate } from '../src/upgrades.js';
 import { HELD, THING } from '../src/fight-kit.js';
 import { TIP, TASKS } from '../src/fights.js';
+import { guide } from '../src/guide.js';
 import { BOSSES } from '../src/bosses.js';
 import { Room } from '../src/room.js';
 import { Records } from '../src/records.js';
@@ -58,19 +59,50 @@ test("arène : on ne sort jamais du cadran, même avec les baskets au maximum", 
   expect(MAPS[ARENA].obstacles.length).toBe(0);
 });
 
-test('portails : ses feuilles en sortent, et on passe de l\'un à l\'autre', () => {
-  const { g, f, team: [p, q], run, go } = duel(); go('portals'); expect(f.gates.length % 2).toBe(0); expect(g.shots.length).toBe(0);
-  run(1); const [a] = f.gates, to = a.pair; Object.assign(p, { x: a.x, y: a.y }); Object.assign(q, { x: DISC.x, y: DISC.y + 600 }); g.step(1 / 30); expect([p.x, p.y]).toEqual([to.x, to.y]);
-  run(0.3); expect([p.x, p.y]).toEqual([to.x, to.y]); // pas de retour immédiat
-  run(1); expect(g.shots.length).toBeGreaterThan(0); run(6); expect(f.gates.length).toBe(0);
+const at = (p, a, d) => Object.assign(p, { x: DISC.x + Math.cos(a) * d, y: DISC.y + Math.sin(a) * d });
+
+test('demi-journée : la moitié rouge explose, un portail mène de l\'autre côté et ne ramène pas', () => {
+  const { g, f, team: [p, q], run, go } = duel(); at(p, 0, 300); at(q, 0, 300); go('half'); expect(g.snapshot().ft[0]).toBe(TIP.half); const [red] = f.half.slices; expect(inSlice(red, p)).toBe(true);
+  run(1); const door = f.gates.find(o => o.pair), to = door.pair; Object.assign(p, { x: door.x, y: door.y }); g.step(1 / 30); expect([p.x, p.y]).toEqual([to.x, to.y]); expect(inSlice(red, p)).toBe(false); expect(inSlice(red, to)).toBe(false);
+  run(3); expect([p.x, p.y]).toEqual([to.x, to.y]); run(3); expect(f.half).toBe(null); expect(p.hp).toBe(1000); expect(q.hp).toBeCloseTo(1000 * (1 - POWERS.half.loss), 0); expect(f.gates.length).toBe(0);
   go('call'); run(3); expect(g.zombies.filter(z => z.type < 5).length).toBe(POWERS.call.size(2));
 });
 
-test('arrêt du temps : une case éclairée protège, les autres sont figés et ne tirent plus', () => {
+test('quarts d\'heure : les parts rouges explosent, puis ce sont les autres', () => {
+  const { f, team: [p, q], run, go } = duel(); go('quarts'); const first = f.quarts.slices, w = Math.PI / 4; at(p, first[0].a, 300); at(q, first[0].a + w, 300); expect([inSlice(first[0], p), first.some(s => inSlice(s, q))]).toEqual([true, false]);
+  run(POWERS.quarts.first(2) + 0.1); const once = 1000 * (1 - POWERS.quarts.loss); expect(p.hp).toBeCloseTo(once, 0); expect(q.hp).toBe(1000); expect(f.quarts.slices.some(s => inSlice(s, p))).toBe(false); expect(f.quarts.slices.some(s => inSlice(s, q))).toBe(true);
+  run(POWERS.quarts.then[0] + 0.1); expect(p.hp).toBeCloseTo(once, 0); expect(q.hp).toBeCloseTo(once, 0); expect(f.quarts).toBe(null);
+});
+
+test('pointeuses : quelqu\'un dans chacune, sinon toute l\'équipe le paie', () => {
+  for (const kept of [true, false]) {
+    const { f, team, run, go } = duel(4); go('towers'); const { list } = f.towers; expect(list.length).toBe(POWERS.towers.n(4)); for (const p of team) at(p, 0, 0);
+    list.forEach((o, i) => { if (kept || i) Object.assign(team[i], { x: o.x, y: o.y }); }); run(POWERS.towers.time(4) + 0.1); expect(f.towers).toBe(null); for (const p of team) expect(p.hp).toBeCloseTo(kept ? 1000 : 1000 * (1 - POWERS.towers.loss), 0);
+  }
+  const { f, go } = duel(1); go('towers'); expect(f.towers.list.length).toBe(1); // seul, une seule pointeuse
+});
+
+test('dossier urgent : posé loin des autres il n\'atteint que son porteur, et laisse une faille qui finit par se refermer', () => {
+  for (const far of [true, false]) {
+    const { g, f, team, run, go } = duel(2); go('bomb'); const p = f.bombs.list[0].on, q = team.find(o => o !== p); at(p, 0, 600); if (far) at(q, Math.PI, 300); else at(q, 0, 520); expect(g.snapshot().ft[0]).toBe(TIP.bomb);
+    run(POWERS.bomb.time(2) + 0.1); expect(f.bombs).toBe(null); expect(p.hp).toBeCloseTo(1000 * (1 - POWERS.bomb.self), 0); expect(q.hp).toBeCloseTo(far ? 1000 : 1000 * (1 - POWERS.bomb.loss), 0); expect(f.rifts.length).toBe(1);
+    const hp = p.hp; run(3); expect(p.hp).toBeLessThan(hp); at(p, Math.PI, 300); for (const o of team) o.hp = o.maxHp = 1e6; run(POWERS.bomb.rift.life); expect(f.rifts.length).toBe(0);
+  }
+});
+
+test('la consigne au sol : suivie, elle évite tout ; sur place, elle le dit', () => {
+  const { g, team: [p], run, go } = duel(1), ask = () => { const s = g.snapshot(); return guide({ ft: s.ft, zones: [], zombies: s.z ?? [], team: [{ id: p.id, x: p.x, y: p.y }], me: p.id, at: { x: p.x, y: p.y }, obstacles: [] }); };
+  for (const name of ['quarts', 'half', 'towers', 'stop']) {
+    at(p, 1, 300); p.hp = 1000; go(name); let ok = false; for (let i = 0; i < 9 * 30; i++) { const w = ask(); if (w?.ok) ok = true; const dx = (w?.x ?? p.x) - p.x, dy = (w?.y ?? p.y) - p.y, d = Math.hypot(dx, dy); g.setInput(1, d > 8 ? dx / d : 0, d > 8 ? dy / d : 0); run(1 / 30); }
+    expect([name, ok, p.hp]).toEqual([name, true, 1000]);
+  }
+});
+
+test('arrêt du temps : une case verte protège, les autres sont figés puis frappés', () => {
   const { g, b, f, team: [p, q], run, go } = duel(); go('stop'); const [t] = f.stop.tiles; Object.assign(p, { x: t.x, y: t.y }); Object.assign(q, { x: DISC.x, y: b.y + 500 }); if (Math.hypot(q.x - t.x, q.y - t.y) < 200) q.x += 260;
   expect(g.snapshot().ft[0]).toBe(TIP.stop); run(POWERS.stop.warn(2) + 0.1); expect(g.snapshot().ft[0]).toBe(TIP.stopped);
-  expect(p.held > g.time).toBe(false); expect(q.held > g.time).toBe(true); expect(q.heldAs).toBe(HELD.frozen); g.setInput(2, 1, 0); const x = q.x; run(1.5); expect(q.x).toBe(x); expect(g.shots.length).toBeGreaterThan(0);
-  run(3); expect(f.stop).toBe(null); expect(q.x).toBeGreaterThan(x); expect(q.hp).toBeLessThan(1000);
+  expect(p.held > g.time).toBe(false); expect(q.held > g.time).toBe(true); expect(q.heldAs).toBe(HELD.frozen); g.setInput(2, 1, 0); const x = q.x; run(1.5); expect(q.x).toBe(x);
+  run(3); expect(f.stop).toBe(null); expect(q.x).toBeGreaterThan(x); expect(q.hp).toBeCloseTo(1000 * (1 - POWERS.stop.loss), 0); expect(p.hp).toBe(1000);
 });
 
 test('retour en arrière : sabliers cassés, il est sonné ; sinon il regagne de la vie', () => {
@@ -97,10 +129,10 @@ test('la boucle : trois jours, un seul est le vrai', () => {
   run(1.5); const hp = b.hp; g.hit(b, 100, team[0]); expect(b.hp).toBeLessThan(hp); g.hit(copies()[0], 1, team[0]); expect(copies().length).toBe(1); run(11); expect(copies().length).toBe(0); expect(f.holo <= 0).toBe(true);
 });
 
-test("arène : les six pouvoirs servent tous, le battre gagne la partie", () => {
+test("arène : tous les pouvoirs servent, un seul grand à la fois, le battre gagne la partie", () => {
   const g = new Game(rng(8), ARENA), p = g.addPlayer(1, 'A', 0), seen = new Set(); g.start(); g.dress(1, 0); g.step(1 / 30); p.up.fill(0); const b = g.boss;
-  for (let i = 0; i < 200 * 30; i++) { p.hp = p.maxHp = 1e6; g.choice = null; b.hp = Math.max(1, b.hp - b.max / 6000); g.step(1 / 30); const [t] = g.snapshot().ft; seen.add(t); }
-  for (const t of ['portal', 'stop', 'stopped', 'rewind', 'hands', 'hours', 'loop']) expect([t, seen.has(TIP[t])]).toEqual([t, true]);
+  for (let i = 0; i < 200 * 30; i++) { p.hp = p.maxHp = 1e6; g.choice = null; b.hp = Math.max(1, b.hp - b.max / 6000); g.step(1 / 30); const [t] = g.snapshot().ft, f = g.fight; seen.add(t); expect([f.quarts, f.half, f.sweep, f.towers, f.bombs, f.stop, f.hours, f.rewind].filter(Boolean).length).toBeLessThan(2); }
+  for (const t of ['quarts', 'half', 'towers', 'bomb', 'stop', 'stopped', 'rewind', 'hands', 'reverse', 'hours', 'loop']) expect([t, seen.has(TIP[t])]).toEqual([t, true]);
   p.up[UP.gun] = 6; b.hp = 0; g.step(1 / 30); expect([g.phase, g.won]).toEqual(['over', true]);
 });
 

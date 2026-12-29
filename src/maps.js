@@ -16,12 +16,19 @@ export const PROBES = [{ x: 1200, y: 110 }, { x: 1200, y: 1490 }, { x: 110, y: 8
 export const ARENA = 3, DISC = { x: 1200, y: 800, r: 752 };
 // La caverne de Gryzzly : même sol rond, avec quatre piliers de pierre. Ils cachent de son rugissement et l'assomment quand il charge.
 export const CAVE = 4;
+// La salle des serveurs (servers.js), vue à la première personne (fps).
+export const SERVERS = 5;
+// Câbles électriques en travers des allées : d'un bout à l'autre.
+export const CABLES = [[530, 200, 660, 215], [340, 240, 390, 370], [860, 440, 810, 570], [420, 440, 450, 570], [1440, 300, 1602, 330], [1672, 560, 1828, 520], [1898, 250, 2058, 280], [2128, 330, 2400, 300],
+  [334, 1090, 500, 1120], [570, 1330, 726, 1290], [796, 1090, 956, 1060], [0, 1330, 264, 1300], [1520, 1030, 1570, 1160], [2060, 1030, 2010, 1160], [1560, 1230, 1610, 1360], [2100, 1230, 2070, 1360], [1740, 1190, 1870, 1200],
+  [1200, 200, 1200, 420], [1200, 1180, 1200, 1400], [300, 700, 330, 880], [2080, 740, 2050, 900]].map(([x1, y1, x2, y2]) => ({ x1, y1, x2, y2 }));
 export const MAPS = [
   { key: 'bureau', name: 'Open space', saved: 'le bureau est sauvé', obstacles: office(), lanes: [] },
   { key: 'entrepot', name: 'Entrepôt', saved: "l'entrepôt est sauvé", harm: 0.88, obstacles: warehouse(), lanes: LANES },
   { key: 'froid', name: 'Chambre froide', saved: 'la chambre froide est sauvée', harm: 0.88, obstacles: coldRoom(), lanes: [] },
   { key: 'arene', name: 'Le Bureau hors du temps', saved: 'plus personne ne déclare ses heures', arena: true, harm: 1.75, obstacles: Object.assign([], { disc: DISC }), lanes: [] },
   { key: 'caverne', name: 'La caverne de Gryzzly', saved: "l'hiver peut reprendre", arena: true, harm: 1.75, obstacles: Object.assign(cave(), { disc: DISC }), lanes: [] },
+  { key: 'serveurs', name: 'Salle des serveurs', fps: true, obstacles: serverRoom(), lanes: [] },
 ];
 export const validMap = n => Number.isInteger(n) && n >= 0 && n < MAPS.length ? n : 0;
 
@@ -38,6 +45,20 @@ function office() {
 }
 
 function cave() { return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => ({ kind: 'pillar', x: DISC.x + u * 270 - 48, y: DISC.y + v * 270 - 48, w: 96, h: 96 })); }
+
+// Quatre quartiers de baies, couchées puis debout, autour d'un pupitre de contrôle. Les climatiseurs sont contre les murs.
+function serverRoom() {
+  const list = [], put = (kind, x, y, w, h) => list.push({ kind, x, y, w, h });
+  for (const y of [170, 370, 570]) { put('server', 200, y, 330, 70); put('server', 660, y, 330, 70); }
+  for (const x of [1370, 1602, 1828, 2058]) { put('server', x, 170, 70, 220); put('server', x, 510, 70, 180); }
+  for (const x of [264, 500, 726, 956]) { put('server', x, 940, 70, 190); put('server', x, 1240, 70, 220); }
+  for (const y of [960, 1160, 1360]) { put('server', 1410, y, 330, 70); put('server', 1870, y, 330, 70); }
+  put('console', 1080, 762, 240, 80);
+  for (const x of [300, 780, 1500, 1980]) put('clim', x, 0, 130, 50);
+  for (const y of [420, 1080]) { put('clim', 0, y, 50, 130); put('clim', 2350, y, 50, 130); }
+  for (const [x, y] of [[1150, 520], [1150, 1040], [700, 780], [1640, 780]]) put('ups', x, y, 100, 50);
+  return list;
+}
 
 function warehouse() {
   const list = [], put = (kind, x, y, w, h) => list.push({ kind, x, y, w, h });
