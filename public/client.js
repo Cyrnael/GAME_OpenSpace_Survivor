@@ -40,7 +40,7 @@ import { HORDE as INVADERS, PORT, CRATE } from '../src/story-depot.js';
 
 const $ = id => document.getElementById(id);
 const DELAY = 90; // ms de retard d'affichage, pour lisser les mouvements reçus
-let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false, job = 0, map = 0, hard = CDI, ranked = null, opened = false, setup = false;
+let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false, job = 0, map = 0, hard = CDI, ranked = null, opened = false, setup = false, wish = [0, CDI]; // wish : carte et difficulté choisies pour la prochaine partie
 let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [], fx = [], picking = false, arenaOpen = false, film = false; // film : cinématique de victoire à l'écran
 
 // --- Connexion -------------------------------------------------------------
@@ -75,7 +75,7 @@ function receive(m) {
   // L'hôte a changé de version pendant que cet onglet était ouvert : on recharge, une seule fois par version.
   if (m.t === 'you' && m.v !== VERSION && sessionStorage.getItem('version') !== m.v) { sessionStorage.setItem('version', m.v); return location.reload(); }
   if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lastMove = ''; }
-  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; hard = m.hard; unlock(m.arena); renderLobby(); }
+  if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; hard = m.hard; wish = m.next; unlock(m.arena); renderLobby(); }
   if (m.t === 'chat') return m.all ? showChat(m.all) : hearChat(m.line);
   if (m.t === 'arena') { opened = true; unlock(true); renderLobby(); }
   if (m.t === 'rank') { ranked = m; renderLobby(); }
@@ -168,7 +168,7 @@ function renderLobby() {
   $('chat').hidden = solo; $('panel').classList.toggle('talk', joined && !solo);
   $('team-room').hidden = $('ready-box').hidden = solo;
   $('board').hidden = !again || setup; $('room').hidden = again && !setup;
-  $('swap').hidden = !again; $('swap').textContent = setup ? 'Revoir le tableau' : 'Changer les réglages';
+  $('swap').hidden = !again; $('swap').textContent = setup ? 'Revoir le tableau' : 'Changer de métier';
   $('count').textContent = `${all.length} sur 8`;
   $('roster').replaceChildren(...[...roster.keys()].map(id => {
     const li = person(id), tag = document.createElement('span'), ok = roster.get(id).ready, role = document.createElement('span');
@@ -178,17 +178,23 @@ function renderLobby() {
   }));
   // Le choix du métier suit le joueur : écran d'accueil, puis lobby et écran de fin.
   const slot = $(joined ? 'job-slot' : 'picks');
-  if (!slot.contains($('job'))) { slot.append($('job'), $('map')); (joined ? slot : $('desk')).append($('hard')); (joined ? $('job') : $('info-home')).append($('job-info')); }
-  for (const radio of $('maps').querySelectorAll('input')) radio.checked = +radio.value === map;
-  for (const radio of $('levels').querySelectorAll('input')) radio.checked = +radio.value === hard;
+  if (!slot.contains($('job'))) { slot.prepend($('job')); (joined ? $('job') : $('info-home')).append($('job-info')); }
+  // Après une partie, la carte et la difficulté de la suivante se choisissent sous le tableau.
+  const maps = again ? $('next') : slot, levels = again ? $('next') : joined ? slot : $('desk'), [pickedMap, pickedHard] = joined ? wish : [map, hard];
+  if ($('map').parentElement !== maps || $('hard').parentElement !== levels) { maps.append($('map')); levels.append($('hard')); }
+  $('next').hidden = !again;
+  for (const radio of $('maps').querySelectorAll('input')) radio.checked = +radio.value === pickedMap;
+  for (const radio of $('levels').querySelectorAll('input')) radio.checked = +radio.value === pickedHard;
   help();
   mark('maps'); mark('levels'); $('ready-box').classList.toggle('on', !!roster.get(me)?.ready); $('go').classList.toggle('alone', solo); $('room').classList.toggle('alone', solo);
   $('ready').checked = !!roster.get(me)?.ready; $('ready-text').textContent = $('ready').checked ? 'Prêt !' : 'Je suis prêt';
   $('start').disabled = !solo && waited.length > 0;
-  $('waiting').textContent = solo ? '' : waited.length ? `On attend : ${waited.join(', ')}.` : 'Tout le monde est prêt.';
+  const plan = again ? `${MAPS[pickedMap].name}, en ${LEVELS[pickedHard].name}. ` : '';
+  $('waiting').textContent = plan + (solo ? '' : waited.length ? `On attend : ${waited.join(', ')}.` : 'Tout le monde est prêt.');
   $('urls').replaceChildren(...(urls.length ? urls : ['Aucun réseau détecté : connecte ce PC au réseau, puis reviens au menu.']).map(u => Object.assign(document.createElement('div'), { textContent: u })));
   const s = snaps.at(-1);
-  $('result').hidden = !again; $('start-text').textContent = again ? 'Rejouer' : 'Lancer la partie';
+  $('panel').classList.toggle('after', joined && again); $('panel').classList.toggle('many', joined && again && s?.board?.length > 4); // grande équipe : lignes plus serrées, pour garder la suite à l'écran
+  $('result').hidden = !again; $('start-text').textContent = again && pickedMap === map && pickedHard === hard ? 'Rejouer' : 'Lancer la partie';
   if (phase === 'over' && s) {
     const k = s.p.reduce((n, p) => n + p[6], 0);
     $('result').textContent = s.won ? `${BOSSES[lastBoss(map)].name} est ${BOSSES[lastBoss(map)].name.startsWith('La ') ? 'battue' : 'battu'} et ${MAPS[map].saved}. En ${clock(s.time)}, ${solo ? 'tu as' : "l'équipe a"} éliminé ${k} zombies.` : `${solo ? 'Tu as' : "L'équipe a"} tenu ${clock(s.time)}, ${MAPS[map].arena ? `et ${BOSSES[lastBoss(map)].name} a gardé ${s.boss?.[1] ?? 100}\u00a0% de sa vie` : `jusqu'à la vague ${s.wave} et au niveau ${s.lvl}`}. ${solo ? 'Tu as' : 'Elle a'} éliminé ${k} zombie${k > 1 ? 's' : ''}.`;
@@ -226,7 +232,7 @@ function scores(board) {
   for (const [r, titles] of rows.map((r, i) => [r, won[i]]).sort((a, b) => b[0].kills - a[0].kills)) {
     const tr = el('tr', r.id === me ? 'mine' : ''), who = el('th'), box = el('div', 'who'), names = el('div'), list = el('td', 'titles');
     who.scope = 'row'; names.append(el('span', 'nm', r.name + (r.id === me ? ' (toi)' : '')), el('span', 'role', JOBS[r.job].name)); box.append(face(r.job, COLORS[r.color]), names); who.append(box);
-    for (const t of titles) { const chip = el('span', 'title'); chip.append(el('b', '', t.name), `${t.why} (${num(r[t.stat])})`); list.append(chip); }
+    for (const t of titles) { const chip = el('span', 'title'); chip.title = `${t.why} (${num(r[t.stat])})`; chip.append(el('b', '', t.name), el('span', '', ` ${chip.title}`)); list.append(chip); }
     tr.append(who, list, ...shown.map(([key, label]) => { const td = el('td', 'num', num(r[key])); td.dataset.label = label; return td; }));
     body.append(tr);
   }
@@ -716,7 +722,7 @@ function unlock(open) {
 $('maps').append(...[0, 1, 2, SERVERS, CAVE, ARENA].map(i => [MAPS[i], i]).map(([m, i]) => {
   const label = document.createElement('label'), radio = document.createElement('input'), view = document.createElement('canvas'), nm = document.createElement('span');
   Object.assign(radio, { type: 'radio', name: 'map', value: i, checked: i === map });
-  radio.onchange = () => { map = i; localStorage.setItem('carte', i); renderLobby(); send({ t: 'map', map }); };
+  radio.onchange = () => { if (phase !== 'over') map = i; wish = [i, wish[1]]; localStorage.setItem('carte', i); renderLobby(); send({ t: 'map', map: i }); };
   view.width = 288; view.height = 192; nm.textContent = m.name;
   label.append(radio, view, nm);
   return label;
@@ -727,7 +733,7 @@ hard = validLevel(+(localStorage.getItem('difficulte') ?? CDI));
 $('levels').append(...LEVELS.map((l, i) => {
   const label = el('label'), radio = document.createElement('input');
   Object.assign(radio, { type: 'radio', name: 'hard', value: i, checked: i === hard });
-  radio.onchange = () => { hard = i; localStorage.setItem('difficulte', i); mark('levels'); send({ t: 'hard', hard }); };
+  radio.onchange = () => { if (phase !== 'over') hard = i; wish = [wish[0], i]; localStorage.setItem('difficulte', i); renderLobby(); send({ t: 'hard', hard: i }); };
   label.append(radio, el('b', '', l.name), el('span', '', l.text));
   return label;
 }));

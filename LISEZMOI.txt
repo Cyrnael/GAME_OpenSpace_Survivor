@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.23.0
+OPEN SPACE SURVIVOR : version 0.24.0
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -192,6 +192,8 @@ FIN DE PARTIE
 Un tableau montre les zombies éliminés, les dégâts et les collègues relevés par
 chacun. À plusieurs, huit titres sont à gagner, de « Employé du mois » à
 « En télétravail ».
+Juste en dessous, choisissez la carte et la difficulté de la partie suivante, puis
+lancez-la, sans repasser par le menu. « Changer de métier » est en haut à droite.
 
 ÇA NE MARCHE PAS ?
 Un joueur ne voit pas les métiers ou le nouvel affichage : il a gardé un onglet

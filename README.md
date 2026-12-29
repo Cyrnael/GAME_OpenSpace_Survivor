@@ -4,9 +4,9 @@
 
 Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un jeu coopératif façon *Vampire Survivors*, de 1 à 8 joueurs : tes armes attaquent toutes seules, à toi de bouger, de choisir tes améliorations et de relever ceux qui tombent.
 
-[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.23.0.zip)
+[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.24.0.zip)
 
-**[Télécharger la version Windows (v0.23.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.23.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
+**[Télécharger la version Windows (v0.24.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.24.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
 
 **Un seul PC lance le jeu. Les autres le rejoignent dans leur navigateur, sur le même réseau, sans rien installer.**
 
@@ -56,12 +56,12 @@ Neuf sortes de zombies arrivent au fil des vagues, et un boss toutes les trois v
 
 | La salle d'attente | Les améliorations | Le tableau de fin |
 |---|---|---|
-| ![La salle d'attente : l'équipe, les métiers, les cartes et la discussion](docs/salle-attente.jpg) | ![Le choix d'une amélioration parmi trois cartes](docs/ameliorations.jpg) | ![Le tableau de fin : les scores et les titres de chaque joueur](docs/tableau-de-fin.jpg) |
+| ![La salle d'attente : l'équipe, les métiers, les cartes et la discussion](docs/salle-attente.jpg) | ![Le choix d'une amélioration parmi trois cartes](docs/ameliorations.jpg) | ![Le tableau de fin : les scores, les titres et le choix de la prochaine partie](docs/tableau-de-fin.jpg) |
 | Choisissez vos métiers et la carte, et discutez en attendant. | À chaque niveau, une carte parmi trois. | Qui sera « Employé du mois » ? Et qui était « En télétravail » ? |
 
 ## Jouer
 
-1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.23.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
+1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.24.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
 2. Double-clique sur **OpenSpaceSurvivor.exe**. Il n'est pas signé, donc Windows peut afficher un avertissement : **Informations complémentaires**, puis **Exécuter quand même**.
 3. Choisis **Jouer en solo** ou **Multijoueur**. À plusieurs, donne à tes collègues l'adresse affichée : ils l'ouvrent dans leur navigateur.
 
@@ -105,6 +105,7 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 <details>
 <summary><b>Toutes les versions</b></summary>
 
+- **0.24 :** parties plus faciles à enchaîner : la carte et la difficulté suivantes se choisissent directement sous le tableau de fin. Les messages de la discussion s'affichent de nouveau.
 - **0.23 :** le jeu devient plus beau, sur les six cartes : vraies flammes, fumée et étincelles, ombres douces, sols et meubles détaillés, zombies qui reculent et tombent sous les coups. Contour des personnages et lumières en option, avec un compteur d'images par seconde.
 - **0.22 :** combats de boss bien plus clairs, sur toutes les cartes : un ordre en gros, une flèche à tes pieds, des zones et des flèches rouges au sol. Le combat du Maître du Temps est entièrement refait, avec trois phases et quatre nouveaux pouvoirs.
 - **0.21 :** cinq boss pour la salle des serveurs et sa scène d'introduction.

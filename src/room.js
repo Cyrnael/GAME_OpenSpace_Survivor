@@ -52,6 +52,7 @@ export class Room {
     this.story = story;
     this.paused = false;
     this.game = new Game();
+    this.next = { map: this.game.map, hard: this.game.hard }; // carte et difficulté de la prochaine partie
     this.urls = [];
     this.members = new Map();
     this.nextId = 1;
@@ -83,7 +84,7 @@ export class Room {
       const name = String(msg.name ?? '').trim().slice(0, 14) || `Employé ${m.id}`;
       this.game.addPlayer(m.id, name, COLORS.findIndex((_, i) => !used.has(i)), validJob(msg.job));
       m.joined = true;
-      if (this.game.players.size === 1) { this.game.map = this.mapFor(msg.map); this.game.hard = validLevel(msg.hard); } // le premier arrivé propose sa carte et sa difficulté
+      if (this.game.players.size === 1) { this.plan('map', this.mapFor(msg.map)); this.plan('hard', validLevel(msg.hard)); } // le premier arrivé propose sa carte et sa difficulté
       // Les pages d'avant la 0.7.1 ne savent pas se recharger seules : on affiche la consigne à la place de l'adresse.
       const urls = msg.v ? this.urls : ['Nouvelle version : recharge cette page (touche F5)'];
       m.send(JSON.stringify({ t: 'you', id: m.id, urls, solo: this.solo, v: VERSION }));
@@ -97,8 +98,8 @@ export class Room {
     else if (msg.t === 'roll' && !this.paused) roll(this.game, m.id);
     else if (msg.t === 'ready' && this.game.phase !== 'play') { m.ready = msg.on === true; this.roster(); }
     else if (msg.t === 'job' && this.game.phase !== 'play') { this.game.players.get(m.id).job = validJob(msg.job); this.roster(); }
-    else if (msg.t === 'map' && this.game.phase !== 'play') { this.game.map = this.mapFor(msg.map); this.roster(); }
-    else if (msg.t === 'hard' && this.game.phase !== 'play') { this.game.hard = validLevel(msg.hard); this.roster(); }
+    else if (msg.t === 'map' && this.game.phase !== 'play') { this.plan('map', this.mapFor(msg.map)); this.roster(); }
+    else if (msg.t === 'hard' && this.game.phase !== 'play') { this.plan('hard', validLevel(msg.hard)); this.roster(); }
     else if (msg.t === 'say' && !this.solo && this.game.phase !== 'play') this.say(m, msg.text);
     else if (msg.t === 'start') this.start();
     else if (msg.t === 'skip') (this.intro ?? this.outro)?.skip.add(m.id);
@@ -108,6 +109,9 @@ export class Room {
   }
 
   mapFor(n) { n = validMap(n); return n === ARENA && !arenaOpen(this.records) ? 0 : n; }
+
+  // Choix pour la prochaine partie. Sur l'écran de fin, la partie finie garde sa carte et sa difficulté : son résumé et sa cinématique en dépendent.
+  plan(what, n) { this.next[what] = n; if (this.game.phase !== 'over') this.game[what] = n; }
 
   // Un message de la discussion part vers toute la salle. Le nom est gardé avec lui : son auteur peut quitter la partie.
   say(m, text, now = performance.now()) {
@@ -125,7 +129,7 @@ export class Room {
     const joined = [...this.members.values()].filter(m => m.joined);
     if (this.game.phase === 'play' || (!this.solo && !joined.every(m => m.ready))) return;
     for (const m of joined) m.ready = false;
-    this.game.start(); this.ranked = null; this.outro = null;
+    Object.assign(this.game, this.next); this.game.start(); this.ranked = null; this.outro = null;
     if (this.story && TALES[this.game.map] && !this.told.has(this.game.map)) this.intro = { from: this.ticks, skip: new Set() };
     this.told.add(this.game.map); // une seule fois par carte : « Rejouer » repart directement
     this.roster();
@@ -178,7 +182,7 @@ export class Room {
   }
 
   roster() {
-    this.broadcast({ t: 'r', arena: arenaOpen(this.records), map: this.game.map, hard: this.game.hard, p: [...this.game.players.values()].map(p => [p.id, p.name, p.color, this.members.get(p.id)?.ready ? 1 : 0, p.job]) });
+    this.broadcast({ t: 'r', arena: arenaOpen(this.records), map: this.game.map, hard: this.game.hard, next: [this.next.map, this.next.hard], p: [...this.game.players.values()].map(p => [p.id, p.name, p.color, this.members.get(p.id)?.ready ? 1 : 0, p.job]) });
   }
 
   // Fin de partie : le résultat entre au classement, une seule fois.

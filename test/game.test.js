@@ -721,6 +721,17 @@ test('la difficulté change la vie des zombies et les dégâts reçus, et se cho
   room.receive(m, { t: 'ready', on: true }); room.receive(m, { t: 'start' }); room.receive(m, { t: 'hard', hard: 2 }); expect(room.game.hard).toBe(0); room.disconnect(m);
 });
 
+test("écran de fin : choisir la prochaine carte ne change rien à la partie finie, puis elle démarre avec ce choix", async () => {
+  const { Room } = await import('../src/room.js'), { Records } = await import('../src/records.js'), records = new Records(); records.unlock(); const room = new Room(false, true, records), out = []; room.close();
+  const [a, b] = [0, 1].map(() => room.connect(s => out.push(JSON.parse(s)))), tick = () => { room.last = performance.now() - 40; room.update(); return out.findLast(q => q.t === 's'); };
+  for (const m of [a, b]) { room.receive(m, { t: 'join', name: 'P' + m.id, map: 0, hard: 1, v: 1 }); room.receive(m, { t: 'ready', on: true }); }
+  room.receive(a, { t: 'start' }); room.receive(b, { t: 'map', map: 2 }); expect(room.next.map).toBe(0); // pas pendant la partie
+  room.game.phase = 'over'; room.game.won = true; room.receive(b, { t: 'map', map: 3 }); room.receive(a, { t: 'hard', hard: 2 });
+  expect(out.findLast(q => q.t === 'r')).toMatchObject({ map: 0, hard: 1, next: [3, 2] }); expect(tick().outro).toBe(undefined); // la cinématique du Maître du Temps ne part pas par erreur
+  room.receive(b, { t: 'map', map: 1 }); for (const m of [a, b]) room.receive(m, { t: 'ready', on: true }); room.receive(a, { t: 'start' });
+  expect([room.game.phase, room.game.map, room.game.hard]).toEqual(['play', 1, 2]); expect(out.findLast(q => q.t === 'r')).toMatchObject({ map: 1, hard: 2, next: [1, 2] }); expect(tick().intro).toBeTruthy();
+});
+
 test('le classement reste dans son fichier, garde le record de chaque équipe et survit à un fichier abîmé', async () => {
   const { Records, recordsFile } = await import('../src/records.js'), { Room } = await import('../src/room.js'), fs = await import('node:fs'), { join } = await import('node:path');
   expect(recordsFile({ APPDATA: 'X' }, 'H')).toBe(join('X', 'OpenSpaceSurvivor', 'classement.json')); expect(recordsFile({}, 'H')).toContain('H');

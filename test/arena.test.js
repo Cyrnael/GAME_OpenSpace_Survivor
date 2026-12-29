@@ -142,7 +142,7 @@ test("seule l'arène du Maître du Temps est fermée au départ ; finir la caver
   for (const i of MAPS.keys()) { room.receive(m, { t: 'map', map: i }); expect(room.game.map).toBe(i === ARENA ? 0 : i); }
   const beat = (map, type) => { room.receive(m, { t: 'map', map }); room.receive(m, { t: 'ready', on: true }); room.receive(m, { t: 'start' }); const tick = () => { room.last -= 40; room.update(); }; tick(); room.receive(m, { t: 'skip' }); tick(); room.receive(m, { t: 'style', i: 0 }); tick(); expect(room.game.boss.type).toBe(type); room.game.boss.hp = 0; tick(); };
   beat(CAVE, FIRST_BOSS + BEAR); expect(room.game.won).toBe(true); expect(out.filter(q => q.t === 'arena').length).toBe(1); expect(out.findLast(q => q.t === 'r').arena).toBe(true);
-  expect(new Records(file).arena).toBe(true); room.game.phase = 'over'; room.receive(m, { t: 'map', map: ARENA }); expect(room.game.map).toBe(ARENA);
+  expect(new Records(file).arena).toBe(true); room.game.phase = 'over'; room.receive(m, { t: 'map', map: ARENA }); expect(room.next.map).toBe(ARENA);
 });
 
 test('victoire : cinématique pour tous, que chacun peut passer, puis le classement', () => {

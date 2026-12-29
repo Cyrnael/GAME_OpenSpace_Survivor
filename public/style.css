@@ -317,8 +317,8 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 #chat-log:empty::before{content:"Aucun message pour l'instant.";color:#5c6167}
 #chat-form{display:flex;gap:8px;margin-top:10px}#chat-text{flex:1;min-width:0;padding:9px 12px}
 #chat-form button{flex:none;width:46px;margin:0;padding:0;display:grid;place-items:center;background:#2b5fae}#chat-form button:hover{background:#1d4a8f}#chat-form svg{width:22px;height:22px;fill:#fff}
-@media(min-width:1260px){.talk #lobby{display:grid;grid-template-columns:minmax(0,1fr) 290px;column-gap:14px}.talk #lobby>*{grid-column:1/-1}.talk :is(#board,#room,#go){grid-column:1!important}.talk :is(#board,#room){grid-row:2}.talk #go{grid-row:3}.talk #foot{grid-row:4}
-.talk #chat{grid-column:2;grid-row:2/4;min-height:270px}.talk #room{grid-template-columns:clamp(330px,calc(100vw - 950px),400px) 1fr}.talk #roster .tag{white-space:nowrap;padding-inline:6px}#chat-form{position:sticky;bottom:10px;background:#fbfaf5;box-shadow:0 0 0 10px #fbfaf5}
+@media(min-width:1260px){.talk #lobby{display:grid;grid-template-columns:minmax(0,1fr) 290px;column-gap:14px}.talk #lobby>*{grid-column:1/-1}.talk :is(#board,#room,#go){grid-column:1!important}.talk :is(#board,#room){grid-row:2}.talk #next{grid-column:1!important;grid-row:3}.talk #go{grid-row:4}.talk #foot{grid-row:5}
+.talk #chat{grid-column:2;grid-row:2/5;min-height:270px}.talk #room{grid-template-columns:clamp(330px,calc(100vw - 950px),400px) 1fr}.talk #roster .tag{white-space:nowrap;padding-inline:6px}#chat-form{position:sticky;bottom:10px;background:#fbfaf5;box-shadow:0 0 0 10px #fbfaf5}
 #panel.home.talk{padding-inline:max(20px,calc(50vw - 690px))}}
 @media(min-width:1600px) and (min-height:850px){#panel.home.talk{padding-inline:calc(50vw - 780px)}.talk :is(h1,#lobby){zoom:1.15}}
 @media(min-width:1840px) and (min-height:1010px){#panel.home.talk{padding-inline:calc(50vw - 897px)}.talk :is(h1,#lobby){zoom:1.3}}
@@ -340,7 +340,7 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 #guns .veil{position:absolute;left:0;right:0;bottom:0;background:#0b142480}
 .lv{position:absolute;left:6px;right:6px;bottom:4px;display:flex;gap:2px}.lv b{flex:1;height:5px;border-radius:1px;background:#0b142455}.lv .on{background:#1f7a4a}#guns .top .on{background:#c98a00}
 #guns .stuck{background:#ff9a8c}#guns .stuck .icon{filter:grayscale(1)}
-.said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#guns .said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #feed{right:18px;top:250px;display:grid;gap:4px;justify-items:end;font-size:14px;font-weight:600}
 #feed li{display:flex;align-items:center;gap:7px;padding:3px 9px;border-radius:5px;background:#0b1424c0}#feed .icon{width:22px;height:22px;padding:2px;border-radius:4px;background:#ece9dc}
 #foes{position:absolute;top:62px;left:50%;transform:translateX(-50%);font-size:14px;font-weight:600;white-space:nowrap;color:#ffd0c8}
@@ -348,3 +348,17 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 #low{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 150px 40px #d0141499;animation:low 1s ease-in-out infinite alternate}@keyframes low{from{opacity:.45}}@media(prefers-reduced-motion:reduce){#low{animation:none}}
 @media(max-width:1000px){#life{grid-template-columns:22px auto 84px;padding:6px 10px}#life b{font-size:28px}#life svg{width:20px;height:20px}#guns{bottom:78px}#hud.fps #gear{bottom:150px;top:auto}}
 @media(max-width:600px),(max-height:480px){#guns li{width:42px;height:48px;padding:4px 5px 0}#guns .icon{width:32px;height:32px}#feed{display:none}#foes{display:none}}
+/* Écran de fin : carte et difficulté de la prochaine partie, entre le tableau et le bouton pour la lancer. */
+#next{padding:12px 20px 16px;background:#fff3c9;border-top:3px solid #ffd54f}#next h2{margin:0 0 8px;font-size:22px;line-height:1.15}#next fieldset{margin:0}#next #map{margin-bottom:10px}#next legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#next #maps{gap:10px}#next #maps label{flex-direction:column;gap:5px;padding:5px;font-size:15px;font-weight:600;line-height:1.15;text-align:center}#next #maps canvas{width:100%;height:auto;aspect-ratio:2.1}
+#next #levels label{padding:6px 8px 7px}
+@media(max-width:860px){#next{margin-top:14px;padding:12px 14px 14px;border:0;border-radius:12px}#next #maps{grid-template-columns:repeat(3,1fr);gap:6px}#next #maps label{font-size:13px}}
+@media(max-height:760px) and (min-width:861px){#next{padding-block:8px 10px}#next h2{margin-bottom:4px;font-size:19px}#next #map{margin-bottom:6px}#next #maps canvas{aspect-ratio:2.8}#next #maps label{font-size:14px;gap:3px;padding:3px}#next #levels span{display:none}#next #levels label{padding:4px 6px 5px}}
+@media(min-width:861px){.many #board .role{display:none}.many #board .face{width:30px;height:30px}.many #board :is(td,tbody th){padding-block:1px}.many #board thead th{padding-block:3px}.many #board{padding-block:4px 6px}.many .title{margin:1px 6px 1px 0;padding:1px 9px 2px}.many .title b{display:inline;font-size:14px}.many #board .num{font-size:18px;line-height:1.2}}
+@media(min-width:861px) and (max-height:760px){.many .title span{display:none}.many #board .face{width:25px;height:25px}.many #board .who .nm{font-size:15px}.many #room{zoom:.85}}
+@media(min-width:1600px) and (min-height:1010px),(min-width:1840px){#panel.home.many{padding-inline:calc(50vw - 780px)}#panel.home.many :is(h1,#lobby){zoom:1.12}}
+@media(max-width:860px){#board,#chat{order:1}}
+@media(min-width:861px){#panel.home.after{padding-top:10px}.home.after h1{font-size:36px}.after #sum{margin-top:4px}.after #last-word{margin-bottom:0;font-size:24px}.after #result{line-height:1.35}.after :is(#board,#room,#chat){margin-top:10px}}
+@media(min-width:861px) and (max-height:760px){.home.after h1{font-size:32px}.after #result{font-size:16px}.after .rank.new{margin-top:0;font-size:17px}.after #next #maps canvas{aspect-ratio:3.2}}
+@media(min-width:861px) and (max-height:680px){.after #next #maps canvas{aspect-ratio:5}.after #next #maps label{font-size:13px}.after:not(.many) .title span{display:none}}
+@media(min-width:861px){.many #board .who .nm{overflow:visible}}
