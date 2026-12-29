@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.29.0
+OPEN SPACE SURVIVOR : version 0.30.0
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -16,22 +16,21 @@ POUR L'HÔTE (Windows 64 bits)
 
 JOUER EN LIGNE
 Pour jouer avec des amis qui sont chacun chez eux :
-1. Choisis « Multijoueur en ligne ». La première fois, le jeu télécharge un outil
-   de Cloudflare (environ 55 Mo). Ensuite, le lien est prêt en une minute au plus.
-2. Clique sur « Copier l'invitation », puis envoie-la à tes amis. Elle contient
-   un lien et le code de la partie.
-3. Ils ouvrent le lien dans leur navigateur et tapent le code.
-Le lien et le code changent à chaque fois, et s'arrêtent quand tu fermes le jeu.
-Donne-les seulement aux personnes que tu veux inviter. Choisir « Multijoueur
-local » ferme le lien.
-La partie tourne sur ton PC : si elle saccade chez les autres, branche ton PC à
-la box avec un câble plutôt qu'en Wi-Fi.
-Le lien passe par un service gratuit de Cloudflare, sans garantie, soumis à ses
-conditions : https://www.cloudflare.com/website-terms/
+1. Tout le monde lance le jeu, dans la même version.
+2. L'un choisit « Multijoueur en ligne », puis « Créer une partie ». Un code de
+   6 caractères s'affiche dans la salle d'attente : il le donne aux autres.
+3. Les autres choisissent aussi « Multijoueur en ligne », tapent le code, puis
+   cliquent sur « Rejoindre ».
+La partie tourne sur le PC de celui qui l'a créée : il garde le jeu ouvert. Si
+elle saccade chez les autres, il branche son PC à la box avec un câble plutôt
+qu'en Wi-Fi.
+Les joueurs sont reliés directement entre eux, donc leurs adresses internet leur
+sont visibles. Ne donne ton code qu'à des gens que tu connais. Le service gratuit
+de PeerJS (peerjs.com), sans garantie, aide seulement à trouver la partie.
 
 POUR LES AUTRES
-Ouvrir l'adresse de l'hôte dans un navigateur, sur le même réseau, ou le lien
-reçu pour une partie en ligne.
+Ouvrir l'adresse de l'hôte dans un navigateur, sur le même réseau. Pour une partie
+en ligne, voir ci-dessus : chacun lance le jeu et tape le code.
 Rien à installer. 8 joueurs au maximum.
 
 INTRODUCTION
@@ -273,10 +272,11 @@ ouvert d'une ancienne version. Il recharge la page avec F5.
 La page ne s'ouvre pas chez les autres : le pare-feu ou le Wi-Fi bloque la
 connexion. Évite le Wi-Fi invité, ou essaie un partage de connexion de téléphone.
 
-Le lien internet ne se crée pas : l'antivirus ou le réseau bloque sans doute
-l'outil de Cloudflare, ce qui est courant au travail. Essaie depuis chez toi, ou
-clique sur « Réessayer » : le service est parfois saturé.
-Un ami dit que le lien ne s'ouvre pas : il attend une minute et recharge la page.
+En ligne, le code n'est pas trouvé : vérifie que l'hôte est toujours dans sa
+partie, et que le code est le bon.
+En ligne, la connexion ne passe pas : un des deux réseaux la bloque, ce qui est
+courant au travail. Essaie depuis chez toi, ou avec un partage de connexion de
+téléphone.
 
 DEPUIS LE CODE SOURCE
 Installer Bun (https://bun.sh), puis : bun install, bun start. Tests : bun test.
@@ -284,7 +284,5 @@ Installer Bun (https://bun.sh), puis : bun install, bun start. Tests : bun test.
 L'affichage 3D utilise three.js (threejs.org), sous licence MIT,
 Copyright 2010-2026 three.js authors.
 
-Le jeu en ligne utilise cloudflared (github.com/cloudflare/cloudflared), de
-Cloudflare, sous licence Apache 2.0. Il n'est pas inclus dans ce fichier : le jeu
-le télécharge depuis le site officiel et vérifie son empreinte. Il est rangé dans
-%APPDATA%\OpenSpaceSurvivor\en-ligne, que tu peux supprimer.
+Le jeu en ligne utilise PeerJS (peerjs.com), sous licence MIT, Copyright 2015
+Michelle Bu and Eric Zhang.

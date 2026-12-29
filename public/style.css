@@ -369,14 +369,15 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 #hud:has(#boss-tip:not([hidden])) #news{translate:0 74px}
 
 /* Trois façons de jouer : solo, réseau local, en ligne. Un invité ne voit que ce qui le concerne. */
-#modes{grid-template-columns:repeat(3,1fr)}#modes[data-via=lan]{grid-template-columns:2fr 1fr}#modes[data-via=net]{grid-template-columns:330px 1fr}
+#modes{grid-template-columns:repeat(3,1fr)}#modes[data-via=lan]{grid-template-columns:2fr 1fr}#modes[data-via=web]{grid-template-columns:330px 1fr}
 #modes button{gap:16px;padding-inline:14px}#modes strong{font-size:clamp(20px,2.1vw,27px)}#modes svg{width:52px;height:46px}#multi-text{display:block}
 #online{background:#6a3fa0}#online:hover{background:#573288}
 #code-box{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:12px 24px;color:#fff;background:#1d4a8f}#code-box label{font-size:15px;font-weight:700}
 #code{padding:8px 12px;border-color:#fff;color:#23292e;font:700 26px/1.2 Consolas,ui-monospace,monospace;letter-spacing:.12em;text-align:center;text-transform:uppercase}#code::placeholder{color:#8b9096;font-weight:400}
-#urls.long{font-size:15px}#net p{margin:8px 0 0}#net-code b{font:700 26px/1.2 Consolas,ui-monospace,monospace;letter-spacing:.12em;user-select:all}
-#invite #net-more{font-size:12px}#net-more a{color:inherit}
-#net button{margin:8px 0 0;padding:9px 14px;color:#23292e;background:#ffd54f}#net button:hover{background:#ffe07a}
-#net-bar{display:block;height:8px;margin-top:8px;border-radius:4px;overflow:hidden;background:#ffffff33}#net-bar i{display:block;height:100%;background:#ffd54f;transition:width .3s}#net-bar.wait i{width:35%;animation:seek 1.4s ease-in-out infinite alternate}@keyframes seek{to{transform:translateX(186%)}}
-@media(prefers-reduced-motion:reduce){#net-bar.wait i{animation:none;width:100%;opacity:.5}}
-@media(max-width:860px){#modes button{flex-direction:column;gap:4px;padding:8px 4px;text-align:center}#modes strong{font-size:clamp(13px,3.7vw,20px);white-space:normal}#multi-text{display:none}#modes[data-via=net]{grid-template-columns:1fr 1fr}#code-box{padding:8px 14px}#code{font-size:19px;padding:6px 8px}}
+#net p{margin:8px 0 0}#invite #net-code{margin:0;color:#ffd54f;font:700 44px/1.15 Consolas,ui-monospace,monospace;letter-spacing:.14em;user-select:all}
+#invite #net-more{font-size:12px}#net button{margin:8px 0 0;padding:9px 14px;color:#23292e;background:#ffd54f}#net button:hover{background:#ffe07a}
+#ask{width:min(480px,calc(100vw - 24px));padding:22px 26px;border:0;border-radius:12px;color:#23292e;background:#fbfaf5}#ask::backdrop{background:#161b1fcc}#ask h2{margin:0 0 14px;font-size:28px}
+#ask-create{display:block;margin:0;padding:16px 18px;text-align:left;background:#6a3fa0}#ask-create:hover{background:#573288}#ask-create strong{display:block;font-size:22px}#ask-create span{font-weight:400}
+#ask-form{margin-top:20px}#ask-form label{display:block;margin-bottom:6px;font-size:17px;font-weight:700}#ask-form div{display:grid;grid-template-columns:1fr auto;gap:8px}#ask-form button{margin:0;padding:10px 20px;background:#1f7a48}#ask-form button:hover{background:#186339}
+#ask-code{min-width:0;padding:8px 12px;font:700 26px/1.2 Consolas,ui-monospace,monospace;letter-spacing:.12em;text-align:center;text-transform:uppercase}#ask-code::placeholder{color:#8b9096;font-weight:400}
+@media(max-width:860px){#modes button{flex-direction:column;gap:4px;padding:8px 4px;text-align:center}#modes strong{font-size:clamp(13px,3.7vw,20px);white-space:normal}#multi-text{display:none}#modes[data-via=web]{grid-template-columns:1fr 1fr}#code-box{padding:8px 14px}#code{font-size:19px;padding:6px 8px}}

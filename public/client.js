@@ -2,6 +2,8 @@ import { VERSION, TICK, WORLD, PLAYER, COLORS, ZOMBIES, ORBIT, DUCK, GIANT, TEMP
 import { BOSSES, RARE, YETI, lastBoss } from '../src/bosses.js';
 import { TIP, HINTS, advice, SOON_NAMES, DAYS, LAST, HOURS, TASKS, bump } from '../src/fights.js';
 import { icon } from './icons.js';
+import { openDoor, closeDoor, callHost } from './online.js';
+import { CODE, cleanCode } from '../src/code.js';
 import { hear, listen, silence } from './audio.js';
 import { DEVICE } from '../src/devices.js';
 import { UPGRADES, UP, describe, powerOf, isUltimate } from '../src/upgrades.js';
@@ -50,18 +52,23 @@ import { coldTale2d, pdaCloseUp } from './story-cold2d.js';
 import { HORDE as INVADERS, PORT, CRATE } from '../src/story-depot.js';
 
 const $ = id => document.getElementById(id);
-let via = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'host' : location.protocol === 'https:' ? 'net' : 'lan', net = null; // d'où vient cette page : PC de l'hôte, réseau local ou internet ; état du lien internet
-const delay = () => via === 'net' ? 160 : 90; // ms de retard d'affichage, pour lisser les mouvements reçus ; internet est moins régulier
+const WEB = 'https://cyrnael.github.io/GAME_OpenSpace_Survivor/', PROJECT = 'https://github.com/Cyrnael/GAME_OpenSpace_Survivor';
+const via = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'host' : location.protocol === 'https:' ? 'web' : 'lan'; // d'où vient cette page : jeu lancé sur ce PC, réseau local, ou site du jeu
+let net = null, called = '', lost = 0, site = false; // état de la partie en ligne ; code appelé ; essais de reconnexion ; le site du jeu répond
+const delay = () => mode === 'join' ? 160 : 90; // ms de retard d'affichage, pour lisser les mouvements reçus ; internet est moins régulier
 let ws, me = 0, urls = [], roster = new Map(), snaps = [], joined = false, name = '', mode = 'multi', paused = false, job = 0, map = 0, hard = CDI, ranked = null, opened = false, setup = false, wish = [0, CDI]; // wish : carte et difficulté choisies pour la prochaine partie
 let tower = false; // vue de côté : la tour
 let mine = null, parts = [], phase = 'lobby', shake = 0, lastHp = 100, rings = [], fx = [], picking = false, arenaOpen = false, film = false; // film : cinématique de victoire à l'écran
 
 // --- Connexion -------------------------------------------------------------
 function connect() {
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => { note(''); send({ t: 'join', name, mode, job, map, hard, code: via === 'net' ? $('code').value : undefined, v: VERSION }); };
+  const far = mode === 'join';
+  if (far && !joined) note('Connexion à la partie…');
+  ws = far ? callHost(called) : new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => { note(''); send({ t: 'join', name, mode: far ? 'multi' : mode, job, map, hard, v: VERSION }); if (mode === 'online') openDoor(state => send({ t: 'door', net: state })); };
   ws.onmessage = e => receive(JSON.parse(e.data));
-  ws.onclose = () => {
+  ws.onclose = e => {
+    if (far && (!joined || ++lost > 8)) return goHome(joined ? "La partie de l'hôte ne répond plus." : e.reason);
     if (!joined) return note("Impossible de joindre l'hôte. Vérifie que son programme est ouvert.");
     if (mode === 'solo') return goHome('La connexion avec le programme est perdue.');
     silence(); note("Connexion perdue. Nouvel essai…");
@@ -82,14 +89,14 @@ function goHome(message = '') {
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 
 function receive(m) {
-  if (m.t === 'code') { goHome("Ce code n'est pas le bon. Vérifie-le dans l'invitation."); $('code').select(); return; }
   if (m.t === 'net') { net = m.net; return invite(); }
   if (m.t === 'full') return goHome('La partie est complète : 8 joueurs au maximum.');
   if (m.t === 'menu') return goHome("L'équipe est revenue au menu.");
   if (m.t === 'stay') return announce('Pas de majorité pour revenir au menu : la partie continue.');
   // L'hôte a changé de version pendant que cet onglet était ouvert : on recharge, une seule fois par version.
+  if (m.t === 'you' && m.v !== VERSION && mode === 'join') return goHome(`L'hôte joue avec la version ${m.v}, et toi avec la ${VERSION}. Prenez tous la dernière version du jeu.`);
   if (m.t === 'you' && m.v !== VERSION && sessionStorage.getItem('version') !== m.v) { sessionStorage.setItem('version', m.v); return location.reload(); }
-  if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lastMove = ''; }
+  if (m.t === 'you') { me = m.id; urls = m.urls; joined = true; lost = 0; lastMove = ''; }
   if (m.t === 'r') { roster = new Map(m.p.map(([id, n, c, ready, job]) => [id, { name: n, color: COLORS[c], ready: !!ready, job }])); map = m.map; hard = m.hard; tower = !!MAPS[map].side; aids.level = LEVELS[hard].aid; wish = m.next; unlock(m.arena); renderLobby(); }
   if (m.t === 'chat') return m.all ? showChat(m.all) : hearChat(m.line);
   if (m.t === 'arena') { opened = true; unlock(true); renderLobby(); }
@@ -221,20 +228,17 @@ function renderLobby() {
     if (s.board) scores(s.board);
   }
 }
-// Comment inviter : l'adresse du réseau local, ou le lien internet et son code.
+// Comment inviter : l'adresse du réseau local, ou le code de la partie en ligne.
 function invite() {
-  const n = net, ready = n?.state === 'ready', busy = n?.state === 'load' || n?.state === 'open', bad = n?.state === 'error';
-  $('invite').hidden = via === 'net' && !n;
-  $('invite-text').textContent = !n ? 'Pour rejoindre, tes collègues ouvrent cette adresse sur le même réseau :' : ready ? 'Pour inviter, envoie ce lien et ce code :' : bad ? n.text
-    : n.state === 'load' ? `Première fois : téléchargement de l'outil de connexion de Cloudflare, ${n.pct} %` : 'Création du lien internet. Cela peut prendre une minute.';
-  const lines = !n ? urls.length ? urls : ['Aucun réseau détecté : connecte ce PC au réseau, puis reviens au menu.'] : ready ? [n.url] : [];
-  $('urls').replaceChildren(...lines.map(u => el('div', '', u))); $('urls').classList.toggle('long', ready);
-  $('net').hidden = !n; $('net-bar').hidden = !busy; $('net-bar').classList.toggle('wait', n?.state === 'open'); $('net-bar').firstElementChild.style.width = n?.state === 'load' ? n.pct + '%' : '';
-  $('net-code').hidden = $('copy').hidden = !ready; $('net-code').lastElementChild.textContent = n?.code ?? ''; $('retry').hidden = !bad || via !== 'host';
+  const n = net, ready = n?.state === 'ready', bad = n?.state === 'error';
+  $('invite').hidden = mode === 'join' && !ready;
+  $('invite-text').textContent = !n ? 'Pour rejoindre, tes collègues ouvrent cette adresse sur le même réseau :' : ready ? 'Donne ce code à tes amis :' : bad ? n.text : 'Ouverture de la partie en ligne…';
+  $('urls').hidden = !!n; $('urls').replaceChildren(...(urls.length ? urls : ['Aucun réseau détecté : connecte ce PC au réseau, puis reviens au menu.']).map(u => el('div', '', u)));
+  $('net').hidden = !n; $('net-code').hidden = $('copy').hidden = $('net-more').hidden = !ready; $('net-code').textContent = n?.code ?? ''; $('retry').hidden = !bad || mode !== 'online';
 }
-$('retry').onclick = () => send({ t: 'online' });
+$('retry').onclick = () => openDoor(state => send({ t: 'door', net: state }));
 $('copy').onclick = async () => {
-  const text = `Viens jouer à Open Space Survivor avec moi !\nOuvre ce lien : ${net.url}\nCode de la partie : ${net.code}`;
+  const text = `Viens jouer à Open Space Survivor avec moi !\nCode de la partie : ${net.code}\n` + (site || via === 'web' ? `Ouvre ce lien dans ton navigateur, sans rien installer : ${WEB}#${net.code}` : `Lance le jeu, choisis « Multijoueur en ligne », puis tape le code.\nPour télécharger le jeu : ${PROJECT}`);
   try { await navigator.clipboard.writeText(text); } catch { // presse-papiers réservé aux pages sûres : l'ancienne méthode marche partout
     const box = document.body.appendChild(Object.assign(document.createElement('textarea'), { value: text })); box.select(); document.execCommand('copy'); box.remove();
   }
@@ -500,20 +504,35 @@ $('jobs').append(...JOBS.map((j, i) => {
 showJob();
 $('name').value = localStorage.getItem('nom') ?? '';
 $('name').focus();
-// Ceux qui ouvrent l'adresse de l'hôte viennent rejoindre sa partie ; d'internet, il leur faut le code.
+// Ceux qui ouvrent l'adresse de l'hôte viennent rejoindre sa partie. Sur le site du jeu, on ne peut que rejoindre une partie en ligne, avec son code.
 function entrance() {
-  const guest = via !== 'host', far = via === 'net';
-  $('online').hidden = $('online').disabled = guest; $('solo').hidden = $('solo').disabled = far; $('code-box').hidden = !far; $('code').required = far;
+  const guest = via !== 'host', web = via === 'web';
+  $('online').hidden = $('online').disabled = guest; $('solo').hidden = $('solo').disabled = web; $('code-box').hidden = !web;
   $('multi-name').textContent = guest ? 'Rejoindre la partie' : 'Multijoueur local'; $('multi-text').textContent = guest ? "Jusqu'à 8 joueurs" : "Jusqu'à 8 sur le même réseau";
+  if (web) for (const b of document.querySelectorAll('.top-open')) b.hidden = true; // le classement reste sur le PC de l'hôte
   if (guest) $('solo').before($('multi')); $('modes').dataset.via = via;
 }
-entrance(); $('code').value = sessionStorage.getItem('code') ?? '';
+entrance(); $('code').value = $('ask-code').value = cleanCode(location.hash) || (sessionStorage.getItem('code') ?? '');
 $('join').onsubmit = e => {
   e.preventDefault();
   if (ws && ws.readyState < 2) return; // connexion déjà en cours
+  if (e.submitter?.value === 'online') { $('ask').showModal(); $('ask-create').focus(); return; }
+  if (via === 'web') return joinWith($('code'));
   mode = e.submitter?.value ?? $('modes').firstElementChild.value;
-  name = $('name').value.trim(); localStorage.setItem('nom', name); sessionStorage.setItem('code', $('code').value); net = null; note(''); connect();
+  name = $('name').value.trim(); localStorage.setItem('nom', name); net = null; note(''); if (mode !== 'online') closeDoor(); connect();
 };
+// Jouer en ligne : créer une partie, ou rejoindre celle d'un ami avec son code.
+function begin(how) { if (ws && ws.readyState < 2) return; mode = how; name = $('name').value.trim(); localStorage.setItem('nom', name); net = null; note(''); if (how !== 'online') closeDoor(); connect(); }
+function joinWith(input) {
+  const code = cleanCode(input.value); input.setCustomValidity(code.length === CODE ? '' : `Le code a ${CODE} lettres ou chiffres.`);
+  if (!input.reportValidity()) return;
+  called = code; lost = 0; sessionStorage.setItem('code', code); if ($('ask').open) $('ask').close(); begin('join');
+}
+for (const id of ['code', 'ask-code']) $(id).oninput = e => e.target.setCustomValidity('');
+$('ask-create').onclick = () => { $('ask').close(); begin('online'); };
+$('ask-form').onsubmit = e => { e.preventDefault(); joinWith($('ask-code')); };
+$('ask-close').onclick = () => $('ask').close();
+if (via === 'host') fetch(WEB, { method: 'HEAD' }).then(r => { site = r.ok; }).catch(() => {}); // le site du jeu n'est proposé dans l'invitation que s'il répond
 $('ready').onchange = e => { e.target.blur(); send({ t: 'ready', on: e.target.checked }); };
 $('start').onclick = e => { e.target.blur(); send({ t: 'start' }); };
 // --- Discussion de la salle d'attente ---------------------------------------
@@ -778,7 +797,7 @@ $('maps').append(...[0, 1, 2, SERVERS, TOUR, ROUTE, CAVE, ARENA].map(i => [MAPS[
   return label;
 }));
 mark('maps'); unlock(false); map = validMap(+(localStorage.getItem('carte') ?? 0));
-fetch('./arene').then(r => r.json()).then(({ open, via: from }) => { if (from) { via = from; entrance(); } if (joined) return; unlock(open); for (const r of $('maps').querySelectorAll('input')) r.checked = +r.value === map; mark('maps'); }).catch(() => {});
+fetch('./arene').then(r => r.json()).then(({ open }) => { if (joined) return; unlock(open); for (const r of $('maps').querySelectorAll('input')) r.checked = +r.value === map; mark('maps'); }).catch(() => {});
 hard = validLevel(+(localStorage.getItem('difficulte') ?? CDI));
 $('levels').append(...LEVELS.map((l, i) => {
   const label = el('label'), radio = document.createElement('input');
@@ -807,7 +826,7 @@ function showTop() {
 }
 for (const b of document.querySelectorAll('.top-open')) b.onclick = async () => {
   topMap = map; if (joined) topSolo = roster.size < 2;
-  try { games = await (await fetch('./classement', { headers: via === 'net' ? { 'x-code': $('code').value } : {} })).json(); } catch { return note(via === 'net' ? 'Entre le code de la partie pour voir le classement.' : "Le classement n'a pas pu être lu."); }
+  try { games = await (await fetch('./classement')).json(); } catch { return note("Le classement n'a pas pu être lu."); }
   if (!joined && !games.some(r => r.names.length === 1) && games.length) topSolo = false;
   showTop(); $('top').showModal();
 };

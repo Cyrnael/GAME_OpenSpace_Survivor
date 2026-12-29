@@ -9,16 +9,14 @@ import { LEVELS, validLevel } from './levels.js';
 import { STATS } from './awards.js';
 import { roll } from './dice.js';
 import { TALES, FINALES } from './story.js';
-import { cleanCode } from './online.js';
-
-const TRIES = 5; // codes faux acceptés avant de couper une connexion venue d'internet
+import { cleanCode } from './code.js';
 
 // Accueil : dirige chaque connexion vers la partie commune, ou vers une partie solo rien que pour elle.
 export class Hall {
-  constructor(records = null) { this.records = records; this.multi = new Room(false, true, records); this.onMulti = this.onOnline = null; this.code = null; } // appelés quand l'hôte ouvre la partie sur le réseau local ou en ligne ; code demandé à ceux qui viennent d'internet
+  constructor(records = null) { this.records = records; this.multi = new Room(false, true, records); this.onMulti = null; } // appelé quand l'hôte ouvre la partie sur le réseau local
 
-  // via : « host » sur le PC de l'hôte, « lan » depuis le réseau local, « net » depuis internet.
-  connect(send, via = 'host', drop = () => {}) { return { send, via, drop, wrong: 0, room: null, member: null }; }
+  // via : « host » sur le PC de l'hôte, « lan » depuis le réseau local, « net » depuis internet, relié par la page de l'hôte.
+  connect(send, via = 'host') { return { send, via, room: null, member: null }; }
 
   receive(c, text) {
     let msg;
@@ -26,13 +24,19 @@ export class Hall {
     if (!msg || typeof msg !== 'object') return;
     if (!c.room) {
       if (msg.t !== 'join') return;
-      if (c.via === 'net' && (!this.code || cleanCode(msg.code) !== this.code)) { c.send(JSON.stringify({ t: 'code' })); if (++c.wrong >= TRIES) c.drop(); return; }
       const solo = msg.mode === 'solo' && c.via !== 'net'; // d'internet, on ne rejoint que la partie commune
-      if (c.via === 'host' && !solo) (msg.mode === 'online' ? this.onOnline : this.onMulti)?.();
+      if (c.via === 'host' && !solo && msg.mode !== 'online') { if (this.multi.net) this.multi.link(null); this.onMulti?.(); }
       c.room = solo ? new Room(true, true, this.records) : this.multi;
       c.member = c.room.connect(c.send, c.via);
-    } else if (msg.t === 'online') { if (c.via === 'host' && !c.room.solo && c.member.joined) this.onOnline?.(); return; }
+    } else if (msg.t === 'door') { if (c.via === 'host' && c.room === this.multi) this.multi.link(this.door(msg.net)); return; }
     c.room.receive(c.member, msg);
+  }
+
+  // État de la partie en ligne, annoncé par la page de l'hôte : c'est elle qui relie les invités.
+  door(net) {
+    if (net?.state === 'ready') return { state: 'ready', code: cleanCode(net.code) };
+    if (net?.state === 'error') return { state: 'error', text: String(net.text ?? '').slice(0, 200) };
+    return net?.state === 'open' ? { state: 'open' } : null;
   }
 
   disconnect(c) {
@@ -60,7 +64,7 @@ export class Room {
     this.game = new Game();
     this.next = { map: this.game.map, hard: this.game.hard }; // carte et difficulté de la prochaine partie
     this.urls = [];
-    this.net = null; // lien internet de la partie : son état, puis son adresse et son code
+    this.net = null; // partie en ligne : son état, puis son code
     this.members = new Map();
     this.nextId = 1;
     this.last = performance.now();
@@ -115,7 +119,7 @@ export class Room {
     else if (msg.t === 'pause' && this.solo) this.paused = msg.on === true && this.game.phase === 'play' && !this.intro;
   }
 
-  // Le lien internet a changé d'état : toute la salle le voit, et chacun peut inviter.
+  // La partie en ligne a changé d'état : toute la salle le voit, et chacun peut inviter.
   link(net) { this.net = net; this.broadcast({ t: 'net', net }); }
 
   mapFor(n) { n = validMap(n); return n === ARENA && !arenaOpen(this.records) ? 0 : n; }

@@ -4,11 +4,11 @@
 
 Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un jeu coopératif façon *Vampire Survivors*, de 1 à 8 joueurs : tes armes attaquent toutes seules, à toi de bouger, de choisir tes améliorations et de relever ceux qui tombent.
 
-[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.29.0.zip)
+[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.30.0.zip)
 
-**[Télécharger la version Windows (v0.29.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.29.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
+**[Télécharger la version Windows (v0.30.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.30.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
 
-**Un seul PC lance le jeu. Les autres le rejoignent dans leur navigateur, sur le même réseau ou en ligne depuis chez eux, sans rien installer.**
+**Sur le même réseau, un seul PC lance le jeu et les autres le rejoignent dans leur navigateur, sans rien installer. En ligne, il suffit d'un code.**
 
 ## En images
 
@@ -66,12 +66,12 @@ Neuf sortes de zombies arrivent au fil des vagues, et un boss toutes les trois v
 
 ## Jouer
 
-1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.29.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
+1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.30.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
 2. Double-clique sur **OpenSpaceSurvivor.exe**. Il n'est pas signé, donc Windows peut afficher un avertissement : **Informations complémentaires**, puis **Exécuter quand même**.
 3. Choisis comment jouer :
    - **Jouer en solo** : tout seul, avec pause.
    - **Multijoueur local** : sur le même réseau. Donne aux autres l'adresse affichée.
-   - **Multijoueur en ligne** : chacun chez soi. Clique sur **Copier l'invitation** et envoie-la : elle contient un lien et le code de la partie.
+   - **Multijoueur en ligne** : chacun chez soi. L'un choisit **Créer une partie** et donne son code. Les autres lancent le jeu, choisissent aussi **Multijoueur en ligne** et tapent le code.
 
 | Touche | Action |
 |---|---|
@@ -82,10 +82,10 @@ Neuf sortes de zombies arrivent au fil des vagues, et un boss toutes les trois v
 
 ### Bon à savoir pour le jeu en ligne
 
-- La première fois, le jeu télécharge un petit outil de Cloudflare (environ 55 Mo), qui crée le lien. Il ne sert qu'au jeu en ligne.
-- Le lien et le code changent à chaque fois, et s'arrêtent quand tu fermes le jeu.
-- Le lien passe par le [service gratuit de Cloudflare](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/), prévu pour des essais : il n'est pas garanti, et soumis à [ses conditions](https://www.cloudflare.com/website-terms/).
-- La partie tourne sur ton PC : sa fluidité dépend de ta connexion. Au travail, le réseau peut bloquer ce type de lien.
+- Tout le monde doit avoir la même version du jeu.
+- La partie tourne sur le PC de celui qui l'a créée : il garde le jeu ouvert, et c'est sa connexion qui compte.
+- Les joueurs sont reliés directement entre eux, donc leurs adresses internet leur sont visibles. Ne donne ton code qu'à des gens que tu connais.
+- Le service gratuit de [PeerJS](https://peerjs.com) aide seulement à trouver la partie. Au travail, le réseau peut bloquer ce type de connexion.
 
 Le détail, avec les règles et les solutions en cas de problème, est dans [LISEZMOI.txt](LISEZMOI.txt). Une question ou une idée ? [Écris-la ici](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/issues).
 
@@ -109,7 +109,7 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 - **Gare aux passages :** course de chaises à roulettes au bureau, transpalette, convoyeur qui s'emballe et racks qui tombent à l'entrepôt.
 - **Difficulté :** Stagiaire, CDI ou Heures sup non payées.
 - **Classement :** les meilleures parties de chaque carte, en solo et en équipe, gardées sur le PC de l'hôte même quand le jeu est mis à jour.
-- **Trois façons de jouer :** en solo, sur le même réseau, ou en ligne avec un lien et un code.
+- **Trois façons de jouer :** en solo, sur le même réseau, ou en ligne avec un code.
 - **Discussion :** dans la salle d'attente et sur le tableau de fin.
 - **Partie en cours :** on peut la rejoindre à tout moment.
 - **Introductions :** chaque carte a sa petite scène, que l'on peut passer.
@@ -121,7 +121,8 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 <details>
 <summary><b>Toutes les versions</b></summary>
 
-- **0.29 :** jeu en ligne : « Multijoueur en ligne » crée un lien et un code à envoyer à tes amis, qui jouent depuis chez eux sans rien installer. L'accueil propose maintenant solo, multijoueur local et multijoueur en ligne.
+- **0.30 :** jeu en ligne avec un simple code : crée une partie, donne ton code, et tes amis te rejoignent.
+- **0.29 :** premier essai de jeu en ligne. L'accueil propose maintenant solo, multijoueur local et multijoueur en ligne.
 - **0.28 :** cinq boss et une introduction pour chacune des deux nouvelles cartes.
 - **0.27 :** huitième carte, la tournée de livraison : toute l'équipe sur un camion à réparer en roulant.
 - **0.26 :** septième carte, la tour de bureaux, vue de côté, avec ses échelles et son ascenseur.
@@ -171,10 +172,10 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 
 ## Développer
 
-Il faut [Bun](https://bun.sh). La seule bibliothèque utilisée est [three.js](https://threejs.org) (licence MIT), pour l'affichage 3D.
+Il faut [Bun](https://bun.sh). Deux bibliothèques sont utilisées, sous licence MIT : [three.js](https://threejs.org) pour l'affichage 3D et [PeerJS](https://peerjs.com) pour le jeu en ligne.
 
 ```sh
-bun install              # récupère three.js
+bun install              # récupère les bibliothèques
 bun start                # lance le jeu sur http://localhost:3000
 bun test                 # lance les tests
 bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
@@ -204,7 +205,8 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | `src/shared.js` | Carte et réglages communs au serveur et au navigateur |
 | `src/room.js` | Joueurs connectés et messages |
 | `src/server.js` | Programme de l'hôte et connexion réseau |
-| `src/online.js` | Lien internet du jeu en ligne |
+| `public/online.js`, `src/code.js` | Jeu en ligne : connexion directe entre joueurs, et code de la partie |
+| `scripts/web.js`, `docs/index.html`, `docs/jeu/` | Page web pour rejoindre une partie avec son code, refaite par `bun run build:web` |
 | `public/3d/` | Figurines, cartes et mise en scène 3D |
 | `public/` | Reste de l'affichage : menus, textes, icônes, styles et mode 2D de secours |
 | `test/` | Tests automatiques |

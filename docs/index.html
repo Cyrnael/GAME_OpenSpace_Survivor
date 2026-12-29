@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Space Survivor</title>
+<link rel="icon" type="image/svg+xml" href="./jeu/icon-ng5xngbb.svg">
+
+<link rel="stylesheet" crossorigin href="./jeu/index-8gkqc3wx.css"><script type="module" crossorigin src="./jeu/index-t3cdjnfr.js"></script></head>
+<body>
+<canvas id="gl" hidden></canvas>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+  <div id="wave"></div>
+  <ul id="team"></ul>
+  <div id="xp"><i></i></div><div id="level"></div><div id="lives" hidden></div>
+  <ul id="gear"></ul>
+  <div id="shooter" hidden>
+    <div id="foes"></div>
+    <ul id="feed"></ul>
+    <div id="life"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><b id="life-n">100</b><span class="gauge"><i id="life-lag"></i><i id="life-now"></i></span></div>
+    <ul id="guns" aria-label="Tes armes"></ul>
+  </div>
+  <div id="boss" hidden><div id="boss-name"></div><div class="bar"><i id="boss-hp"></i></div><div id="boss-week" hidden></div><div id="boss-tip" hidden></div><div id="boss-soon" hidden></div></div>
+  <div id="event" role="status" hidden><span id="event-icon"></span><div><strong id="event-name"></strong><span id="event-text"></span></div><b id="event-left"></b><i id="event-bar"></i></div>
+  <div id="news" role="status" hidden></div>
+  <div id="intro" hidden><strong id="intro-name"></strong><em id="intro-line"></em></div>
+</div>
+<div id="tale" hidden><p id="tale-text" class="unseen" aria-live="polite"></p><button id="skip" type="button"></button></div>
+<div id="note" role="status" hidden></div>
+<section id="choice" aria-labelledby="choice-title" hidden>
+  <h2 id="choice-title"></h2>
+  <div id="cards"></div>
+  <p id="timer"></p>
+</section>
+<section id="styles" aria-labelledby="styles-title" hidden>
+  <h2 id="styles-title"></h2>
+  <p>Toutes les armes commencent à mi-puissance. Les petits zombies qu'il appelle te feront monter jusqu'aux pouvoirs ultimes.</p>
+  <div id="styles-cards"></div>
+  <div id="styles-own" hidden></div>
+  <p id="styles-left" role="status"></p>
+</section>
+<main id="panel" class="home">
+  <h1 id="heading">Open Space Survivor</h1>
+  <form id="join">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div id="desk">
+      <div id="badge">
+        <canvas id="me" aria-hidden="true"></canvas>
+        <div>
+          <label for="name">Ton nom</label>
+          <input id="name" maxlength="14" autocomplete="off" placeholder="Camille">
+          <div id="info-home"><div id="job-info" aria-live="polite"></div></div>
+        </div>
+      </div>
+      <div id="picks">
+        <fieldset id="job"><legend>Choisis ton métier</legend><div id="jobs"></div></fieldset>
+        <fieldset id="map"><legend>Choisis la carte</legend><div id="maps"></div></fieldset>
+      </div>
+      <fieldset id="hard"><legend>Choisis la difficulté</legend><div id="levels"></div></fieldset>
+    </div>
+    <div id="modes">
+      <div id="code-box" hidden><label for="code">Code de la partie</label><input id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"></div>
+      <button id="solo" value="solo"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="15" r="9"/><path d="M7 43c0-11 7-17 17-17s17 6 17 17z"/></svg><span><strong>Jouer en solo</strong>Seul contre tous, avec pause</span></button>
+      <button id="multi" value="multi"><svg viewBox="0 0 64 48" aria-hidden="true"><circle cx="13" cy="19" r="7"/><circle cx="51" cy="19" r="7"/><path d="M0 43c0-9 5-14 13-14 3 0 5 1 7 2-4 3-6 7-6 12zM64 43c0-9-5-14-13-14-3 0-5 1-7 2 4 3 6 7 6 12z"/><circle cx="32" cy="14" r="9"/><path d="M17 43c0-11 6-16 15-16s15 5 15 16z"/></svg><span><strong id="multi-name">Multijoueur local</strong><span id="multi-text">Jusqu'à 8 sur le même réseau</span></span></button>
+      <button id="online" value="online"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill-rule="evenodd" d="M24 3a21 21 0 1 0 0 42 21 21 0 0 0 0-42zM13.6 11.6c1.200-1 2.600-1.900 4-2.600-1.300 2.100-2.300 4.700-3 7.600h-4.400c.9-1.900 2-3.600 3.400-5zM8.700 20.600h5.200a39 39 0 0 0 0 6.800H8.700a17 17 0 0 1 0-6.800zM10.200 31.400h4.400c.7 2.900 1.700 5.500 3 7.600a17 17 0 0 1-7.400-7.600zM22 39.700c-1.500-1.200-2.800-4.200-3.700-8.300H22zm0-12.300h-4.200a35 35 0 0 1 0-6.800H22zm0-10.800h-3.700c.9-4.100 2.200-7.100 3.700-8.300zM37.800 16.600h-4.400c-.7-2.900-1.700-5.500-3-7.600a17 17 0 0 1 7.400 7.600zM26 8.300c1.500 1.200 2.800 4.200 3.700 8.300H26zm0 12.300h4.200a35 35 0 0 1 0 6.800H26zm0 19.100v-8.300h3.700c-.9 4.100-2.200 7.100-3.700 8.300zM30.400 39c1.300-2.100 2.300-4.700 3-7.600h4.400a17 17 0 0 1-7.400 7.600zM39.300 27.400h-5.200a39 39 0 0 0 0-6.800h5.200a17 17 0 0 1 0 6.800z"/></svg><span><strong>Multijoueur en ligne</strong>Jusqu'à 8, chacun chez soi</span></button>
+    </div>
+    <div id="help"><span><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> <span id="how"></span></span><div><button class="top-open" type="button">Classement</button><button id="rules-open" type="button">Voir les règles</button></div></div>
+  </form>
+  <section id="lobby" hidden>
+    <div id="sum"><p id="result" hidden></p><button id="swap" type="button" hidden></button></div>
+    <div id="board" hidden></div>
+    <section id="next" aria-labelledby="next-title" hidden><h2 id="next-title">Prochaine partie : choisis la carte et la difficulté</h2></section>
+    <div id="room">
+      <div id="team-room">
+        <h2>L'équipe <span id="count"></span></h2>
+        <ul id="roster"></ul>
+        <div id="invite"><p id="invite-text"></p><div id="urls"></div>
+          <div id="net" hidden><p id="net-code"></p><button id="copy" type="button">Copier l'invitation</button><button id="retry" type="button">Réessayer</button>
+          <p id="net-more">Garde le jeu ouvert : la partie tourne sur le PC de l'hôte.</p></div></div>
+      </div>
+      <div id="job-slot"></div>
+    </div>
+    <section id="chat" aria-labelledby="chat-title">
+      <h2 id="chat-title">Discussion</h2>
+      <ol id="chat-log" role="log" tabindex="0" aria-labelledby="chat-title"></ol>
+      <form id="chat-form"><input id="chat-text" maxlength="160" autocomplete="off" placeholder="Écris à l'équipe" aria-label="Ton message"><button aria-label="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4l18 8-18 8 3-8z"/></svg></button></form>
+    </section>
+    <div id="go">
+      <label id="ready-box"><input type="checkbox" id="ready"> <span id="ready-text"></span></label>
+      <button id="start"><strong id="start-text"></strong><span id="waiting" role="status"></span></button>
+    </div>
+    <div id="foot"><button id="leave" type="button">Retour au menu</button><button class="top-open" type="button">Classement</button></div>
+  </section>
+</main>
+<dialog id="rules" aria-labelledby="rules-title">
+  <h2 id="rules-title">Les règles</h2>
+  <dl>
+    <dt>Progresser</dt><dd>Ramasse les post-it pour gagner des niveaux, puis choisis une carte. Tu peux porter 4 armes et 4 bonus passifs. Les donuts soignent.</dd>
+    <dt>Gagner</dt><dd>Un boss arrive toutes les trois vagues. Bats les cinq.</dd>
+    <dt>Caverne de Gryzzly</dt><dd>Une arène sans vagues : choisis ton style de combat, puis lis chaque consigne, car chaque pouvoir a sa parade.</dd>
+    <dt>Bureau hors du temps</dt><dd>L'arène du Maître du Temps. Elle s'ouvre quand Gryzzly est battu dans sa caverne.</dd>
+    <dt>Réagir</dt><dd>Un bandeau jaune annonce un événement surprise : lis la consigne.</dd>
+    <dt>Chambre froide</dt><dd>Le sol glisse et le froid vide ta batterie : à plat, tes armes ralentissent. Recharge-la aux bornes vertes.</dd>
+    <dt>Salle des serveurs</dt><dd>Tu vois par les yeux de ton personnage. La souris tourne la tête, le clic gauche gardé appuyé tire là où tu regardes, la touche A te retourne d'un coup. Un chevron orange signale un zombie hors de vue, rouge quand il va frapper : recule ou tue-le avant. Au clavier : flèches gauche et droite pour tourner, Espace pour tirer. Chaque boss a sa parade : lis la consigne en haut de l'écran. Écarte-toi des câbles qui crépitent, et garde une deuxième arme pour les mises à jour.</dd>
+    <dt>Tour de bureaux</dt><dd>Vue de côté : cinq étages à nettoyer, du bas vers le toit. Espace pour sauter, haut et bas pour les échelles, bas pour te laisser tomber d'un plancher. L'ascenseur te met à l'abri et te soigne, mais il tombe en panne : reste à côté pour le réparer. Un plancher rouge va s'écrouler, une fenêtre qui tremble va laisser entrer des zombies. Une fois l'étage nettoyé, cours à l'ascenseur.</dd>
+    <dt>S'entraider</dt><dd>Reste à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.</dd>
+    <dt>Jouer en ligne</dt><dd>Choisis « Multijoueur en ligne », puis « Créer une partie » : tu reçois un code à donner à tes amis. Pour rejoindre un ami, tape son code au même endroit.</dd>
+    <dt>Revenir</dt><dd>Un boss battu a une chance sur deux de donner une vie au groupe.</dd>
+  </dl>
+  <form method="dialog"><button>J'ai compris</button></form>
+</dialog>
+<dialog id="ask" aria-labelledby="ask-title">
+  <h2 id="ask-title">Jouer en ligne</h2>
+  <button id="ask-create" type="button"><strong>Créer une partie</strong><span>Tu reçois un code à donner à tes amis</span></button>
+  <form id="ask-form"><label for="ask-code">Ou rejoindre un ami avec son code</label><div><input id="ask-code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"><button>Rejoindre</button></div></form>
+  <button id="ask-close" class="plain" type="button">Annuler</button>
+</dialog>
+<dialog id="top" aria-labelledby="top-title">
+  <h2 id="top-title">Classement</h2>
+  <div id="top-pick"><div id="top-maps" role="group" aria-label="Carte"></div><div id="top-teams" role="group" aria-label="Solo ou équipe"></div></div>
+  <div id="top-list" aria-live="polite"></div>
+  <p>Gardé sur le PC qui héberge la partie. Il reste en place quand tu changes de version du jeu.</p>
+  <form method="dialog"><button>Fermer</button></form>
+</dialog>
+<section id="pause" role="dialog" aria-labelledby="pause-title" hidden>
+  <div>
+    <h2 id="pause-title">Pause</h2>
+    <button id="resume">Reprendre</button>
+    <label id="mouse-box" hidden>Vitesse de la souris <input id="mouse" type="range" min="5" max="100" step="5"></label>
+    <button id="quit" class="plain">Retour au menu</button>
+    <p id="pause-text"></p>
+    <p>Échap pour reprendre</p>
+  </div>
+</section>
+<div id="burn" hidden></div>
+<div id="low" hidden></div>
+<div id="lock" hidden>Clique pour viser à la souris</div>
+<section id="dice" aria-labelledby="dice-title" hidden>
+  <h2 id="dice-title">Objet unique : le Canard en plastique doré</h2>
+  <div id="dice-item"></div>
+  <p id="dice-text" role="status"></p>
+  <ul id="dice-rows"></ul>
+  <button id="dice-roll" type="button">Lancer le dé</button>
+  <p id="dice-left"></p>
+</section>
+<section id="vote" aria-labelledby="vote-title" hidden>
+  <div><strong id="vote-title"></strong><span id="vote-text"></span></div>
+  <button id="vote-yes" type="button">Oui <kbd>O</kbd></button>
+  <button id="vote-no" type="button">Non <kbd>N</kbd></button>
+</section>
+<div id="sound" role="group" aria-label="Son">
+  <button id="mute" type="button" aria-label="Couper le son"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="off" d="M16 9l6 6M22 9l-6 6"/></svg></button>
+  <input id="volume" type="range" min="0" max="100" step="5" aria-label="Volume">
+  <button id="music" type="button" aria-label="Couper la musique"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/><path class="off" d="M3 3l18 18"/></svg></button>
+  <select id="image" aria-label="Qualité de l'image" title="Qualité de l'image">
+    <option value="auto">Image auto</option><option value="belle">3D belle</option><option value="legere">3D légère</option><option value="mini">3D mini</option><option value="2d">2D</option>
+  </select>
+  <button id="looks" type="button" aria-label="Options d'image" title="Options d'image" aria-expanded="false" aria-controls="options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+  <div id="options" role="group" aria-label="Options d'image" hidden>
+    <label><input id="contour" type="checkbox"> Contour des personnages</label>
+    <label><input id="lumieres" type="checkbox"> Lumières</label>
+    <label><input id="ips" type="checkbox"> Images par seconde</label>
+    <p>Si le jeu saccade, décoche le contour et les lumières.</p>
+  </div>
+</div>
+<output id="rate" hidden></output>
+
+</body>
+</html>

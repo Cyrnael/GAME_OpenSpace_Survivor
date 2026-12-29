@@ -1,16 +1,18 @@
 {
   "name": "survivor-open-space",
-  "version": "0.29.0",
+  "version": "0.30.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "bun src/server.js",
     "test": "bun test",
     "build:windows": "bun build --compile --minify --target=bun-windows-x64 src/server.js --outfile dist/OpenSpaceSurvivor.exe && bun scripts/icon.js dist/OpenSpaceSurvivor.exe assets/icon.ico",
+    "build:web": "bun scripts/web.js",
     "build:mac": "bun build --compile --minify --target=bun-darwin-arm64 src/server.js --outfile dist/OpenSpaceSurvivor-mac",
     "build:linux": "bun build --compile --minify --target=bun-linux-x64 src/server.js --outfile dist/OpenSpaceSurvivor-linux"
   },
   "dependencies": {
+    "peerjs": "1.5.5",
     "three": "0.188.0"
   }
 }

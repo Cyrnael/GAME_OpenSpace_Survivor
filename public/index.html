@@ -76,8 +76,8 @@
         <h2>L'équipe <span id="count"></span></h2>
         <ul id="roster"></ul>
         <div id="invite"><p id="invite-text"></p><div id="urls"></div>
-          <div id="net" hidden><i id="net-bar" hidden><i></i></i><p id="net-code" hidden>Code : <b></b></p><button id="copy" type="button" hidden>Copier l'invitation</button><button id="retry" type="button" hidden>Réessayer</button>
-          <p id="net-more">Par le service gratuit de Cloudflare, selon <a href="https://www.cloudflare.com/website-terms/" target="_blank" rel="noopener">ses conditions</a>.</p></div></div>
+          <div id="net" hidden><p id="net-code"></p><button id="copy" type="button">Copier l'invitation</button><button id="retry" type="button">Réessayer</button>
+          <p id="net-more">Garde le jeu ouvert : la partie tourne sur le PC de l'hôte.</p></div></div>
       </div>
       <div id="job-slot"></div>
     </div>
@@ -105,10 +105,16 @@
     <dt>Salle des serveurs</dt><dd>Tu vois par les yeux de ton personnage. La souris tourne la tête, le clic gauche gardé appuyé tire là où tu regardes, la touche A te retourne d'un coup. Un chevron orange signale un zombie hors de vue, rouge quand il va frapper : recule ou tue-le avant. Au clavier : flèches gauche et droite pour tourner, Espace pour tirer. Chaque boss a sa parade : lis la consigne en haut de l'écran. Écarte-toi des câbles qui crépitent, et garde une deuxième arme pour les mises à jour.</dd>
     <dt>Tour de bureaux</dt><dd>Vue de côté : cinq étages à nettoyer, du bas vers le toit. Espace pour sauter, haut et bas pour les échelles, bas pour te laisser tomber d'un plancher. L'ascenseur te met à l'abri et te soigne, mais il tombe en panne : reste à côté pour le réparer. Un plancher rouge va s'écrouler, une fenêtre qui tremble va laisser entrer des zombies. Une fois l'étage nettoyé, cours à l'ascenseur.</dd>
     <dt>S'entraider</dt><dd>Reste à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.</dd>
-    <dt>Jouer en ligne</dt><dd>Choisis « Multijoueur en ligne », puis envoie l'invitation affichée : un lien et un code. Tes amis n'ont rien à installer. Garde le jeu ouvert, le lien s'arrête avec lui.</dd>
+    <dt>Jouer en ligne</dt><dd>Choisis « Multijoueur en ligne », puis « Créer une partie » : tu reçois un code à donner à tes amis. Pour rejoindre un ami, tape son code au même endroit.</dd>
     <dt>Revenir</dt><dd>Un boss battu a une chance sur deux de donner une vie au groupe.</dd>
   </dl>
   <form method="dialog"><button>J'ai compris</button></form>
+</dialog>
+<dialog id="ask" aria-labelledby="ask-title">
+  <h2 id="ask-title">Jouer en ligne</h2>
+  <button id="ask-create" type="button"><strong>Créer une partie</strong><span>Tu reçois un code à donner à tes amis</span></button>
+  <form id="ask-form"><label for="ask-code">Ou rejoindre un ami avec son code</label><div><input id="ask-code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"><button>Rejoindre</button></div></form>
+  <button id="ask-close" class="plain" type="button">Annuler</button>
 </dialog>
 <dialog id="top" aria-labelledby="top-title">
   <h2 id="top-title">Classement</h2>
