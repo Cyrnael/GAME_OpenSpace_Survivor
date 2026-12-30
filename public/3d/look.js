@@ -68,14 +68,24 @@ export function contact(g, boxes, k = 1, force = 0.5) {
   g.restore();
 }
 
-// Contour sombre : la même forme, à peine gonflée, vue de l'intérieur.
-const ink = new T.MeshBasicMaterial({ color: '#141226', side: T.BackSide });
-export function outline(m, wide = 0.026) {
+// Contour sombre : la même forme, à peine gonflée, vue de l'intérieur. Son épaisseur suit la distance, pour rester un trait fin même en gros plan.
+// Le trait est aussi reculé dans l'image : seul le tour du personnage est souligné, pas chaque détail posé sur lui.
+const ink = new T.MeshBasicMaterial({ color: '#1b1830', side: T.BackSide });
+ink.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `
+  mat4 pose = modelViewMatrix;
+  #ifdef USE_INSTANCING
+    pose = modelViewMatrix * instanceMatrix;
+  #endif
+  vec4 mvPosition = pose * vec4(transformed, 1.0);
+  mvPosition.xyz += normalize(mat3(pose) * normal) * min(0.034, -mvPosition.z * 0.0042 / projectionMatrix[1][1]);
+  mvPosition.xyz += normalize(mvPosition.xyz) * 0.16;
+  gl_Position = projectionMatrix * mvPosition;`); };
+export function outline(m) {
   const geo = m.geometry, g = new T.BufferGeometry(), p = geo.attributes.position, n = geo.attributes.normal, sum = new Map(), keys = [];
   for (let i = 0; i < p.count; i++) { const k = Math.round(p.getX(i) * 500) + ',' + Math.round(p.getY(i) * 500) + ',' + Math.round(p.getZ(i) * 500), v = sum.get(k) ?? new T.Vector3(); keys.push(k); v.x += n.getX(i); v.y += n.getY(i); v.z += n.getZ(i); sum.set(k, v); }
   const out = new Float32Array(p.count * 3); for (const v of sum.values()) v.normalize();
-  for (let i = 0; i < p.count; i++) { const v = sum.get(keys[i]); out.set([p.getX(i) + v.x * wide, p.getY(i) + v.y * wide, p.getZ(i) + v.z * wide], i * 3); }
-  g.setAttribute('position', new T.BufferAttribute(out, 3)); g.setIndex(geo.index);
+  for (let i = 0; i < p.count; i++) { const v = sum.get(keys[i]); out.set([v.x, v.y, v.z], i * 3); }
+  g.setAttribute('position', p); g.setAttribute('normal', new T.BufferAttribute(out, 3)); g.setIndex(geo.index);
   const o = new T.InstancedMesh(g, ink, 1); o.instanceMatrix = m.instanceMatrix; o.frustumCulled = false; return o;
 }
 

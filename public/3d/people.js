@@ -1,63 +1,136 @@
 // Les figurines : employés, zombies et boss. Un personnage = un corps et quatre membres qui pivotent.
+import * as T from 'three';
 import { Kit } from './kit.js';
 import { chief } from './chiefs.js';
 import { barrage } from './chiefs-route.js';
 import { timeMaster } from './master.js';
 import { DUCK, GIANT, TEMP, PALLET, BARCODE, DEADZONE, TERMINAL, FIVES, BONE, COPY, GUARD, GHOST, BARRIER } from '../../src/shared.js';
 
+// Dessus de chaussure : demi-boule allongée. Boucle de ceinture.
+const shoes = new Map(), SHOE = n => { if (!shoes.has(n)) shoes.set(n, new T.SphereGeometry(0.125, n, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.86, 0.95, 1.33).toNonIndexed()); return shoes.get(n); };
+const BUCKLE = new T.BoxGeometry(0.07, 0.045, 0.02).toNonIndexed();
 const HAIR = ['#5b3a26', '#5b3a26', '#6b3f22', '#1f1a18', '#2c2622', '#a9adb4'];
 // Point d'attache de chaque membre, avant agrandissement.
 export const JOINTS = { body: [0, 0, 0], legL: [-0.15, 0.46, 0], legR: [0.15, 0.46, 0], armL: [-0.36, 1.05, 0], armR: [0.36, 1.05, 0] };
 
+// Le buste et la tête sont des surfaces connues : tout ce qui se porte (col, cravate, gilet, sourcils) est posé dessus et suit leur arrondi.
+const TORSO = [[1.24, 0.1], [1.19, 0.17], [1.12, 0.262], [1.03, 0.31], [0.92, 0.328], [0.8, 0.326], [0.68, 0.315], [0.57, 0.3], [0.5, 0.285], [0.47, 0.2]], FLAT = 0.82;
+const girth = y => { for (let i = 1; i < TORSO.length; i++) if (y >= TORSO[i][0]) { const [a, p] = TORSO[i - 1], [b, q] = TORSO[i], f = Math.min(1, (y - b) / (a - b)); return q + (p - q) * f; } return 0.2; };
+export const chest = (x, y, off = 0) => { const r = girth(y) + off; return [x, y, FLAT * Math.sqrt(Math.max(0, r * r - x * x))]; };
+const HEAD = 0.42, face = (x, y, off = 0) => { const r = HEAD + off, h = r * 0.95; return [x, y, Math.sqrt(Math.max(0, r * r * (1 - y * y / (h * h)) - x * x))]; };
+// Vêtement enfilé par-dessus le buste, de la hauteur a à la hauteur b. gap(y) : demi-ouverture devant.
+export function wear(b, a, z, c, off = 0.02, gap = null, n = 18) {
+  const k = b.sides(n, 1.4), ys = [a, ...TORSO.map(t => t[0]).filter(y => y < a - 0.02 && y > z + 0.02), z], rows = ys.length, at = (u, v, i) => { const y = ys[i], r = girth(y) + (i === 0 || i === rows - 1 ? off * 0.85 : off), g = gap ? Math.asin(Math.min(1, gap(y) / r)) : 0, t = g + v * (Math.PI * 2 - g * 2), lip = gap && (v === 0 || v === 1) ? -off * 0.25 : 0; return [Math.sin(t) * (r + lip), y, Math.cos(t) * (r + lip) * FLAT]; };
+  return b.sheet(rows, gap ? k + 1 : k, at, c, { loop: !gap });
+}
+const arc = (x0, x1, n, fn) => Array.from({ length: n }, (_, i) => { const f = i / (n - 1); return [x0 + (x1 - x0) * f, ...fn(f)]; });
+// Chemise blanche dans l'encolure, pointes de col et cravate nouée.
+function neckwear(b, shirt, tie, bent = 0) {
+  b.sheet(6, 7, (u, v) => chest((v * 2 - 1) * (0.135 - 0.13 * u), 1.14 - u * 0.36, 0.011), shade(shirt, 0.86));
+  b.stroke(chest, [[0, 1.1, 0.034], [bent * 0.2, 1.03, 0.026], [bent * 0.6, 0.9, 0.044], [bent, 0.76, 0.056], [bent * 1.15, 0.69, 0.004]], tie, 0.018, 0.014);
+  b.stroke(chest, [[0, 1.125, 0.034], [0, 1.085, 0.044], [0, 1.045, 0.028]], tie, 0.03, 0.022);
+  for (const s of [-1, 1]) b.sheet(5, 4, (u, v) => { const w = s > 0 ? v : 1 - v, l = 0.012 + 0.075 * u, r = 0.185 - 0.09 * u; return chest(s * (l + (r - l) * w), 1.135 - u * (0.145 - 0.02 * w), 0.02 + 0.014 * Math.sin(u * 2.6)); }, shirt);
+}
+// Chevelure : une coque posée sur le crâne. low : hauteur de l'implantation devant, side et nape : sur les tempes et la nuque ; puff : volume ; part : côté de la raie.
+const HAIRDO = {
+  tousled: { low: 0.225, side: -0.06, nape: -0.24, puff: 0.075, quiff: 0.06, part: 0.5, wave: 0.02 },
+  slick: { low: 0.23, side: 0.0, nape: -0.24, puff: 0.05, quiff: 0.045, part: -0.6, wave: 0.006 },
+  curly: { low: 0.2, side: -0.03, nape: -0.22, puff: 0.085, quiff: 0.02, part: 0.2, wave: 0.028 },
+  silver: { low: 0.255, side: -0.02, nape: -0.22, puff: 0.045, quiff: 0.05, part: 0.7, wave: 0.008 },
+  under: { low: 0.12, side: -0.12, nape: -0.24, puff: 0.022, quiff: 0, part: 0, wave: 0 },
+  wild: { low: 0.2, side: -0.02, nape: -0.22, puff: 0.05, quiff: 0.05, part: 0.4, wave: 0.03 },
+};
+export function mane(h, c, style, n = 18, rows = 6) {
+  const { low, side, nape, puff, quiff, part, wave } = HAIRDO[style], k = h.sides(n, 1.4), clip = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
+  h.sheet(rows, k, (u, v) => {
+    const a = v * Math.PI * 2, cz = Math.cos(a), sx = Math.sin(a), front = clip(cz, 0.35, 0.8), back = clip(-cz, 0.05, 0.6);
+    const edge = side + (low - side + 0.05 * (sx * part) * 1.6) * front + (nape - side) * back; // implantation
+    const end = Math.acos(Math.max(-1, Math.min(1, edge / 0.4))), t = end * (u === 1 ? 1 : 0.02 + 1.12 * u), tuck = u === 1 ? -0.035 : 0;
+    const vol = u === 1 ? 0 : puff * (0.55 + 0.45 * Math.sin(Math.PI * (0.25 + u * 0.6))) + quiff * front * Math.exp(-(((u - 0.78) / 0.24) ** 2)) * (1 + sx * part * 1.2) + wave * Math.sin(a * Math.round(k / 3) + u * 5) * u, r = HEAD + 0.004 + vol + tuck;
+    return [Math.sin(t) * sx * r, Math.cos(t) * r * 0.96, Math.sin(t) * cz * r];
+  }, c, { loop: true });
+}
+const DARKER = new Map(), shade = (c, k = 0.82) => { const id = c + k; if (!DARKER.has(id)) { const v = parseInt(c.slice(1), 16), f = q => Math.round((v >> q & 255) * k).toString(16).padStart(2, '0'); DARKER.set(id, '#' + f(16) + f(8) + f(0)); } return DARKER.get(id); };
+
 // o : body, skin, hair, zombie. Renvoie les pièces, et la tête pour y poser des accessoires.
-export function figure({ body, skin, hair, zombie, pants = zombie ? '#3f4450' : '#2b3a5c', torn = zombie, tie = true, smile = true }) {
-  const f = { body: new Kit(), legL: new Kit(), legR: new Kit(), armL: new Kit(), armR: new Kit() }, b = f.body;
-  for (const k of [f.legL, f.legR]) k.pill(0.115, 0.2, pants, 0, -0.2, 0).soft(0.23, 0.14, 0.34, '#1a1c24', 0, -0.4, 0.05, 0.05);
-  for (const k of [f.armL, f.armR]) k.pill(0.095, 0.3, body, 0, -0.2, 0).ball(0.11, skin, 0, -0.45, 0);
-  b.pill(0.32, 0.3, body, 0, 0.82, 0, { scale: [1, 1, 0.8] });
-  if (tie) b.soft(0.2, 0.34, 0.05, zombie ? '#d5d6c4' : '#ffffff', 0, 0.98, 0.235, 0.02).soft(0.085, 0.36, 0.05, zombie ? '#7d3a34' : '#d23b2d', 0, 0.9, 0.265, 0.02);
-  if (torn) b.ball(0.1, '#5c7a3d', -0.2, 0.75, 0.19, { scale: [1, 1, 0.4] }).ball(0.07, '#5c7a3d', 0.2, 0.62, 0.18, { scale: [1, 1, 0.4] });
+export function figure({ body, skin, hair, zombie, pants = zombie ? '#3f4450' : '#2b3a5c', torn = zombie, tie = true, smile = true, thumbs = true, style = zombie ? 'wild' : 'slick', brow }) {
+  const f = { body: new Kit(), legL: new Kit(), legR: new Kit(), armL: new Kit(), armR: new Kit() }, b = f.body, n = zombie ? 7 : 10;
+  for (const k of [f.legL, f.legR]) k.turn([[0.06, 0.1], [0, 0.135], ...(zombie ? [] : [[-0.16, 0.125]]), [-0.3, 0.115], [-0.4, 0.125]], n, pants) // jambe de pantalon, puis chaussure et semelle
+    .add(SHOE(zombie ? 7 : 12), '#23252f', 0, -0.44, 0.045).box(0.215, 0.035, 0.33, '#0f1016', 0, -0.452, 0.045);
+  for (const [k, s] of [[f.armL, 1], [f.armR, -1]]) k.turn([[0.062, 0], [0.04, 0.08], [-0.03, 0.112], ...(zombie ? [] : [[-0.16, 0.104]]), [-0.28, 0.098], [-0.36, 0.104], [-0.37, 0.07]], n, body)
+    .turn([[-0.345, 0.111], [-0.385, 0.111], [-0.388, 0.06]], n, shade(body, 0.8)).ball(0.105, skin, 0, -0.45, 0.005, { scale: [0.82, 1.02, 0.95] }); // manche, revers et main
+  if (thumbs) for (const [k, s] of [[f.armL, 1], [f.armR, -1]]) k.ball(0.045, skin, -s * 0.045, -0.425, 0.085, { scale: [0.9, 1.35, 0.9] });
+  b.turn(TORSO, zombie ? 11 : 18, body, 0, 0, 0, { scale: [1, 1, FLAT] }).turn([[0.53, 0.27], [0.5, 0.292], [0.42, 0.272], [0.36, 0.12]], zombie ? 11 : 16, pants, 0, 0, 0, { scale: [1, 1, FLAT] });
+  if (!zombie) b.turn([[0.545, 0.302], [0.54, 0.312], [0.505, 0.306], [0.5, 0.28]], 16, '#1f2430', 0, 0, 0, { scale: [1, 1, FLAT] }).add(BUCKLE, '#d9b45a', 0, 0.522, 0.256); // ceinture
+  if (tie) neckwear(b, zombie ? '#d5d6c4' : '#ffffff', zombie ? '#7d3a34' : '#d23b2d', zombie ? 0.07 : 0);
+  if (torn) { b.stroke(chest, [[-0.27, 0.8, 0.012], [-0.2, 0.76, 0.06], [-0.12, 0.7, 0.045], [-0.08, 0.66, 0.008]], '#5c7a3d', 0.007, 0.004); b.stroke(chest, [[0.12, 0.66, 0.008], [0.19, 0.62, 0.05], [0.25, 0.6, 0.012]], '#5c7a3d', 0.007, 0.004); }
   f.head = fn => b.at(0, 1.52, 0, fn, [0, 0, zombie ? 0.14 : 0]);
   f.head(h => {
-    h.ball(0.42, skin, 0, 0, 0, { scale: [1, 0.95, 1] });
+    h.ball(HEAD, skin, 0, 0, 0, { scale: [1, 0.95, 1] });
+    const lash = brow ?? (hair ? shade(hair, 0.8) : '#6b4a34'), blush = shade(skin, 0.9);
     for (const s of [-1, 1]) {
-      h.ball(0.085, skin, s * 0.42, -0.03, 0);
-      if (zombie) h.ball(0.105, '#2f3d26', s * 0.15, 0.03, 0.335).ball(0.075, '#ffe03a', s * 0.15, 0.03, 0.385, { glow: true }).ball(0.028, '#8a1c10', s * 0.15, 0.03, 0.455);
-      else h.ball(0.062, '#20242c', s * 0.15, 0.02, 0.38, { scale: [1, 1.25, 1] }).ball(0.02, '#ffffff', s * 0.15 + 0.02, 0.05, 0.435, { glow: true }).box(0.14, 0.03, 0.04, hair ?? '#6b4a34', s * 0.15, 0.15, 0.385);
+      h.ball(0.09, skin, s * 0.415, -0.04, -0.01, { scale: [0.55, 1.05, 0.8] }); if (!zombie) h.ball(0.05, blush, s * 0.452, -0.045, 0.012, { scale: [0.4, 1.1, 0.8] });
+      if (zombie) { h.ball(0.105, '#2f3d26', s * 0.15, 0.03, 0.335).ball(0.075, '#ffe03a', s * 0.15, 0.03, 0.385, { glow: true }).ball(0.028, '#8a1c10', s * 0.15, 0.03, 0.455); continue; }
+      h.at(...face(s * 0.145, 0.015, -0.012), e => e.ball(0.121, '#ffffff', 0, 0, 0, { scale: [0.62, 0.8, 0.22] }).ball(0.121, '#2a2019', -s * 0.006, -0.004, 0.012, { scale: [0.43, 0.58, 0.22] }).ball(0.02, '#ffffff', 0.02, 0.03, 0.036, { glow: true }), [-0.03, s * 0.35, 0]); // œil, pupille et reflet
+      h.stroke(face, arc(s * 0.075, s * 0.225, 5, u => [0.142 + 0.028 * Math.sin(Math.PI * (0.2 + u * 0.72)), 0.006 + 0.013 * Math.sin(Math.PI * (0.18 + u * 0.7))]), lash, 0.006, 0.01);
     }
-    if (zombie) h.soft(0.2, 0.08, 0.05, '#3a1a18', 0.02, -0.17, 0.36, 0.02).box(0.04, 0.045, 0.03, '#efe9c9', -0.03, -0.145, 0.385);
-    else if (smile) h.ring(0.08, 0.014, '#8c3f30', 0, -0.12, 0.375, { arc: Math.PI, rot: [0, 0, Math.PI] });
-    if (hair) { h.dome(0.445, hair, 0, 0.02, -0.02, 1.42, { rot: [-0.62, 0, 0] }); if (!zombie) h.ball(0.13, hair, 0.12, 0.36, 0.2, { scale: [1, 0.7, 1] }); }
+    if (zombie) h.stroke(face, arc(-0.1, 0.13, 5, u => [-0.17 + 0.02 * Math.sin(u * 5), 0.006 + 0.036 * Math.sin(Math.PI * u)]), '#3a1a18', 0.012, 0.006).box(0.04, 0.045, 0.03, '#efe9c9', -0.03, -0.145, 0.388);
+    else {
+      h.ball(0.05, shade(skin, 0.94), 0, -0.055, 0.418, { scale: [0.95, 0.8, 0.8] });
+      if (smile) h.stroke(face, arc(-0.105, 0.105, 9, u => [-0.15 - 0.052 * Math.sin(Math.PI * u), 0.003 + 0.0095 * Math.sin(Math.PI * u)]), '#8c3f30', 0.004, 0.004);
+    }
+    if (hair) mane(h, hair, style, zombie ? 12 : 21, zombie ? 5 : 7);
   });
   return f;
 }
-export const helmet = (h, c, brim, tilt = 0) => h.at(0, 0, 0, k => k.dome(0.47, c, 0, 0.09, 0, 1.5).tube(0.53, 0.53, 0.045, brim, 0, 0.12, 0.05).soft(0.13, 0.12, 0.72, brim, 0, 0.53, 0, 0.05), [0, 0, tilt]);
+export const helmet = (h, c, brim, tilt = 0) => h.at(0, 0, 0, k => k.dome(0.47, c, 0, 0.09, 0, 1.5).tube(0.53, 0.53, 0.045, brim, 0, 0.12, 0.05).ring(0.468, 0.04, brim, 0, 0.09, 0, { arc: Math.PI, rot: [0, Math.PI / 2, 0], scale: [1, 1, 1.5] }), [0, 0, tilt]);
+// Gilet de sécurité : suit le buste, ouvert en V sur la cravate, ou fermé par une fermeture éclair avec un badge.
 export function vest(b, c, strip, tie = true) {
-  b.tube(0.35, 0.375, 0.46, c, 0, 0.84, 0, { scale: [1, 1, 0.82] }).tube(0.378, 0.382, 0.08, strip, 0, 0.76, 0, { scale: [1, 1, 0.83] });
-  if (tie) b.soft(0.17, 0.4, 0.05, '#ffffff', 0, 0.9, 0.29, 0.02).soft(0.085, 0.36, 0.05, '#d23b2d', 0, 0.9, 0.31, 0.02);
-  else b.box(0.03, 0.46, 0.03, '#20262b', 0, 0.84, 0.3).box(0.15, 0.11, 0.03, '#ffffff', 0.15, 0.95, 0.285); // fermeture et badge
+  const gap = tie ? y => y < 0.76 ? Math.max(0, y - 0.665) * 0.95 : 0.09 + (y - 0.76) * 0.2 : null, n = 14;
+  wear(b, 1.13, 0.53, c, 0.04, gap, n); wear(b, 0.635, 0.565, strip, 0.052, null, n);
+  for (const s of [-1, 1]) b.stroke((x, y, o) => chest(x, y, o + 0.04), [[s * 0.19, 1.05, 0.03], [s * 0.2, 0.9, 0.032], [s * 0.2, 0.63, 0.032]], strip, 0.006, 0.002); // bretelles réfléchissantes
+  if (!tie) b.box(0.025, 0.5, 0.02, '#20262b', 0, 0.8, 0.3).box(0.15, 0.11, 0.03, '#ffffff', 0.13, 0.93, 0.285);
 }
 const mug = (k, x, y, z, c, s = 1) => k.at(x, y, z, m => m.tube(0.085, 0.075, 0.17, c, 0, 0.085, 0).tube(0.07, 0.07, 0.01, '#4a2916', 0, 0.17, 0).ring(0.05, 0.016, c, 0.095, 0.09, 0), undefined, s);
 export { mug };
 
 // Un employé dans la tenue de son métier. La couleur du haut est celle du joueur.
-export function employee(job, color) {
-  const f = figure({ body: color, skin: '#f0bd95', hair: job === 0 || job === 1 ? null : HAIR[job] }), b = f.body;
-  if (job === 0) { vest(b, '#f7e017', '#ffffff'); f.head(h => helmet(h, '#ffc21f', '#f0a800')); }
-  if (job === 1) { // casquette et clé plate
-    f.head(h => h.dome(0.46, '#2d4a6b', 0, 0.06, -0.01, 1.42).soft(0.52, 0.05, 0.42, '#1d3350', 0, 0.14, 0.42, 0.02).ball(0.05, '#1d3350', 0, 0.52, 0));
-    f.armL.soft(0.08, 0.62, 0.05, '#c3ccd1', 0, -0.62, 0.05, 0.02).ring(0.1, 0.035, '#c3ccd1', 0, -0.98, 0.05, { arc: 4.6, rot: [0, 0, -0.75] });
+const STYLE = ['under', 'under', 'tousled', 'slick', 'curly', 'silver'];
+// Lunettes : deux montures fines, le pont et les branches jusqu'aux oreilles. square : 0 rond, 1 rectangulaire.
+function glasses(h, c, square) {
+  const w = square ? 0.118 : 0.108, t = square ? 0.082 : 0.108, z = 0.425;
+  for (const s of [-1, 1]) {
+    h.at(s * 0.142, 0.012, z - 0.02, g => g.wire(Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2, p = square ? 0.45 : 1, q = v => Math.sign(v) * Math.abs(v) ** p; return [q(Math.cos(a)) * w, q(Math.sin(a)) * t, 0]; }), 0.012, c), [0, s * 0.3, 0]);
+    h.stroke(face, arc(s * 0.245, s * 0.41, 5, () => [0.03, 0.011]), c, 0.02, 0.01);
   }
-  if (job === 2) f.head(h => { h.ring(0.47, 0.04, '#20262b', 0, 0.02, 0, { arc: Math.PI }); for (const s of [-1, 1]) h.tube(0.13, 0.13, 0.1, '#20262b', s * 0.46, -0.02, 0, { rot: [0, 0, 1.57] }); h.tube(0.015, 0.015, 0.4, '#20262b', 0.33, -0.14, 0.24, { rot: [1.2, -0.6, 0] }).ball(0.045, '#e8485a', 0.2, -0.22, 0.42); });
-  if (job === 3) { f.head(h => { for (const s of [-1, 1]) h.soft(0.24, 0.15, 0.05, '#14181b', s * 0.15, 0.03, 0.42, 0.04); h.box(0.1, 0.03, 0.04, '#14181b', 0, 0.06, 0.43); }); f.armL.soft(0.14, 0.36, 0.52, '#7a4b28', 0, -0.68, 0, 0.04).box(0.15, 0.07, 0.07, '#f0c53a', 0, -0.58, 0.2); }
-  if (job === 4) { f.head(h => { for (const s of [-1, 1]) h.ring(0.1, 0.02, '#20262b', s * 0.15, 0.03, 0.42); h.box(0.1, 0.025, 0.025, '#20262b', 0, 0.04, 0.44); }); f.armL.soft(0.07, 0.5, 0.4, '#8a5a33', -0.03, -0.55, 0.1, 0.02).box(0.02, 0.4, 0.32, '#ffffff', -0.075, -0.56, 0.1).box(0.09, 0.07, 0.16, '#9aa5ab', -0.03, -0.32, 0.1); for (let i = 0; i < 3; i++) f.armL.box(0.02, 0.04, 0.2, i < 2 ? '#35a06a' : '#e8485a', -0.085, -0.46 - i * 0.1, 0.1); }
-  if (job === 5) { for (const s of [-1, 1]) b.soft(0.17, 0.52, 0.07, '#23282f', s * 0.19, 0.84, 0.235, 0.03); b.ball(0.035, '#f0c53a', 0.2, 1, 0.28); mug(f.armL, 0, -0.62, 0.1, '#d23b2d', 1.3); }
+  h.box(0.07, 0.02, 0.02, c, 0, 0.03, z + 0.012);
+}
+export function employee(job, color, cold = false) { // cold : sans gilet ni cravate, la doudoune les cache
+  const f = figure({ tie: !cold, body: color, skin: '#f0bd95', hair: HAIR[job], style: STYLE[job] }), b = f.body;
+  if (job === 0) { if (!cold) vest(b, '#f7e017', '#ffffff'); f.head(h => helmet(h, '#ffc21f', '#f0a800')); }
+  if (job === 1) { // casquette et clé plate
+    f.head(h => { h.dome(0.465, '#2d4a6b', 0, 0.06, -0.01, 1.45).ball(0.04, '#1d3350', 0, 0.52, 0); visor(h, '#1d3350'); });
+    f.armL.soft(0.07, 0.56, 0.04, '#c3ccd1', 0, -0.62, 0.05, 0.02).ring(0.09, 0.034, '#c3ccd1', 0, -0.96, 0.05, { arc: 4.6, rot: [0, 0, -0.75] });
+  }
+  if (job === 2) f.head(h => { // casque-micro : arceau, écouteurs à coussinets et micro au bout de sa tige
+    h.ring(0.492, 0.026, '#20262b', 0, 0, -0.02, { arc: Math.PI });
+    for (const s of [-1, 1]) h.tube(0.115, 0.125, 0.06, '#20262b', s * 0.49, -0.03, -0.01, { rot: [0, 0, s * -1.57] }).tube(0.1, 0.1, 0.04, '#4a5560', s * 0.45, -0.03, -0.01, { rot: [0, 0, 1.57] });
+    h.stroke((x, y, o) => face(x, y, o + 0.035), [[0.41, -0.09, 0.012], [0.36, -0.15, 0.011], [0.28, -0.2, 0.011], [0.19, -0.215, 0.011]], '#20262b', 0.012, 0.01).ball(0.038, '#e8485a', 0.17, -0.215, 0.375);
+  });
+  if (job === 3) { f.head(h => glasses(h, '#14181b', 1)); f.armL.soft(0.13, 0.34, 0.5, '#7a4b28', 0, -0.72, 0, 0.04).box(0.135, 0.02, 0.5, '#5d3719', 0, -0.65, 0).box(0.145, 0.06, 0.06, '#f0c53a', 0, -0.65, 0.13).box(0.145, 0.06, 0.06, '#f0c53a', 0, -0.65, -0.13).ring(0.07, 0.018, '#3a2114', 0, -0.545, 0, { arc: Math.PI, rot: [0, 1.57, 0] }); }
+  if (job === 4) { f.head(h => glasses(h, '#20262b', 0)); f.armL.soft(0.05, 0.5, 0.4, '#8a5a33', -0.03, -0.55, 0.1, 0.02).box(0.02, 0.4, 0.32, '#ffffff', -0.06, -0.56, 0.1).box(0.07, 0.06, 0.16, '#9aa5ab', -0.03, -0.32, 0.1); for (let i = 0; i < 3; i++) f.armL.box(0.02, 0.04, 0.2, i < 2 ? '#35a06a' : '#e8485a', -0.066, -0.46 - i * 0.1, 0.1); }
+  if (job === 5) { // gilet de costume, boutons, badge doré et tasse
+    if (!cold) { wear(b, 1.14, 0.49, '#2b313c', 0.03, y => Math.max(0, y - 0.79) * 0.42); for (const y of [0.74, 0.65, 0.56]) b.at(...chest(0, y, 0.03), k => k.ball(0.019, '#d9b45a'));
+    b.at(...chest(0.19, 0.93, 0.03), k => k.ball(0.034, '#f0c53a', 0, 0, 0, { scale: [1, 1, 0.5] }), [0, 0.5, 0]); } mug(f.armL, 0, -0.6, 0.1, '#d23b2d', 1.3);
+  }
   return f;
 }
+// Visière de casquette, bombée et arrondie.
+function visor(h, c) { h.sheet(4, 9, (u, v) => { const a = (v - 0.5) * 1.75, r = 0.44 + u * 0.27 * Math.cos(a * 1.35); return [Math.sin(a) * r * 0.98, 0.172 - u * 0.035 - (Math.sin(a) ** 2) * 0.045, Math.cos(a) * r]; }, c).sheet(4, 9, (u, v) => { const a = (0.5 - v) * 1.75, r = 0.44 + u * 0.27 * Math.cos(a * 1.35); return [Math.sin(a) * r * 0.98, 0.152 - u * 0.025 - (Math.sin(a) ** 2) * 0.045, Math.cos(a) * r]; }, shade(c, 0.7)); }
 // Pour l'introduction : Bruno avant sa transformation, et le collègue qui fête son anniversaire.
-export function bruno() { const f = figure({ body: '#e0ac18', skin: '#f0bd95', hair: '#5a4a2a' }); f.body.soft(0.2, 0.13, 0.03, '#ffffff', -0.17, 0.94, 0.25, 0.02); return f; }
+export function bruno() { const f = figure({ body: '#e0ac18', skin: '#f0bd95', hair: '#5a4a2a', style: 'silver' }); f.body.soft(0.2, 0.13, 0.03, '#ffffff', -0.17, 0.94, 0.25, 0.02); return f; }
 export function baker() {
-  const f = figure({ body: '#f08fb4', skin: '#e8b08a', hair: '#3a2a20' });
+  const f = figure({ body: '#f08fb4', skin: '#e8b08a', hair: '#3a2a20', style: 'curly' });
   f.head(h => h.at(0.05, 0.42, 0, c => { c.cone(0.2, 0.5, '#4d8fe0', 0, 0.2, 0).ball(0.07, '#ffe14d', 0, 0.47, 0); for (let i = 0; i < 5; i++) c.ball(0.03, '#ffffff', Math.cos(i * 1.3) * 0.13, 0.05 + i * 0.05, Math.sin(i * 1.3) * 0.13); }, [0, 0, -0.15]));
   return f;
 }
@@ -81,7 +154,7 @@ function worker(type, skin) {
   for (const k of [f.armL, f.armR]) k.ball(0.125, glove, 0, -0.45, 0).tube(0.115, 0.115, 0.08, glove, 0, -0.36, 0);
   if (type === 0) { // bleu de travail à bretelles, gilet jaune et casquette
     vest(b, '#e9f03a', '#dfe6ea', false);
-    f.head(h => h.dome(0.46, '#2f62ad', 0, 0.06, -0.01, 1.42).soft(0.52, 0.05, 0.42, '#1f447c', 0, 0.14, 0.42, 0.02).box(0.2, 0.12, 0.03, '#ffffff', 0, 0.3, 0.4, { rot: [-0.5, 0, 0] }));
+    f.head(h => h.dome(0.46, '#2f62ad', 0, 0.06, -0.01, 1.42).box(0.2, 0.12, 0.03, '#ffffff', 0, 0.3, 0.4, { rot: [-0.5, 0, 0] }));
   }
   if (type === 1) { // tablier, casque antibruit
     b.soft(0.46, 0.62, 0.06, '#7a5a38', 0, 0.76, 0.25, 0.03).box(0.26, 0.16, 0.03, '#5f4529', 0, 0.68, 0.29).box(0.05, 0.14, 0.03, '#ffd21f', 0.06, 0.76, 0.3).box(0.05, 0.12, 0.03, '#d6342a', -0.03, 0.75, 0.3); for (const u of [-1, 1]) b.box(0.05, 0.24, 0.04, '#7a5a38', u * 0.17, 1.08, 0.2, { rot: [-0.35, 0, 0] });
@@ -98,7 +171,8 @@ export function storeman(hurt) {
   const f = figure({ tie: false, skin: '#f0bd95', body: '#2f62ad', pants: '#254d8a', hair: null, smile: !hurt }); vest(f.body, '#e9f03a', '#dfe6ea', false);
   for (const k of [f.armL, f.armR]) k.tube(0.115, 0.115, 0.08, '#e8872a', 0, -0.36, 0);
   f.head(h => {
-    h.dome(0.46, '#2f62ad', 0, 0.06, -0.01, 1.42).soft(0.52, 0.05, 0.42, '#1f447c', 0, 0.14, 0.42, 0.02).box(0.2, 0.12, 0.03, '#ffffff', 0, 0.3, 0.4, { rot: [-0.5, 0, 0] });
+    h.dome(0.46, '#2f62ad', 0, 0.06, -0.01, 1.42).box(0.2, 0.12, 0.03, '#ffffff', 0, 0.3, 0.4, { rot: [-0.5, 0, 0] });
+    visor(h, '#1f447c'); mane(h, '#4a3324', 'under');
     if (hurt) h.ball(0.085, '#6b1f1a', 0, -0.17, 0.365, { scale: [1, 1.2, 0.5] });
   });
   return f;
@@ -107,7 +181,7 @@ export function storeman(hurt) {
 const PARKA = { 0: ['#d6453a', '#f3e7d2'], 1: ['#2f8fd6', '#ffffff'], 2: ['#37445c', '#cdb893'], [TEMP]: ['#f08a1e', '#fff3d6'], [DEADZONE]: ['#6b7480', '#dfe6ea'], [TERMINAL]: ['#8f2f3f', '#e9d9c4'], [FIVES]: ['#f4f7f8', '#cfe3ee'] };
 const icicles = (h, y = -0.09) => { for (const [x, l] of [[-0.05, 0.17], [0.015, 0.24], [0.075, 0.13]]) h.cone(0.032, l, '#c9f1ff', x, y - l / 2, 0.44, { rot: [Math.PI, 0, 0], glow: true }); };
 function frosty(type, s) {
-  const [coat, fur] = PARKA[type], f = figure({ zombie: true, tie: false, torn: false, skin: type === 2 ? '#86b3a0' : '#9bcfb4', body: coat, pants: { 1: '#27364f', [TERMINAL]: '#5e1c29' }[type] ?? '#2c3646', hair: null }), b = f.body;
+  const [coat, fur] = PARKA[type], f = figure({ zombie: true, tie: false, torn: false, thumbs: false, skin: type === 2 ? '#86b3a0' : '#9bcfb4', body: coat, pants: { 1: '#27364f', [TERMINAL]: '#5e1c29' }[type] ?? '#2c3646', hair: null }), b = f.body;
   for (const [y, r] of [[0.58, 0.4], [0.76, 0.43], [0.94, 0.41], [1.1, 0.34]]) b.blob(r, 11, coat, 0, y, 0, { scale: [1, 0.36, 0.86] }); // bourrelets
   b.box(0.035, 0.6, 0.03, '#e9eef2', 0, 0.84, 0.375);
   for (const k of [f.armL, f.armR]) { k.blob(0.175, 8, coat, 0, -0.08, 0, { scale: [1, 0.75, 1] }).blob(0.17, 8, coat, 0, -0.25, 0, { scale: [1, 0.7, 1] }).blob(0.125, 7, '#2b3440', 0, -0.47, 0); }
@@ -132,7 +206,7 @@ function puffer(f, coat, fur) {
   for (const k of [f.armL, f.armR]) k.blob(0.17, 8, coat, 0, -0.08, 0, { scale: [1, 0.75, 1] }).blob(0.165, 8, coat, 0, -0.25, 0, { scale: [1, 0.7, 1] });
   return f;
 }
-export const employeeCold = (job, color) => puffer(employee(job, color), color, '#f3e7d2');
+export const employeeCold = (job, color) => puffer(employee(job, color, true), color, '#f3e7d2');
 // Même doudoune rouge que le zombie qu'il va devenir. hurt : bouche ouverte.
 export function coldMate(hurt) {
   const [coat, fur] = PARKA[0], f = puffer(figure({ tie: false, skin: '#f0bd95', body: coat, hair: null, smile: !hurt }), coat, fur); for (const k of [f.armL, f.armR]) k.blob(0.145, 9, '#2b3440', 0, -0.46, 0);
@@ -186,7 +260,7 @@ export function zombie(type, s = 0, style = 0) {
     return f;
   }
   if (depot && type < DUCK) return worker(type, skin);
-  const f = figure({ zombie: true, tie: !depot && type !== BARCODE && type !== FIVES && type !== TERMINAL, torn: type !== BARCODE && type !== FIVES, skin: type === BARCODE ? '#dfe3d2' : skin, pants: type === TERMINAL ? '#8f2f3f' : undefined, body: { 0: '#5f7f95', 1: '#c9a045', 2: '#6d4f94', [TEMP]: '#5e6b73', [BARCODE]: '#f2f0e6', [DEADZONE]: '#59646b', [TERMINAL]: '#8f2f3f', [FIVES]: '#f4f7f8' }[type], hair: { 0: '#3d4a33', 1: '#5b3a26', [FIVES]: '#2b2622' }[type] }), b = f.body;
+  const f = figure({ zombie: true, tie: !depot && type !== BARCODE && type !== FIVES && type !== TERMINAL, torn: type !== BARCODE && type !== FIVES, thumbs: type !== TERMINAL, skin: type === BARCODE ? '#dfe3d2' : skin, pants: type === TERMINAL ? '#8f2f3f' : undefined, body: { 0: '#5f7f95', 1: '#c9a045', 2: '#6d4f94', [TEMP]: '#5e6b73', [BARCODE]: '#f2f0e6', [DEADZONE]: '#59646b', [TERMINAL]: '#8f2f3f', [FIVES]: '#f4f7f8' }[type], hair: { 0: '#3d4a33', 1: '#5b3a26', [FIVES]: '#2b2622' }[type] }), b = f.body;
   if (type === TEMP) { vest(b, '#ff7a1c', '#fff0b0', !depot); f.head(h => helmet(h, '#ffd21f', '#e0a008', 0.22)); }
   if (type === BARCODE) for (const side of [0, Math.PI]) b.at(0, 0.86, 0, k => { // un grand code-barres devant et derrière
     k.soft(0.6, 0.46, 0.16, '#ffffff', 0, 0, 0.21, 0.04);

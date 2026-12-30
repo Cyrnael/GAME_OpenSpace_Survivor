@@ -4,9 +4,9 @@
 
 Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un jeu coopératif façon *Vampire Survivors*, de 1 à 8 joueurs : tes armes attaquent toutes seules, à toi de bouger, de choisir tes améliorations et de relever ceux qui tombent.
 
-[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.30.0.zip)
+[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.30.2.zip)
 
-**[Télécharger la version Windows (v0.30.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.30.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
+**[Télécharger la version Windows (v0.30.2)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.30.2.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
 
 **Sur le même réseau, un seul PC lance le jeu et les autres le rejoignent dans leur navigateur, sans rien installer. En ligne, il suffit d'un code.**
 
@@ -66,7 +66,7 @@ Neuf sortes de zombies arrivent au fil des vagues, et un boss toutes les trois v
 
 ## Jouer
 
-1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.30.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
+1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.30.2.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
 2. Double-clique sur **OpenSpaceSurvivor.exe**. Il n'est pas signé, donc Windows peut afficher un avertissement : **Informations complémentaires**, puis **Exécuter quand même**.
 3. Choisis comment jouer :
    - **Jouer en solo** : tout seul, avec pause.
@@ -121,6 +121,7 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 <details>
 <summary><b>Toutes les versions</b></summary>
 
+- **0.30.2 :** personnages redessinés (visages, coiffures, lunettes, vêtements), contour plus fin et canard bien assis au volant du camion.
 - **0.30 :** jeu en ligne avec un simple code : crée une partie, donne ton code, et tes amis te rejoignent.
 - **0.29 :** premier essai de jeu en ligne. L'accueil propose maintenant solo, multijoueur local et multijoueur en ligne.
 - **0.28 :** cinq boss et une introduction pour chacune des deux nouvelles cartes.

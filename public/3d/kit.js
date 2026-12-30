@@ -42,6 +42,22 @@ export class Kit {
   cone(r, h, c, x = 0, y = 0, z = 0, o) { const k = this.sides(7, 1.7); return this.add(once('c' + [r, h, k], () => new T.ConeGeometry(r, h, k)), c, x, y, z, o); }
   ring(r, t, c, x = 0, y = 0, z = 0, o = {}) { const arc = Math.min(o.arc ?? 7, Math.PI * 2), k = this.sides(r > 1.2 ? 32 : r > 0.2 ? 16 : 9, 1.8), j = this.sides(t > 0.08 ? 7 : 4, 1.6); return this.add(once('o' + [r, t, arc, k], () => new T.TorusGeometry(r, t, j, k, arc)), c, x, y, z, o); }
   dome(r, c, x = 0, y = 0, z = 0, open = 1.45, o) { const k = this.sides(14, 1.5); return this.add(once('d' + [r, open, k], () => new T.SphereGeometry(r, k, k >> 1, 0, Math.PI * 2, 0, open)), c, x, y, z, o); }
+  // Forme libre : rows lignes de cols points, donnés par fn(ligne, colonne) → [x, y, z]. L'arrondi de la lumière est calculé tout seul.
+  sheet(rows, cols, fn, c, o = {}) {
+    const p = [], idx = [], g = new T.BufferGeometry(), w = o.loop ? cols : cols - 1;
+    for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) p.push(...fn(i / (rows - 1), o.loop ? j / cols : j / (cols - 1), i));
+    for (let i = 0; i < rows - 1; i++) for (let j = 0; j < w; j++) { const a = i * cols + j, b = i * cols + (j + 1) % cols, d = a + cols, e = b + cols; idx.push(a, d, b, b, d, e); }
+    g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); return this.add(g.toNonIndexed(), c, 0, 0, 0, o);
+  }
+  // Forme tournée autour d'un axe vertical : profil [[hauteur, rayon], …] de haut en bas.
+  turn(profile, n, c, x = 0, y = 0, z = 0, o = {}) { const k = this.sides(n, 1.4); return this.at(x, y, z, q => q.sheet(profile.length, k, (_, v, i) => { const a = v * Math.PI * 2, [h, r] = profile[i]; return [Math.sin(a) * r, h, Math.cos(a) * r]; }, c, { ...o, loop: true })); }
+  // Trait peint sur une surface arrondie (visage, buste) : points [x, y, demi-largeur]. on(x, y, écart) donne le point de la surface.
+  stroke(on, pts, c, off = 0.006, bulge = 0.006) {
+    const n = pts.length, side = pts.map((_, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; });
+    return this.sheet(n, 5, (_, v, i) => { const [x, y, w] = pts[i], [sx, sy] = side[i], e = v * 2 - 1; return on(x + sx * w * e, y + sy * w * e, Math.abs(e) > 0.9 ? off * 0.45 : off + bulge * (1 - e * e)); }, c);
+  }
+  // Fil le long d'une boucle fermée (monture de lunettes).
+  wire(pts, r, c) { return this.add(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p)), true), pts.length, r, 4, true).toNonIndexed(), c, 0, 0, 0); }
   sides(n, k) { return this.fine ? Math.round(n * k) : n; }
 
   build(part = 'solid') {

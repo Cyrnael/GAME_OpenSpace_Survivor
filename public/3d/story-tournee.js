@@ -14,9 +14,12 @@ export function buildVerge() {
   for (let i = 0; i < 74; i++) { const s = i % 2 ? 1 : -1, z = -47 + i * 1.3; k.blob(0.42 + i % 3 * 0.12, 7, i % 3 ? '#689f4a' : '#83b85f', 15.4 + s * (2.7 + i % 4 * 0.12), 0.16, z, { scale: [1.1, 0.7, 1.4] }); if (i % 3 === 0) for (let j = 0; j < 3; j++) k.cone(0.05, 0.7, '#5d8f42', 15.4 + s * 2.5 + j * 0.16, 0.4, z + j * 0.13, { rot: [0.1 * j, 0, 0.12 * (j - 1)] }); }
   k.at(18.9, 0, 1.6, p => { p.box(0.12, 3, 0.12, '#8b94a0', 0, 1.5, 0).tube(0.62, 0.62, 0.06, '#d8302a', 0, 3, 0, { rot: [1.57, 0, 0] }).tube(0.48, 0.48, 0.07, '#ffffff', 0, 3, 0, { rot: [1.57, 0, 0] }); word(p, '90', 0, 3, -0.045, 0.42, '#1c222b', { rot: [0, Math.PI, 0] }); word(p, '90', 0, 3, 0.045, 0.42, '#1c222b'); }, [0, 0.25, 0]);
   verge.add(...asKit(k)); verge.position.y = ROAD + 0.02;
-  // Le pare-brise et le volant, devant la cabine.
-  c.soft(8.2, 1.75, 0.2, '#efe9da', 30, 1.15, 7.7, 0.06).soft(7.6, 1.35, 0.12, '#22384c', 30, 1.15, 7.58, 0.05).box(7.2, 0.12, 0.7, '#3d4658', 30, 0.42, 7.3); for (const s of [-1, 1]) c.box(0.06, 0.06, 1.7, '#14181b', 30 + s * 1.9, 1.05, 7.5, { rot: [0, 1.57, 0.4] });
-  c.at(29.9, 0.72, 6.5, p => p.ring(0.42, 0.06, '#14181b', 0, 0, 0).box(0.8, 0.08, 0.05, '#14181b', 0, 0, 0).tube(0.12, 0.12, 0.06, '#ffd23f', 0, 0, 0, { rot: [1.57, 0, 0] }), [0.5, 0, 0]);
+  // Le pare-brise et le volant, à l'avant de la cabine : une vraie vitre, et le canard derrière.
+  const Z = 7.86; for (const [w, h, y] of [[8.4, 0.26, 1.93], [8.4, 0.2, 0.32]]) c.soft(w, h, 0.22, '#efe9da', 30, y, Z, 0.05); for (const x of [-1, 1]) c.soft(0.3, 1.75, 0.22, '#efe9da', 30 + x * 4.05, 1.12, Z, 0.05);
+  c.box(7.8, 0.16, 0.5, '#3d4658', 30, 0.46, 8.25).soft(1.5, 1.05, 0.3, '#59616e', 29.9, 0.95, 9.9, 0.1); for (const s of [-1, 1]) c.box(1.7, 0.05, 0.05, '#14181b', 30 + s * 2.4, 0.62, Z - 0.13, { rot: [0, 0, 0.12] });
+  const glass = new T.Mesh(new T.PlaneGeometry(7.9, 1.5), new T.MeshBasicMaterial({ color: '#a9d4ee', transparent: true, opacity: 0.17, depthWrite: false, side: T.DoubleSide })), shine = new T.Mesh(new T.PlaneGeometry(0.5, 1.9), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, depthWrite: false, side: T.DoubleSide })); glass.position.set(30, 1.1, Z);
+  const streak = new T.Shape([[-0.35, -0.69], [0.15, -0.69], [0.75, 0.69], [0.25, 0.69]].map(p => new T.Vector2(...p))); shine.geometry = new T.ShapeGeometry(streak); shine.position.set(32.3, 1.1, Z - 0.01); cabin.add(glass, shine);
+  c.at(29.9, 0.72, 8.36, p => p.ring(0.34, 0.05, '#14181b', 0, 0, 0).box(0.66, 0.07, 0.05, '#14181b', 0, 0, 0).tube(0.1, 0.1, 0.06, '#ffd23f', 0, 0, 0, { rot: [1.57, 0, 0] }), [0.5, 0, 0]);
   for (const s of [-1, 1]) c.ball(0.42, '#fff6c0', 30 + s * 3.5, -0.35, 7.6, { glow: true, scale: [1, 1, 0.4] }); c.soft(4.6, 0.6, 0.14, '#3d4658', 30, -0.4, 7.62, 0.05); for (let i = 0; i < 4; i++) c.box(4.2, 0.05, 0.05, '#c3ccd6', 30, -0.6 + i * 0.14, 7.52);
   cabin.add(...asKit(c)); group.userData = { verge, cabin }; return group;
 }
@@ -41,7 +44,7 @@ export function tripTale(o, t, team, set, { crowd, horde, item, puff, light, spo
     if (q.fall > 0 && q.fall < 1) for (let j = 0; j < 6; j++) smoke(hx + Math.cos(j) * 0.2 * q.fall, hy + 0.15 + q.fall * 0.3, hz + Math.sin(j) * 0.2, 0.07 * (1 - q.fall), j % 2 ? '#8be04a' : '#c8f56a');
   }
   if (o.horde) for (const [j, e] of HORDE.entries()) { const p = o.horde(j); if (p.up <= 0 || p.z > 60) continue; horde(e.type, 0, 0).put(p.x, p.y, p.z, Math.atan2(28 - p.x, 12 - p.z + 6), e.type === 2 ? 1.5 : 1.3, { arms: p.up < 1 ? 'up' : 'zombie', walk: p.walk, tilt: Math.sin(t * 3 + j) * 0.07 }); if (p.up < 1) for (let q = 0; q < 4; q++) smoke(p.x + Math.cos(q * 1.6 + j) * 0.5, ROAD + 0.15 + p.up * 0.5, p.z + Math.sin(q * 1.6 + j) * 0.5, 0.2 * (1 - p.up), q % 2 ? '#6d4e34' : '#8a6a48'); }
-  const d = o.duck; if (d.seen) { crowd('canard-volant', () => duck('#ffd21f', false, true), 1).put(29.9, 0.42 + d.hop, 7.02, Math.PI + d.turn, 1.35, { arms: { l: 0, r: 0, wide: d.honk ? 0.9 + Math.sin(t * 30) * 0.6 : 0.25 } }); at('duck', 29.9, 2.2, 7); }
+  const d = o.duck; if (d.seen) { crowd('canard-volant', () => duck('#ffd21f', false, true), 1).put(29.9, 0.5 + d.hop * 0.2, 8.95, Math.PI + d.turn, 1.22, { arms: { l: 0, r: 0, wide: d.honk ? 0.9 + Math.sin(t * 30) * 0.6 : 0.25 } }); at('duck', 29.9, 2.1, 7.9); }
   if (o.speed > 0) for (let j = 0; j < 26; j++) { const f = (t * 1.3 + j / 26) % 1, s = j % 2 ? 1 : -1; smoke(30 + s * (4.6 + f), ROAD + 0.2 + f * 1.3, 24 + f * 9, (0.25 + f * 0.8) * (1 - f) * (1.3 - o.speed * 0.6), j % 3 ? '#d8d5cc' : '#aeb0b2'); }
   light(0, 30 * U, 5 * U, '#fff3c4', d.seen ? 20 : 0); return heads;
 }

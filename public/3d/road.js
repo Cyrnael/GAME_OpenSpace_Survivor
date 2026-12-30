@@ -49,7 +49,10 @@ function rail(len, broken) {
 function cab(k) {
   const z = (NOSE + FRONT) / 2, d = FRONT - NOSE; // la cabine, basse : on voit la route par-dessus
   k.at(MID, 0, z, q => {
-    q.soft(9.2, 2.5, d - 0.5, '#efe9da', 0, 0.15, 0, 0.3).soft(8.6, 0.9, d - 1.3, '#dfd8c6', 0, 1.6, 0.2, 0.25).box(9.24, 0.4, d - 0.46, '#3d4658', 0, -0.2, 0);
+    // Creuse à l'avant : un plancher, deux montants, un toit et une cloison, pour qu'on puisse s'asseoir derrière le pare-brise.
+    q.soft(9.2, 1.45, d - 0.5, '#efe9da', 0, -0.375, 0, 0.2).soft(9.2, 2.5, 1.5, '#efe9da', 0, 0.15, 1.12, 0.3).soft(8.6, 0.36, d - 0.75, '#dfd8c6', 0, 1.88, -0.05, 0.15).box(8.5, 1.5, 0.06, '#2c4157', 0, 1.05, 0.36).box(8.5, 0.04, 2.1, '#33465a', 0, 0.37, -0.75);
+    for (const s of [-1, 1]) q.soft(0.42, 1.5, 2.4, '#efe9da', s * 4.38, 1.05, -0.65, 0.1);
+    q.box(9.24, 0.4, d - 0.46, '#3d4658', 0, -0.2, 0);
     for (const s of [-1, 1]) { q.soft(0.35, 1, 0.7, '#2b303a', s * 5, 0.8, -1.2, 0.08).box(0.7, 0.1, 0.1, '#2b303a', s * 4.7, 0.9, -1.2).tube(0.17, 0.17, 2.3, '#a9b2bd', s * 3.95, 2.1, 1.35).tube(0.2, 0.2, 0.25, '#6d7681', s * 3.95, 3.2, 1.35); q.box(1.4, 0.14, 0.5, '#ffb03a', s * 2.6, 2.12, 0.2, { glow: true }); }
     q.soft(2.6, 0.5, 1.3, '#59616e', 0, 2.15, 0.6, 0.08); for (let i = 0; i < 6; i++) q.box(0.22, 0.05, 1, '#2a2f38', -0.95 + i * 0.38, 2.42, 0.6); // capot du moteur, avec ses grilles
     q.box(9.6, 0.5, 0.4, '#3d4658', 0, -1, -d / 2 + 0.1);

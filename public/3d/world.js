@@ -102,7 +102,7 @@ export function createWorld(canvas, ground) {
     at(x, y, z, rx, ry, rz, s, tint) { this.put(m1.compose(flat3(v1.set(x, y, z)), q1.setFromEuler(e1.set(rx, ry, rz, 'YXZ')), typeof s === 'number' ? v2.setScalar(s) : s), tint); }
     end() {
       // Contour facultatif, fabriqué la première fois qu'il sert.
-      if (this.inked && options.outline && this.n && !this.line) { const m = this.meshes.find(m => m.material === solid); if (m) { this.line = outline(m, this.cap < 8 ? 0.01 : 0.026); scene.add(this.line); } else this.inked = false; }
+      if (this.inked && options.outline && this.n && !this.line) { const m = this.meshes.find(m => m.material === solid); if (m) { this.line = outline(m); scene.add(this.line); } else this.inked = false; }
       if (this.line) { this.line.count = this.n; this.line.visible = options.outline && this.n > 0; }
       for (const m of this.meshes) { m.count = this.n; m.visible = this.n > 0; if (this.n) { send(m, this.n); m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
       this.n = 0;
@@ -367,7 +367,7 @@ export function createWorld(canvas, ground) {
       const dx = p[0] === me ? dir.x : old ? p[1] - old[1] : 0, dy = p[0] === me ? dir.y : old ? p[2] - old[2] : 0, moving = Math.hypot(dx, dy) > 0.01, armed = !!p[9][UP.gun];
       const leg = side ? s.tw?.[8].find(q => q[0] === p[0]) : null, up = leg && leg[2] & 1, air = leg && !(leg[2] & 7); if (side) deep = s.tw && towers.inside(s.tw, x, y, leg) ? LANE.cabin : LANE.team + b.p.indexOf(p) * 0.03;
       const yaw = side ? turn('p' + p[0], up ? Math.PI : dx ? facing(dx) : yaws.get('p' + p[0]) ?? facing(1), dt) : turn('p' + p[0], moving ? Math.atan2(dx, dy) : armed ? yawOf(p[5]) : yaws.get('p' + p[0]) ?? 0, dt), X = x / U, Z = y / U;
-      out.push({ p, x, y, r }); const hidden = s.fps?.hide === p[0];
+      out.push({ p, x, y, r }); const hidden = s.fps && (s.fps.hide === p[0] || Math.hypot(x - s.eye.x, y - s.eye.y) < 30); // un collègue collé à l'œil : on serait dans sa tête
       if (p[10] === -1) { item('tomb').at(X, 0, Z, 0, 0.15, 0, 1); mark('thick', x, y, 26, color, 0.9); continue; }
       const kind = crowd('p' + job + color, () => employee(job, color), 8);
       if (!p[4] && hidden) continue;
