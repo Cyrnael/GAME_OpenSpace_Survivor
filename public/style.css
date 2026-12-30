@@ -87,9 +87,11 @@ body:has(#choice:not([hidden])) :is(#news,#note){visibility:hidden}
 button:disabled{background:#d9d5c6;color:#6d6a5d;cursor:not-allowed}
 button.plain{background:none;color:#5c6167;font-weight:600;padding:8px;margin-top:10px}
 button.plain:hover{color:#23292e;background:#ece9dc}
-#pause{position:fixed;inset:0;display:grid;place-items:center;background:#161b1fcc}
+#pause{position:fixed;inset:0;z-index:4;display:grid;place-items:center;background:#161b1fcc}
 #pause>div{width:min(320px,calc(100vw - 32px));padding:24px 26px;text-align:center;background:#fbfaf5;border-radius:10px;border-top:14px solid #c8402f}
-#pause h2{margin:0;font-size:28px}#pause p{margin:12px 0 0;font-size:14px;color:#5c6167}
+#pause h2{margin:0;font-size:28px}#halt kbd{margin-left:5px;padding:1px 7px;border-radius:4px;background:#0002;font:inherit;font-size:13px}
+#rest strong,#rest span{display:block}#rest{margin:12px 0 4px}#rest span{margin-top:3px;font-size:14px;color:#5c6167;overflow-wrap:anywhere}#pause #pause-text:empty{display:none}#resume[aria-pressed=true]:not(:disabled){background:#cdeed9;color:#14633a}
+#pause p{margin:12px 0 0;font-size:14px;color:#5c6167}
 #cards .band{display:flex;align-items:center;gap:8px;margin:-16px -16px 6px;padding:9px 14px;border-radius:6px 6px 0 0;font-size:17px;font-weight:700;color:#fff;background:#2b7a4b}
 #cards .band.weapon{background:#b83626}#cards .band.heal{background:#2b5fae}
 #cards .band .icon{width:22px;height:22px;margin:0;padding:0;background:none}
@@ -240,7 +242,7 @@ body:has(#panel:not([hidden])) #rate{display:none}#rate{position:fixed;right:12p
 .unseen{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 
-/* Vote pour revenir au menu, et brûlure pendant l'exercice incendie */
+/* Votes de l'équipe, et brûlure pendant l'exercice incendie */
 #vote{position:fixed;left:50%;bottom:22px;z-index:4;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);padding:14px 16px;color:#fff;background:#1b2136f2;border:2px solid #ffd54f;border-radius:12px;box-shadow:0 10px 30px #0008}
 #vote strong,#vote span{display:block}#vote strong{font-size:18px}#vote span{margin-top:3px;font-size:14px;color:#c9d1e6}
 #vote button{width:auto;margin:0;padding:11px 16px;white-space:nowrap;font-size:17px;color:#10321f;background:#6fe39d;border:3px solid transparent}

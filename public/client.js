@@ -97,7 +97,8 @@ function receive(m) {
   if (m.t === 'net') { net = m.net; return invite(); }
   if (m.t === 'full') return goHome('La partie est complète : 8 joueurs au maximum.');
   if (m.t === 'menu') return goHome("L'équipe est revenue au menu.");
-  if (m.t === 'stay') return announce('Pas de majorité pour revenir au menu : la partie continue.');
+  if (m.t === 'stay') return announce(m.what === 'pause' ? 'Pas de majorité pour la pause : la partie continue.' : `Pas de majorité pour revenir au menu : ${paused ? 'la pause' : 'la partie'} continue.`);
+  if (m.t === 'wait') return announce(m.left ? `L'équipe vient de refuser. Tu pourras redemander dans ${m.left} s.` : 'Un autre vote est déjà en cours.');
   // L'hôte a changé de version pendant que cet onglet était ouvert : on recharge, une seule fois par version.
   if (m.t === 'you' && m.v !== VERSION && mode === 'join') return goHome(`L'hôte joue avec la version ${m.v}, et toi avec la ${VERSION}. Prenez tous la dernière version du jeu.`);
   if (m.t === 'you' && m.v !== VERSION && sessionStorage.getItem('version') !== m.v) { sessionStorage.setItem('version', m.v); return location.reload(); }
@@ -135,25 +136,40 @@ function receive(m) {
   picking = !!m.c || !!m.dice || !!m.st;
   if (film !== !!m.outro) { film = !!m.outro; if (!film && m.won) hear('win'); renderLobby(); }
   if (paused !== m.paused) { paused = m.paused; menu(paused); }
-  if (mode !== 'solo' && (phase !== 'play' || s.vote) && !$('pause').hidden) menu(false);
-  if (s.tw && m.phase === 'play') towerTalk(s.tw); tale(s); vote(s.vote); hud(s); choice(s); dice(s); styles(s);
+  if (mode !== 'solo' && (phase !== 'play' || s.vote && !paused) && !$('pause').hidden) menu(false);
+  if (s.tw && m.phase === 'play') towerTalk(s.tw); tale(s); vote(s.vote); rest(s.rest); hud(s); choice(s); dice(s); styles(s);
 }
-// Menu de la touche Échap. En solo il met la partie en pause ; à plusieurs elle continue, et quitter se vote.
+// Menu de la touche Échap. En solo il met la partie en pause ; à plusieurs elle continue : la pause, la reprise et le retour au menu se votent.
 function menu(on) {
-  const solo = mode === 'solo';
+  const solo = mode === 'solo', halt = !solo && paused; restKey = '';
   $('pause').hidden = !on; if (!on) return void document.activeElement?.blur();
-  $('pause-title').textContent = solo ? 'Pause' : 'Menu';
+  $('pause-title').textContent = solo || halt ? 'Pause' : 'Menu';
+  $('resume').textContent = 'Reprendre'; $('resume').disabled = false; $('resume').removeAttribute('aria-pressed');
+  $('halt').hidden = solo || halt; $('halt-label').textContent = roster.size > 1 ? 'Proposer une pause' : 'Mettre en pause'; $('rest').hidden = !halt; $('pause-esc').hidden = halt;
   $('quit').textContent = solo ? 'Retour au menu' : roster.size > 1 ? "Proposer le retour au menu" : 'Retour au menu';
-  $('pause-text').textContent = solo ? 'La partie en cours sera perdue si tu reviens au menu.' : roster.size > 1 ? "Attention, la partie continue. Toute l'équipe vote : il faut une majorité de oui." : 'Attention, la partie continue.';
+  $('pause-text').textContent = solo ? 'La partie en cours sera perdue si tu reviens au menu.' : halt ? '' : roster.size > 1 ? "Attention, la partie continue. Toute l'équipe vote : il faut une majorité de oui." : 'Attention, la partie continue.';
   $('mouse-box').hidden = !MAPS[map].fps || flat; $('mouse').value = aim.speed;
-  $('resume').focus();
+  if (halt) document.activeElement?.blur(); else $('resume').focus(); // la pause votée tombe en plein jeu : Espace ne doit pas voter tout seul
 }
-// Vote en cours pour revenir au menu : bandeau en bas de l'écran, sans arrêter la partie.
+// Pause votée à plusieurs : qui veut reprendre, puis le compte à rebours.
+let restKey = '';
+function rest(r) {
+  const key = JSON.stringify([r, roster.size]); if (!r || key === restKey) return; restKey = key;
+  const [yes, all, left] = r, mineToo = yes.includes(me), need = Math.floor(all / 2) + 1;
+  $('resume').textContent = left ? `Reprise dans ${left}…` : mineToo ? 'Tu as voté oui' : all > 1 ? 'Oui, on reprend' : 'Reprendre'; $('resume').disabled = !!left; $('resume').setAttribute('aria-pressed', mineToo);
+  $('rest-text').textContent = left ? 'Tout le monde en place !' : `${yes.length} oui sur ${need} ${need > 1 ? 'nécessaires' : 'nécessaire'} pour reprendre.`;
+  $('rest-who').textContent = yes.length ? 'Ont dit oui : ' + yes.map(id => id === me ? 'toi' : roster.get(id)?.name ?? 'un collègue').join(', ') : 'La partie est arrêtée pour toute l\'équipe.';
+}
+// Proposer la pause, ou voter pour la reprise. Un second appui retire son oui.
+const halt = () => { if (mode === 'solo') return send({ t: 'pause', on: !paused }); send({ t: 'pause', on: !paused || !!snaps.at(-1)?.rest?.[0].includes(me) }); if (!paused) menu(false); };
+$('halt').onclick = halt;
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && joined && phase === 'play' && $('tale').hidden && !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) && !document.querySelector('dialog[open]')) halt(); });
+// Vote en cours, retour au menu ou pause : bandeau en bas de l'écran, sans arrêter la partie.
 let voteKey = '';
 function vote(v) {
   $('vote').hidden = !v; const key = JSON.stringify([v, roster.size]); if (!v || key === voteKey) return; voteKey = key;
-  const [by, left, yes, no, all] = v, said = yes.includes(me) ? 'yes' : no.includes(me) ? 'no' : '';
-  $('vote-title').textContent = by === me ? 'Tu proposes de revenir au menu' : `${roster.get(by)?.name ?? 'Un collègue'} propose de revenir au menu`;
+  const [by, left, yes, no, all, kind] = v, what = kind === 'pause' ? 'une pause' : 'de revenir au menu', said = yes.includes(me) ? 'yes' : no.includes(me) ? 'no' : '';
+  $('vote-title').textContent = by === me ? `Tu proposes ${what}` : `${roster.get(by)?.name ?? 'Un collègue'} propose ${what}`;
   $('vote-text').textContent = `${yes.length} oui, ${no.length} non. Il faut ${Math.floor(all / 2) + 1} oui sur ${all}. Encore ${left} s.`;
   for (const id of ['yes', 'no']) $('vote-' + id).setAttribute('aria-pressed', said === id);
 }
@@ -571,9 +587,9 @@ $('swap').onclick = () => { setup = !setup; renderLobby(); };
 $('leave').onclick = () => goHome();
 $('quit').onclick = () => { if (mode === 'solo') return goHome(); send({ t: 'leave' }); menu(false); };
 $('rules-open').onclick = () => $('rules').showModal();
-$('resume').onclick = () => { if (MAPS[map].fps && phase === 'play') aim.lock(); back(); };
+$('resume').onclick = () => { if (mode !== 'solo' && paused) { $('resume').blur(); return halt(); } if (MAPS[map].fps && phase === 'play') aim.lock(); back(); };
 const back = () => mode === 'solo' ? send({ t: 'pause', on: false }) : menu(false);
-addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && joined && phase === 'play' && $('tale').hidden && performance.now() - aim.freed > 400) { e.preventDefault(); if (mode === 'solo') send({ t: 'pause', on: !paused }); else menu($('pause').hidden); } });
+addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && joined && phase === 'play' && $('tale').hidden && performance.now() - aim.freed > 400) { e.preventDefault(); if (mode === 'solo') send({ t: 'pause', on: !paused }); else if (!paused) menu($('pause').hidden); } });
 
 // --- Clavier (positions physiques : ZQSD en AZERTY, WASD en QWERTY) ----------
 const keys = new Set(), DIR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };

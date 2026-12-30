@@ -126,11 +126,13 @@
 <section id="pause" role="dialog" aria-labelledby="pause-title" hidden>
   <div>
     <h2 id="pause-title">Pause</h2>
+    <div id="rest" role="status" hidden><strong id="rest-text"></strong><span id="rest-who"></span></div>
     <button id="resume">Reprendre</button>
+    <button id="halt" hidden><span id="halt-label">Proposer une pause</span> <kbd>P</kbd></button>
     <label id="mouse-box" hidden>Vitesse de la souris <input id="mouse" type="range" min="5" max="100" step="5"></label>
     <button id="quit" class="plain">Retour au menu</button>
     <p id="pause-text"></p>
-    <p>Échap pour reprendre</p>
+    <p id="pause-esc">Échap pour reprendre</p>
   </div>
 </section>
 <div id="burn" hidden></div>

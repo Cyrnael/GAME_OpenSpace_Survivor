@@ -4,9 +4,9 @@
 
 Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un jeu coopératif façon *Vampire Survivors*, de 1 à 8 joueurs : tes armes attaquent toutes seules, à toi de bouger, de choisir tes améliorations et de relever ceux qui tombent.
 
-[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.32.0.zip)
+[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.33.0.zip)
 
-**[Télécharger la version Windows (v0.32.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.32.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
+**[Télécharger la version Windows (v0.33.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.33.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
 
 **Sur le même réseau, un seul PC lance le jeu et les autres le rejoignent dans leur navigateur, sans rien installer. En ligne, il suffit d'un code.**
 
@@ -75,7 +75,7 @@ Neuf sortes de zombies arrivent au fil des vagues, et un boss toutes les trois v
 
 ## Jouer
 
-1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.32.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
+1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.33.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
 2. Double-clique sur **OpenSpaceSurvivor.exe**. Il n'est pas signé, donc Windows peut afficher un avertissement : **Informations complémentaires**, puis **Exécuter quand même**.
 3. Choisis comment jouer :
    - **Jouer en solo** : tout seul, avec pause.
@@ -86,6 +86,7 @@ Neuf sortes de zombies arrivent au fil des vagues, et un boss toutes les trois v
 |---|---|
 | ZQSD ou flèches | Se déplacer |
 | 1 à 4, ou clic | Choisir une amélioration |
+| P | Pause. À plusieurs, l'équipe vote pour l'arrêt, puis pour la reprise |
 | Échap | Menu : pause en solo, vote de l'équipe à plusieurs |
 | M | Couper le son |
 
@@ -130,6 +131,7 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 <details>
 <summary><b>Toutes les versions</b></summary>
 
+- **0.33 :** pause à plusieurs, votée par l'équipe : une majorité de oui arrête la partie, et une autre la fait reprendre.
 - **0.32 :** quinze armes propres à chaque carte, 76 nouvelles en tout, et quatre rôles tout prêts dans les arènes. Dans la tournée de livraison, un joueur conduit vraiment le camion.
 - **0.31.1 :** jeu plus fluide, personnage qui ne court plus tout seul quand une touche se bloque, voiture de l'entrepôt redessinée et petits défauts d'image corrigés.
 - **0.31 :** on peut sauter avec Espace dans la salle des serveurs, par-dessus les câbles, les batteries et le laser du dernier boss.

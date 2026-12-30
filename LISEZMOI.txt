@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.32.0
+OPEN SPACE SURVIVOR : version 0.33.0
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -40,7 +40,8 @@ Une courte scène raconte le début de l'histoire. Bouton « Passer », Espace o
 COMMANDES
 ZQSD ou flèches pour bouger. Échap ouvre le menu : en solo la
 partie se met en pause ; à plusieurs elle continue, et l'équipe vote pour revenir
-au menu. Les armes attaquent toutes seules.
+au menu. Touche P : pause. À plusieurs, elle se vote : il faut une majorité de oui
+pour arrêter la partie, et de nouveau une majorité de oui pour reprendre. Les armes attaquent toutes seules.
 Ramassez les post-it pour faire monter l'équipe de niveau. À chaque niveau, le
 jeu se met en pause et chacun choisit une amélioration (clic, ou touches 1 à 4).
 Chaque carte a ses 15 armes, et il y a 10 bonus passifs. Chacun peut porter 4 armes et 4 bonus :

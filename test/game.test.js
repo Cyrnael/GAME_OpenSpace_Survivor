@@ -407,7 +407,7 @@ test('connexions réelles : 8 joueurs, le 9e est refusé, les messages invalides
   all[3].ws.close();
   await Bun.sleep(200);
   expect(all[7].got.r.p.length).toBe(7);
-  // Arrivée en cours de partie, et pas de pause en multijoueur.
+  // Arrivée en cours de partie ; seul, un joueur ne peut pas mettre la pause aux autres.
   const late = await join(10); await Bun.sleep(150); expect(late.got.s.phase).toBe('play'); expect(late.got.s.p.length).toBe(8);
   for (const c of [...all, late]) if (c.ws.readyState === 1) c.ws.send('{"t":"skip"}'); await Bun.sleep(100); expect(late.got.s.intro).toBeUndefined();
   late.ws.send('{"t":"pause","on":true}'); const t0 = room.game.time; await Bun.sleep(200); expect(room.game.time).toBeGreaterThan(t0);
@@ -421,6 +421,28 @@ test('connexions réelles : 8 joueurs, le 9e est refusé, les messages invalides
   solo.ws.close();
   for (const c of all) c.ws.close();
   room.close(); server.stop(true);
+});
+
+test('pause à plusieurs : la majorité la vote, et la vote encore pour reprendre', async () => {
+  const { Room } = await import('../src/room.js'), room = new Room(); room.close(); const got = []; let last;
+  const [a, b, c] = ['A', 'B', 'C'].map(name => { const m = room.connect(s => { const o = JSON.parse(s); if (o.t === 's') last = o; else if (o.t === 'stay' || o.t === 'wait') got.push(name + o.t); }); room.receive(m, { t: 'join', name, v: 1 }); room.receive(m, { t: 'ready', on: true }); return m; });
+  const pause = (m, on) => room.receive(m, { t: 'pause', on }), wait = s => { for (let i = 0; i < s * 30; i++) { room.last = performance.now() - 1000 / 30; room.update(); } };
+  pause(a, true); expect(room.vote).toBe(null); // pas dans la salle d'attente
+  room.receive(a, { t: 'start' }); pause(a, false); expect(room.vote).toBe(null);
+  // Une voix sur trois : la partie continue. La deuxième l'arrête, que ce soit un oui ou la même demande.
+  pause(a, true); wait(1); expect(room.paused).toBe(false); expect(last.vote[5]).toBe('pause'); expect(room.game.time).toBeGreaterThan(0.5);
+  pause(b, true); wait(1); expect(last.paused).toBe(true); expect(last.vote).toBeUndefined(); const t = room.game.time; wait(30); expect(room.game.time).toBe(t);
+  // Reprise : on peut retirer son oui ; avec la majorité, trois secondes puis ça repart.
+  pause(a, false); pause(a, true); pause(b, false); wait(2); expect(last.rest).toEqual([[b.id], 3, 0]); expect(room.game.time).toBe(t);
+  pause(c, false); wait(1); expect(last.rest[2]).toBeGreaterThan(0); pause(c, true); expect(room.game.time).toBe(t); wait(3); expect(last.paused).toBe(false); expect(last.rest).toBeUndefined(); expect(room.game.time).toBeGreaterThan(t);
+  // Refus : il faut attendre pour redemander la pause, mais pas pour proposer le retour au menu.
+  pause(a, true); room.receive(b, { t: 'vote', yes: false }); room.receive(c, { t: 'vote', yes: false }); expect(got.splice(0)).toEqual(['Astay', 'Bstay', 'Cstay']);
+  pause(a, true); expect(room.vote).toBe(null); expect(got.splice(0)).toEqual(['Await']); room.receive(a, { t: 'leave' }); expect(room.vote.what).toBe('leave');
+  room.receive(b, { t: 'vote', yes: false }); room.receive(c, { t: 'vote', yes: false }); room.ticks += 700;
+  // Un départ pendant la pause ne la bloque pas : les oui des présents suffisent.
+  pause(a, true); pause(b, true); expect(room.paused).toBe(true); pause(a, false); pause(b, false); room.rest.end = 0; pause(b, true); room.disconnect(b); room.disconnect(c); wait(4); expect(room.paused).toBe(false);
+  // Retour au menu pendant la pause : la salle suivante n'est pas en pause.
+  pause(a, true); expect(room.paused).toBe(true); room.receive(a, { t: 'leave' }); expect(room.paused).toBe(false); expect(room.rest).toBe(null); expect(room.game.phase).toBe('lobby');
 });
 
 test('chaque carte a son introduction, jouable du début à la fin pour huit joueurs', async () => {
