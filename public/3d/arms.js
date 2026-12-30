@@ -59,6 +59,8 @@ export const ARM_PROPS = {
 };
 export const ARM_CAPS = { ...Object.fromEntries(Object.keys(ARM_PROPS).map(k => [k, 40])), staple: 120, pea: 200, postit2: 70, keycap: 120, mail2: 170, iceshard: 110, cable2: 130, needle: 120, icicle2: 70, icebrick: 120, beltslat: 120, cone2: 80, folder2: 90, dust: 260, trap2: 60, plank: 60, wetsign: 24 };
 
+// Les petits objets sont grossis : on doit les suivre des yeux de loin.
+const BIGGER = { staple: 1.8, keycap: 1.6, postit2: 1.7, cup2: 1.5, mail2: 1.35, iceshard: 1.3, pea: 1.5, cable2: 1.2, ball2: 1.2, wbomb: 1.3, usb2: 1.3, peas2: 1.5, nitro2: 1.4, disk2: 1.2, needle: 1.15, dust: 1.6, tray2: 1.2, medkit2: 1.2, thermo2: 1.2 };
 const MIX = ['#ffd21f', '#48d77c', '#3f8fd8', '#d0487f', '#ff8a3a'];
 // tools : ce que world.js sait dessiner (item, mark, beam, puff, light, fan), U : échelle.
 export function armStage({ item, mark, beam, puff, light, fan, col, U, yawOf, along, isSide, isRoad, onBed }) {
@@ -67,7 +69,7 @@ export function armStage({ item, mark, beam, puff, light, fan, col, U, yawOf, al
     const key = LOOK_LIST[kind - BULLET_FROM], l = LOOKS[key]; if (!l) return; const X = x / U, Z = y / U;
     // Un lancer en cloche monte (la taille reçue est sa hauteur) ; une boule de neige grossit.
     const lofted = !isSide() && (key === 'cup2' || key === 'nitro2' || key === 'peas2' || key === 'usb2' || key === 'parcel2' || key === 'medkit2' || key === 'flare2'), h = l.flat ? 0.02 : lofted ? 0.9 + size / 45 : l.grow ? 0.42 * (size / 14 + 0.4) : key === 'orb' ? 1.15 : isSide() ? 0.75 : 1.05;
-    const s = l.grow ? size / 14 + 0.4 : key === 'pallet2' ? Math.max(1, size / 26) : key === 'orb' ? 1 + 0.08 * Math.sin(now / 60) : 1;
+    const s = l.grow ? size / 14 + 0.4 : key === 'pallet2' ? Math.max(1, size / 26) : key === 'orb' ? 1 + 0.08 * Math.sin(now / 60) : BIGGER[key] ?? 1;
     if (l.spin) item(key).at(X, h, Z, l.flat || key === 'disk2' || key === 'pallet2' ? 0 : now / 130 * l.spin + id, l.flat ? key === 'tyre2' ? yawOf(a) : now / 120 * l.spin : key === 'disk2' || key === 'pallet2' ? now / 90 * l.spin : yawOf(a), 0, s);
     else item(key).at(X, h, Z, ...along(a), 0, s);
     if (l.trail) beam(x - Math.cos(a) * 42, h, y - Math.sin(a) * 42, x, h, y, 0.07, l.trail, '#ffffff');
@@ -98,7 +100,7 @@ export function armStage({ item, mark, beam, puff, light, fan, col, U, yawOf, al
     if (key === 'cold2' || key === 'ice2' || key === 'honey2') mark('ring', x, y, r, '#ffffff', 0.5, 0.04);
     if (key === 'oil2') mark('disc', x - r * 0.25, y - r * 0.2, r * 0.35, '#5a4a8f', 0.4, 0.05); if (key === 'honey2') for (let j = 0; j < 3; j++) mark('disc', x + Math.sin(j * 2.2 + id) * r * 0.5, y + Math.cos(j * 2.2 + id) * r * 0.5, r * 0.2, '#ffe08a', 0.6, 0.05);
     if (key === 'tape2') mark('disc', x, y, r * 0.6, '#f3dc9c', 0.5, 0.04);
-    if (key === 'confetti') { for (let j = 0; j < 13; j++) { const t = now / 260 + j * 1.7 + id, d = r * (0.25 + 0.7 * ((j * 0.618) % 1)); item('dust').at((x + Math.cos(t) * d) / U, 0.4 + (j * 0.37 % 1) * 1.4, (y + Math.sin(t) * d) / U, t * 2, t, 0, 1, col.set(MIX[j % 5])); } return; }
+    if (key === 'confetti') { for (let j = 0; j < 13; j++) { const t = now / 260 + j * 1.7 + id, d = r * (0.25 + 0.7 * ((j * 0.618) % 1)); item('dust').at((x + Math.cos(t) * d) / U, 0.4 + (j * 0.37 % 1) * 1.4, (y + Math.sin(t) * d) / U, t * 2, t, 0, 1.6, col.set(MIX[j % 5])); } return; }
     if (l.p) for (let j = 0; j < 7; j++) { const f = (now / 1100 + j / 7 + id * 0.37) % 1, d = r * Math.sqrt((j * 0.618 + 0.1) % 1); puff(x + Math.sin(j * 2.4 + id) * d, 0.1 + f * 1.4, y + Math.cos(j * 2.4 + id) * d, (key === 'cold2' ? 0.3 : 0.17) * (1 - f), l.p === 'fire' ? j % 2 ? '#ff7a2a' : '#ffc04a' : l.p); }
   }
   function wall(key, l, id, x, y, a, len, now) {
