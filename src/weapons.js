@@ -9,34 +9,15 @@ import { nearest } from './sim.js';
 import { EVENT, RFID, running } from './events.js';
 import { BATTERY, flat } from './cold.js';
 import { FOOT, SIDE, settle } from './tour.js';
+import { steer, ricochet, drift, near, crowd, wide, sized, lasting, TAU, dist, angle, along } from './gestes.js';
 import { sighted, holds, updating, blocked, reach } from './servers.js';
 
-const RANGE = 430, TAU = Math.PI * 2;
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
-const near = (g, o, r) => g.zombies.filter(z => z.hp > 0 && !z.hack && dist(z, o) < r + ZOMBIES[z.type].r * 0.5);
+const RANGE = 430;
 const up = (lvl, ...at) => at.filter(l => lvl >= l).length; // nombre de paliers atteints
 
 // Cible d'une arme que l'on tient : le zombie le plus proche, ou un point droit devant sur les cartes où l'on vise soi-même.
 const ahead = (g, p, range) => !g.fps ? roadblock(g, p) ?? nearest(p, g.zombies, range) : p.view.fire ? { x: p.x + Math.cos(p.aim) * range, y: p.y + Math.sin(p.aim) * range } : null;
 
-// Centre du groupe le plus dense autour d'un joueur.
-function crowd(g, p, range, r) {
-  const list = near(g, p, range);
-  let best = null, most = 0;
-  for (let i = 0; i < Math.min(12, list.length); i++) {
-    const z = list[(g.random() * list.length) | 0], n = near(g, z, r).length;
-    if (n > most) { most = n; best = z; }
-  }
-  return best;
-}
-
-// Rouleau XXL : zones et explosions élargies ; au maximum, une sur dix est deux fois plus grande.
-const wide = p => 1 + 0.1 * p.up[UP.xxl];
-const huge = (g, p) => isUltimate(p, 'xxl') && g.random() < 0.1 ? 2 : 1;
-const sized = (g, p, r) => Math.round(r * wide(p) * huge(g, p));
-// Batterie longue durée : ce que l'on pose tient plus longtemps.
-const lasting = p => 1 + 0.15 * p.up[UP.battery];
 const BURST = { r: 80, dmg: 30 }, LASTING = [DEVICE.printer, DEVICE.gate, DEVICE.ink];
 
 // Arme qui frappe, et d'où vient le coup : pour les chocs vus de près dans la salle des serveurs.
@@ -232,12 +213,6 @@ function orbit(g, p, l) {
   }
 }
 
-// Zombies touchés par une ligne partant de o.
-const along = (g, o, a, len) => g.zombies.filter(z => {
-  const t = (z.x - o.x) * Math.cos(a) + (z.y - o.y) * Math.sin(a), off = (z.y - o.y) * Math.cos(a) - (z.x - o.x) * Math.sin(a);
-  return z.hp > 0 && t > 0 && t < len + ZOMBIES[z.type].r && Math.abs(off) < ZOMBIES[z.type].r + 4;
-});
-
 // Laser verrouillé : il garde sa cible et chauffe jusqu'à quadrupler ses dégâts.
 function laser(g, p, l, dt) {
   if (!l) return;
@@ -266,18 +241,20 @@ export function moveBullets(g, dt) {
       if (b.out > 0 && (b.out -= dt) <= 0) b.hits.clear();
       if (b.out <= 0) { b.a = angle(b, b.owner); if (dist(b, b.owner) < 24) return false; }
     }
+    const own = steer(g, b, dt); if (own !== undefined) return own;
     b.x += Math.cos(b.a) * b.speed * dt; b.y += Math.sin(b.a) * b.speed * dt;
     b.life -= dt;
-    if (g.fps && !(b.out <= 0) && blocked(b.x, b.y, g.obstacles)) { if (b.out === undefined) return false; b.out = 0; b.hits.clear(); } // une baie arrête les tirs ; le rouleau fait demi-tour
+    if (b.bounce >= 0 && !b.fall && !ricochet(g, b)) return void b.end?.(b);
+    if (g.fps && !(b.out <= 0) && !(b.bounce >= 0) && !b.ghost && blocked(b.x, b.y, g.obstacles)) { if (b.out === undefined) return void b.end?.(b); b.out = 0; b.hits.clear(); } // une baie arrête les tirs ; le rouleau fait demi-tour
     for (const z of g.zombies) {
       if (z.hp <= 0 || z.hack || b.hits.has(z.id) || dist(z, b) > ZOMBIES[z.type].r + 11 + (b.size ?? 0)) continue;
       b.hits.add(z.id);
-      using(g, ['gun', 'note', 'roll'][b.kind], b.a); g.hit(z, b.dmg, b.owner);
+      using(g, b.tool ?? ['gun', 'note', 'roll'][b.kind], b.a); g.hit(z, b.dmg, b.owner); b.hit?.(z, b);
       if (b.boom) blast(g, b.owner, b.x, b.y, b.boom, b.dmg * 0.6, 3);
       if (b.grow) { b.size = Math.min(46, b.size + 4); b.dmg = Math.min(45, b.dmg * 1.08); }
-      if (b.hits.size >= b.pierce) return false;
+      if (b.hits.size >= b.pierce) return void b.end?.(b);
     }
-    return b.life > 0;
+    if (b.life > 0) return true; b.end?.(b);
   });
 }
 
@@ -383,9 +360,10 @@ export function moveDevices(g, alive, dt) {
   for (let i = 0, n = now.length; i < n; i++) {
     // Sans Wi-Fi, portiques et drones attendent sur place, sans s'user.
     if (offline && (now[i].kind === DEVICE.gate || now[i].kind === DEVICE.drone) && now[i].owner.alive) continue;
-    using(g, FROM[now[i].kind], now[i].kind === DEVICE.gate ? null : now[i].kind === DEVICE.jack ? now[i].a : now[i]); MOVES[now[i].kind](g, now[i], dt); now[i].life -= dt;
+    using(g, FROM[now[i].kind], now[i].kind === DEVICE.gate ? null : now[i].kind === DEVICE.jack ? now[i].a : now[i]); const d = now[i]; if (!d.free) drift(g, d, dt); if (d.run) d.run(d, dt); else MOVES[d.kind](g, d, dt); d.life -= dt;
   }
   g.devices = now.filter(d => d.life > 0);
+  for (const d of now) if (d.life <= 0) d.done?.(d);
   for (const d of now) if (d.life <= 0 && LASTING.includes(d.kind) && isUltimate(d.owner, 'battery')) blast(g, d.owner, d.x, d.y, BURST.r, BURST.dmg, 2);
   // Film ultime : un zombie emballé éclate au bout d'une seconde, ou dès qu'il est éliminé.
   for (let again = true; again;) {

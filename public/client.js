@@ -6,7 +6,8 @@ import { openDoor, closeDoor, callHost } from './online.js';
 import { CODE, cleanCode } from '../src/code.js';
 import { hear, listen, silence } from './audio.js';
 import { DEVICE } from '../src/devices.js';
-import { UPGRADES, UP, describe, powerOf, isUltimate } from '../src/upgrades.js';
+import { startOf } from '../src/arsenal.js';
+import { UPGRADES, UP, levels, describe, powerOf, isUltimate } from '../src/upgrades.js';
 import { JOBS, AURA, validJob } from '../src/jobs.js';
 import { LEVELS, CDI, validLevel } from '../src/levels.js';
 import { MAPS, ARENA, CAVE, SERVERS, CABLES, validMap, GAPS, DOCKS, solids } from '../src/maps.js';
@@ -103,6 +104,7 @@ function receive(m) {
   if (m.t === 'arena') { opened = true; unlock(true); renderLobby(); }
   if (m.t === 'rank') { ranked = m; renderLobby(); }
   if (m.t !== 's') return;
+  for (const p of m.p ?? []) if (p[9]) p[9] = levels(p[9]);
   const s = { ...m, map, at: clockAt(m.n, performance.now()), P: index(m.p), Z: index(m.z), B: index(m.b), G: index(m.g), H: index(m.h), D: index(m.d), R: index(m.rl ?? []) };
   for (const f0 of m.f) if (!news(f0)) { const f = f0[0] === 'yk' || f0[0] === 'yf' ? [f0[0], SPOTS[f0[1]].x, SPOTS[f0[1]].y, f0[1]] : f0; fx.push({ f, life: LASTS[f[0]] ?? (f[0] === 'h' || f[0] === 'a' || f[0] === 'ho' || f[0] === 'hu' ? 0.9 : f[0] === 'hn' ? 1.4 : f[0] === 'j' || f[0] === 'k' || f[0] === 'ha' ? 2.6 : 0.3) }); }
   for (const [x, y, r, danger] of m.e) rings.push({ x, y, r, danger, life: 0.35 });
@@ -185,6 +187,7 @@ function person(id) {
 }
 const help = () => { $('how').textContent = MAPS[map].side ? 'ou les flèches pour bouger et grimper, Espace pour sauter. Tes armes attaquent toutes seules.' : MAPS[map].fps ? 'pour bouger, la souris pour viser, clic gauche pour tirer, Espace pour sauter, A pour faire demi-tour.' : 'ou les flèches pour bouger. Tes armes attaquent toutes seules.'; };
 function renderLobby() {
+  showJob(); // l'arme de départ dépend de la carte
   $('join').hidden = joined; $('lobby').hidden = !joined;
   $('panel').hidden = (phase === 'play' || film) && joined; $('hud').hidden = !joined || phase !== 'play';
   const solo = mode === 'solo', all = [...roster.values()], waited = all.filter(r => !r.ready).map(r => r.name), again = phase === 'over';
@@ -488,7 +491,7 @@ function hud(s) {
 // Choix coché mis en avant par une classe : les navigateurs un peu anciens ne connaissent pas :has().
 function mark(id) { for (const r of $(id).querySelectorAll('input')) r.parentElement.classList.toggle('on', r.checked); }
 function showJob() {
-  const j = JOBS[job], w = UPGRADES[UP[j.weapon]], title = document.createElement('strong'), text = document.createElement('span'), start = document.createElement('span');
+  const j = JOBS[job], w = UPGRADES[UP[startOf(job, map).key]], title = document.createElement('strong'), text = document.createElement('span'), start = document.createElement('span');
   title.textContent = j.name; text.textContent = j.text; start.className = 'first'; start.append(icon(w.key), `Arme : ${w.name}`);
   $('job-info').replaceChildren(title, text, start);
   mark('jobs');

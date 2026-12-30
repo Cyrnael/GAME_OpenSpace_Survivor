@@ -4,6 +4,8 @@ import { BOSSES, BOSS_EVERY, FINAL, RARE, YETI, RARES, ORDER, lastBoss } from '.
 import { fire, moveDevices, moveBullets, deviceView } from './weapons.js';
 import { UPGRADES, UP, MAX_WEAPONS, MAX_PASSIVES, isUltimate } from './upgrades.js';
 import { JOBS, AURA } from './jobs.js';
+import { allowed, startOf } from './arsenal.js';
+import { frailty, stepStates } from './gestes.js';
 import { LEVELS, CDI } from './levels.js';
 import { MAPS, DISC, OFFICE, TOUR, solids } from './maps.js';
 import { HOP, footing, newHop, stepHop } from './hop.js';
@@ -127,7 +129,7 @@ export class Game {
     this.players.delete(id); this.choice?.offers.delete(id); this.styles?.wait.delete(id); if (!this.players.size) { this.phase = 'lobby'; this.clear(); } }
 
   reset(p) {
-    p.up = new Array(UPGRADES.length).fill(0); p.up[UP[JOBS[p.job].weapon]] = JOBS[p.job].level ?? 1;
+    p.up = new Array(UPGRADES.length).fill(0); const first = startOf(p.job, this.map); p.up[UP[first.key]] = first.level;
     p.view = newAim(); if (this.fps) p.up[UP.gun] ||= 1; // de quoi viser, quel que soit le métier
     p.cd = {}; p.again = {}; p.beams = []; p.rush = p.magnet = p.deep = 0; p.fast = p.free = false; p.boost = 1; p.guard = 0; p.second = false; p.jam = false; p.wrap = p.wrapRest = 0; p.gold = null; p.relic = 0; p.legs = tour.newLegs(); p.lift = p.j = false; p.blind = 0; p.cold = newCold(); p.windy = p.sticky = false; p.held = p.warp = p.swept = 0; p.heldAs = 0; p.frost = 0; p.vx = p.vy = 0; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
     this.place(p);
@@ -265,6 +267,7 @@ export class Game {
     moveBullets(this, dt);
     this.moveHazards(alive, dt);
     moveDevices(this, alive, dt);
+    stepStates(this, dt);
     if (this.boss?.hp <= 0) this.bossDown();
     if (this.phase === 'over') return;
     this.zombies = this.zombies.filter(z => z.hp > 0);
@@ -493,7 +496,7 @@ export class Game {
   offer(p) {
     const held = weapon => UPGRADES.filter((u, i) => i !== UP.snack && !!u.weapon === weapon && p.up[i]).length, room = { true: held(true) < MAX_WEAPONS + (this.fps ? 1 : 0), false: held(false) < MAX_PASSIVES };
     const count = isUltimate(p, 'training') ? 4 : 3;
-    const pool = UPGRADES.map((_, i) => i).filter(i => i !== UP.snack && p.up[i] < UPGRADES[i].max && (p.up[i] || !this.arena && room[!!UPGRADES[i].weapon]));
+    const pool = UPGRADES.map((_, i) => i).filter(i => i !== UP.snack && p.up[i] < UPGRADES[i].max && (p.up[i] || !this.arena && room[!!UPGRADES[i].weapon] && allowed(i, this.map)));
     // Ses propres armes sortent plus souvent que les nouvelles, sinon on ne pourrait rien améliorer.
     const weight = i => p.up[i] && UPGRADES[i].weapon ? 4 : UPGRADES[i].weapon ? 1 : p.up[i] ? 2 : 0.75;
     const out = [];
@@ -603,7 +606,7 @@ export class Game {
     }
     const crit = isUltimate(p, 'overtime') && this.random() < CRIT.chance ? CRIT.times : 1;
     if (crit > 1 && !(z.critAt > this.time)) { z.critAt = this.time + 0.5; this.fx.push(['t', Math.round(z.x), Math.round(z.y)]); }
-    const loss = dmg * (1 + 0.12 * p.up[UP.overtime]) * (JOBS[p.job].damage ?? 1) * p.boost * crit, taken = soak(this, z, loss, p), real = Math.min(z.hp, taken);
+    const loss = dmg * (1 + 0.12 * p.up[UP.overtime]) * (JOBS[p.job].damage ?? 1) * p.boost * crit * frailty(this, z), taken = soak(this, z, loss, p), real = Math.min(z.hp, taken);
     p.stats.damage += real; p.view.hits = (p.view.hits + 1) % 1000; if (type.boss) p.stats.boss += real;
     if (taken < loss * 0.01 && z === this.boss && !(z.blockAt > this.time)) { z.blockAt = this.time + 0.5; this.fx.push(['b', Math.round(z.x), Math.round(z.y)]); }
     z.hp -= taken; if (this.srv) struck(this, z, p, real, z.hp <= 0 && !(type.reboot && !z.rose));
@@ -755,7 +758,7 @@ export class Game {
     return {
       t: 's', phase: this.phase, wave: this.wave, left: Math.max(0, Math.ceil(this.waveLeft)), time: r(this.time),
       lvl: this.level, xp: r(Math.min(1, this.xp / this.xpNeeded()) * 100), orbit: r(this.time * ORBIT.speed * 1000) / 1000,
-      p: [...this.players.values()].map(p => [p.id, d(p.x), d(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up, p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0, (p.held > this.time && p.alive ? p.heldAs : 0) || carried(this, p) || (wrapped(this, p) ? 3 : heldFast(this, p) || (slips(this, p) || p.windy || slick(this, p) ? 1 : 0)), p.gold === null ? 0 : p.relic, ...(this.cold ? coldPlayer(p) : this.road ? [p.blind > this.time ? 1 : 0] : [])]),
+      p: [...this.players.values()].map(p => [p.id, d(p.x), d(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up.flatMap((l, i) => l ? [i, l] : []), p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0, (p.held > this.time && p.alive ? p.heldAs : 0) || carried(this, p) || (wrapped(this, p) ? 3 : heldFast(this, p) || (slips(this, p) || p.windy || slick(this, p) ? 1 : 0)), p.gold === null ? 0 : p.relic, ...(this.cold ? coldPlayer(p) : this.road ? [p.blind > this.time ? 1 : 0] : [])]),
       z: this.zombies.map(z => [z.id, d(z.x), d(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.wind > this.time || z.bang > this.time ? 21 : mood(this, z) || (z.hack ? 30 : z.held ? 31 : z.down > this.time ? 4 : z.stun > this.time ? (z.timed >= z.stun ? 18 : z.glued >= z.stun ? 10 : z.frost >= z.stun ? 11 : 2) : z.slow > this.time ? 3 : 0), z.s ?? 0]),
       // Bilan figé à la fin : ceux qui arrivent ou partent ensuite n'y changent rien.
       board: this.phase === 'over' ? this.board ??= [...this.players.values()].map(p => [p.id, p.name, p.color, p.job, ...STATS.map(({ key }) => r(key === 'kills' ? p.kills : p.stats[key]))]) : undefined,

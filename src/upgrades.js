@@ -35,3 +35,5 @@ export const isUltimate = (p, key) => p.up[UP[key]] === UPGRADES[UP[key]].max;
 // Seul, l'Esprit d'équipe agit autrement : ses textes changent aussi.
 export const describe = (u, next, solo = false) => { const { text } = solo && u.solo || u; return text[Math.min(next, text.length) - 1]; };
 export const powerOf = (u, solo = false) => (solo && u.solo || u).ultimate;
+// L'hôte n'envoie que les améliorations obtenues : [numéro, niveau, numéro, niveau…]. levels() redonne le tableau complet.
+export function levels(list) { const up = new Array(UPGRADES.length).fill(0); for (let i = 0; i < list.length; i += 2) up[list[i]] = list[i + 1]; return up; }
