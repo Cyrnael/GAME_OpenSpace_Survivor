@@ -24,6 +24,7 @@ import { HELD } from './fight-kit.js';
 import { BEAR, CLAWS } from './fights-caverne.js';
 import { newAim, struck, strike, pace, FACING, blocked, openServers, stepServers, serversView } from './servers.js';
 import { labelBlast, slick } from './fights-froid.js';
+import { steering, sit, hurry, WHEEL } from './drive.js';
 import { withDeck, openRoad, stepRoad, roadView, roadEdge, chase, onBed, moveOut, CROWD, FRAIL } from './road.js';
 import { EVENT, DRILL, running, refuge, inFire, firstDelay, stepEvents, onGuard, eventView } from './events.js';
 
@@ -142,10 +143,12 @@ export class Game {
     p.hp = p.maxHp; p.alive = true; p.dead = false; p.down = DOWN_TIME; p.safe = 0; p.aim = 0; p.revive = 0;
   }
 
-  setInput(id, x, y, jump) {
+  // jump et swap : touches Espace et E, sur les cartes qui s'en servent.
+  setInput(id, x, y, jump, swap) {
     const p = this.players.get(id);
     if (!p || !Number.isFinite(x) || !Number.isFinite(y)) return;
     if (this.tw) { p.mx = clamp(x, -1, 1); p.my = clamp(y, -1, 1); p.j = jump === true || jump === 1; return; }
+    if (this.road && this.phase === 'play' && steering(this, p, x, y, jump === true || jump === 1, swap === true || swap === 1)) return;
     const len = Math.hypot(x, y);
     p.mx = len > 1 ? x / len : x; p.my = len > 1 ? y / len : y;
   }
@@ -162,6 +165,7 @@ export class Game {
     this.clear(); this.cold = openCold(this.map); this.srv = openServers(this); this.road = openRoad(this.map);
     for (const p of this.players.values()) this.reset(p);
     if (this.map === TOUR) tour.openTower(this);
+    if (this.road && this.players.size === 1) sit(this, [...this.players.values()][0]); // seul, on démarre au volant
     this.phase = 'play';
     if (this.arena) this.styles = { left: this.players.size > 1 ? STYLE_TIME.team : STYLE_TIME.solo, wait: new Set(this.players.keys()) }; else this.nextWave();
   }
@@ -237,7 +241,7 @@ export class Game {
 
     if (!this.arena) stepEvents(this, alive, dt, UP, WEAPON_KEYS);
     const rest = this.arena || running(this, EVENT.coffee); // pause café : la vague entière attend. L'arène n'a pas de vagues
-    if (!rest) { if (!this.road?.stop) this.waveLeft -= dt; this.spawnIn -= dt; }
+    if (!rest) { this.waveLeft -= this.road && !this.boss ? dt * hurry(this.road) : dt; this.spawnIn -= dt; }
     while (!rest && this.toSpawn > 0 && this.spawnIn <= 0) {
       this.spawnIn += this.spawnGap; this.toSpawn--;
       if (this.zombies.length < MAX_ZOMBIES) this.spawn(alive);
@@ -416,6 +420,7 @@ export class Game {
   hurt(p, dmg, o) {
     if (o) { p.view.hurts = (p.view.hurts + 1) % 1000; p.view.from = Math.atan2(o.y - p.y, o.x - p.x); }
     if (tour.sheltered(this, p)) dmg *= tour.LIFT.harm; // à l'abri dans l'ascenseur
+    if (this.road?.driver === p.id) dmg *= WHEEL.harm; // calé contre la cabine, il ne peut pas esquiver
     if (p.cold.ice > 0) dmg *= ICE.harm; // la glace protège un peu
     if (p.safe <= this.time && isUltimate(p, 'shoes')) p.rush = this.time + RUSH.time;
     // EPI au maximum : le premier coup de chaque vague ne fait rien.
@@ -623,7 +628,7 @@ export class Game {
       return;
     }
     if (p && type.speed) p.kills++; // un os n'est pas un zombie
-    if (z.type === GIANT) openDice(this, 'gold');
+    if (z.type === GIANT) openDice(this, RELIC.duck);
     if (z === this.boss) return; // butin et suite gérés par bossDown
     if (this.donuts.length < DONUT.max && this.random() < DONUT.chance) this.donuts.push({ id: this.nextId++, x: z.x, y: z.y, life: DONUT.life });
     if (this.gems.length < MAX_GEMS) this.gems.push({ id: this.nextId++, x: z.x, y: z.y, v: type.xp + (z.bag ?? 0) });

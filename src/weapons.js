@@ -197,7 +197,7 @@ export function fire(g, alive, dt) {
     for (const key in WEAPONS) {
       const l = p.up[UP[key]];
       if (!l || (offline && RFID.includes(key)) || updating(g, p, key)) continue;
-      p.cd[key] = (p.cd[key] ?? 0) - dt * haste; using(g, key);
+      p.cd[key] = (p.cd[key] ?? 0) - dt * haste; using(g, key); g.blade = UP[key];
       if (p.cd[key] <= 0 && WEAPONS[key].use(g, p, l)) {
         const again = !p.again[key] && twice(g, p); p.again[key] = again;
         p.cd[key] = again ? 0.12 : WEAPONS[key].delay(l);

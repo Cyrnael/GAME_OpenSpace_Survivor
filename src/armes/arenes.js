@@ -16,9 +16,9 @@ export const ARENES = {
     const z = aim(g, p, 480); if (!z) return false; const dmg = 30 * plus(l, 40, 2, 4), n = top(p, 'arrow') ? 2 : 1;
     bullet(g, p, angle(p, z), 'arrow2', { speed: 780, life: 0.75, dmg, pierce: l >= 5 ? 6 : 1, tool: 'note', hit: z => place(g, p, 'telegraph', { x: z.x, y: z.y, r: 0, air: true, life: 1.5 * n + 0.05, tick: 1.5, run: (d, dt) => { if (z.hp <= 0) { d.life = 0; return; } if (every(d, dt, 1.5)) { g.hit(z, dmg * 0.8, p); wave(g, z.x, z.y, ZOMBIES[z.type].r + 26, TINT.ice); } } }) }); return true;
   } },
-  pendulum: { delay: l => l >= 4 ? 1.2 : 1.6, use(g, p, l) { const all = top(p, 'pendulum'); return !!swing(g, p, 150 * (l >= 3 ? 1.25 : 1), all ? Math.PI : 1.2, 40 * plus(l, 40, 2, 5), TINT.gold, (z, a) => { push(g, z, a, 40); if (all) stun(g, z, 0.8); }); } },
+  pendulum: { delay: l => l >= 4 ? 1.2 : 1.6, use(g, p, l) { const all = top(p, 'pendulum'); return !!swing(g, p, 175 * (l >= 3 ? 1.25 : 1), all ? Math.PI : 1.2, 46 * plus(l, 40, 2, 5), TINT.gold, (z, a) => { push(g, z, a, 40); if (all) stun(g, z, 0.8); }); } },
   clocker: { delay: l => l >= 4 ? 0.42 : 0.56, use(g, p, l) {
-    return !!swing(g, p, 112 * (l >= 3 ? 1.25 : 1), 0.95, 13 * plus(l, 40, 2, 5), TINT.time, z => { z.dates = (z.frail?.until > g.time ? z.dates ?? 0 : 0) + 1; if (z.dates > 4 && top(p, 'clocker') && !(z.popAt > g.time)) { z.popAt = g.time + 1.6; burst(g, p, z.x, z.y, 85, 55, TINT.time); } z.dates = Math.min(5, z.dates); frail(g, z, 1 + 0.06 * z.dates, 4); }, 'stamp');
+    return !!swing(g, p, 135 * (l >= 3 ? 1.25 : 1), 0.95, 13 * plus(l, 40, 2, 5), TINT.time, z => { z.dates = (z.frail?.until > g.time ? z.dates ?? 0 : 0) + 1; if (z.dates > 4 && top(p, 'clocker') && !(z.popAt > g.time)) { z.popAt = g.time + 1.6; burst(g, p, z.x, z.y, 85, 55, TINT.time); } z.dates = Math.min(5, z.dates); frail(g, z, 1 + 0.06 * z.dates, 4); }, 'stamp');
   } },
   hourglass: { delay: l => l >= 4 ? 4.4 : 5.8, use(g, p, l) {
     const z = aim(g, p, 420); if (!z) return false; const m = plus(l, 50, 3, 5); let k = 1; place(g, p, 'glass2', { x: z.x, y: z.y, r: sized(g, p, l >= 2 ? 135 : 105), life: 5 * lasting(p), run: (d, dt) => { if (!every(d, dt, 0.4)) return; k += 0.12; for (const z of near(g, d, d.r)) { slow(g, z, 0.6); g.hit(z, 6 * m * k, p); } }, done: top(p, 'hourglass') ? d => burst(g, p, d.x, d.y, 160, 90, TINT.gold) : null }); return true;
@@ -29,13 +29,13 @@ export const ARENES = {
   } },
   cuckoo: { delay: () => 0.5, use(g, p, l) {
     if (count(g, p, kindOf('cuckoo2'))) return true; let rest = 2; place(g, p, 'cuckoo2', { life: Infinity, r: 0, air: true, tick: 1, run: (d, dt) => {
-      const l = p.up[UP.cuckoo], h = l >= 2 ? 11 : 7; companion(g, d, dt, { speed: 360, gap: 0.75, touch: 40, act: () => burst(g, p, d.x, d.y, 62, 15 * plus(l, 50, 3, 5), TINT.gold, null, 'pda') });
+      const l = p.up[UP.cuckoo], h = l >= 2 ? 11 : 7; companion(g, d, dt, { speed: 360, gap: 0.75, touch: 40, act: () => burst(g, p, d.x, d.y, 62, 21 * plus(l, 50, 3, 5), TINT.gold, null, 'pda') });
       if ((rest -= dt) > 0) return; const list = top(p, 'cuckoo') ? crew(g).filter(q => q.hp < q.maxHp) : [worst(g, p, 520)].filter(Boolean); if (!list.length) return; rest = l >= 4 ? 3.6 : 5; for (const q of list) { mend(g, q, h); line(g, d, q, TINT.heal); }
     } }); return true;
   } },
   rewind: { delay: l => l >= 4 ? 5.6 : 7, use(g, p, l) {
     const R = 240 * (l >= 3 ? 1.25 : 1), hurt = crew(g).some(q => q.hp < q.maxHp && dist(q, p) < R); if (!hurt && !any(g, p, R)) return false;
-    for (const q of crew(g)) if (dist(q, p) < R) mend(g, q, l >= 2 ? 12 : 8); if (top(p, 'rewind')) lift(g, p, R, 0.5); burst(g, p, p.x, p.y, R, 30 * plus(l, 50, 5), TINT.heal, z => slow(g, z, 1.2)); return true;
+    for (const q of crew(g)) if (dist(q, p) < R) mend(g, q, l >= 2 ? 12 : 8); if (top(p, 'rewind')) lift(g, p, R, 0.5); burst(g, p, p.x, p.y, R, 44 * plus(l, 50, 5), TINT.heal, z => slow(g, z, 1.2)); return true;
   } },
   crossbow: { delay: l => 1.15 / (1 + 0.3 * up(l, 3, 5)), use(g, p, l) {
     const z = aim(g, p, 520); if (!z) return false; const dmg = 36 * plus(l, 40, 2, 4); let whole = top(p, 'crossbow');
@@ -55,7 +55,7 @@ export const ARENES = {
   } },
   medkit: { delay: l => l >= 4 ? 5.6 : 7, use(g, p, l) {
     const down = top(p, 'medkit') && [...g.players.values()].find(q => !q.alive && !q.dead && dist(q, p) < 600), q = down || worst(g, p, 600), z = q ?? aim(g, p, 380); if (!z) return false; const r = l >= 3 ? 150 : 115, h = 10 + 5 * up(l, 2, 5);
-    lob(g, p, z, 0.5, { kind: bulletOf('medkit2'), land: (x, y) => { for (const q of crew(g)) if (dist(q, { x, y }) < r) mend(g, q, h); if (top(p, 'medkit')) lift(g, { x, y }, r, 0.5); burst(g, p, x, y, r, 32, TINT.heal, z => stun(g, z, 0.5)); } }); return true;
+    lob(g, p, z, 0.5, { kind: bulletOf('medkit2'), land: (x, y) => { for (const q of crew(g)) if (dist(q, { x, y }) < r) mend(g, q, h); if (top(p, 'medkit')) lift(g, { x, y }, r, 0.5); burst(g, p, x, y, r, 40, TINT.heal, z => stun(g, z, 0.5)); } }); return true;
   } },
   lantern: { delay: () => 0.5, use(g, p, l) {
     const R = 150 * (l >= 3 ? 1.25 : 1); for (const q of crew(g)) if (dist(q, p) < R) { q.cover = { k: l >= 5 ? 0.85 : 0.9, until: g.time + 0.8 }; if (top(p, 'lantern')) mend(g, q, q.maxHp * 0.005); }

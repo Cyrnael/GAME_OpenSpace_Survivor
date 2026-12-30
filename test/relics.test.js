@@ -45,3 +45,8 @@ test('Clé USB infectée : le zombie piraté se bat pour nous, explose et contam
 test('les boss ont un peu plus de vie : +20 %, +10 % pour Fabrice', () => {
   expect([0, 1, 2, 3, 4, 17, 18].map(i => BOSSES[i].hp)).toEqual([430, 1140, 1650, 3480, 4800, 24000, 24000]); expect(ZOMBIES[GIANT].hp).toBe(500);
 });
+
+test('le canard géant battu donne le canard doré, sans arrêter la partie', () => {
+  const { g, p, zs: [z], run } = room(1, [[1400, 1000, GIANT]]); g.hit(z, 1e7, p); expect(g.dice.item).toBe(RELIC.duck);
+  for (let i = 0; i < 40 * 30 && p.gold === null; i++) { p.hp = p.maxHp; g.waveLeft = 1e9; g.choice = null; g.step(1 / 30); } expect(p.relic).toBe(RELIC.duck); run(5); expect(Number.isFinite(p.gold)).toBe(true);
+});

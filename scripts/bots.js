@@ -11,10 +11,24 @@ const FA=await import(dir+'/src/fights-arene.js').catch(()=>null);
 const GD=await import(dir+'/src/guide.js').catch(()=>null);
 const TR=await import(dir+'/src/traffic.js').catch(()=>({}));
 const SV=await import(dir+'/src/servers.js').catch(()=>null);
-const RO=await import(dir+'/src/road.js').catch(()=>null);
+const RO=await import(dir+'/src/road.js').catch(()=>null),DV=await import(dir+'/src/drive.js').catch(()=>null);
+// Un joueur au volant : il suit le pilote automatique, garde son turbo pour les coups durs, et répond aux boss. Seul, il lâche le volant pour réparer.
+function wheel(g,p,i){
+  const s=g.road,solo=g.team===1,low=s.parts.some((q,k)=>q.open||q.hp<(k===3?0.3:0.16)),fine=s.parts.every((q,k)=>!q.open&&q.hp>(k===3?0.6:0.45)),F=g.fight,n=F?.n;
+  if(s.driver===p.id){
+    if(s.stop&&solo||solo&&low&&!g.fight?.spikes){g.setInput(p.id,0,0,false,!p.swapped);return true}
+    let x=DV.pilot(s,s.danger,{ahead:O.see??2.2}),y=0,t=s.gauge>0.85;
+    if(s.fork)x=s.x<0?(s.x>-330?-1:0):(s.x<330?1:0);
+    if(F?.spikes&&(s.x-F.spikes.from)*-F.side<250)x=-F.side; if(n===36&&F.mode===1&&(s.x-F.from)*-F.side<230)x=-F.side; if(n===34){t=!!F.cable}
+    if(F?.traps?.some(q=>!q.c&&!(q.fall>0))&&g.random()<0.5){x=s.x>0?-1:1;y=1}
+    if(n===35&&!(F.daze>0)){const l=F.booths.indexOf(Math.min(...F.booths));x=Math.abs(DV.LANES[l]-s.x)<60?0:Math.sign(DV.LANES[l]-s.x);if(s.things.length)y=1}
+    const go=x>0.35?1:x<-0.35?-1:0;g.setInput(p.id,go,y,t);return true}
+  if(!s.driver&&!s.stop&&(solo?fine:i===0)&&!F?.traps?.length){const d=Math.hypot(p.x-DV.WHEEL.x,p.y-DV.WHEEL.y);if(d<50){g.setInput(p.id,0,0,false,!p.swapped);return true}p.toWheel=true}else p.toWheel=false;
+  return false}
 const DIRS=[[0,0]];for(let i=0;i<16;i++)DIRS.push([Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)]);
-const sp0=PLAYER.speed;
+const sp0=PLAYER.speed,CLOSE=['pda','stamp','mouse','cutter','fish','skates','umbrella','whip','pendulum','clocker','torch','pickaxe'];
 function think(g,p,i){
+  if(g.road&&DV&&!O.nobody&&wheel(g,p,i))return;
   const obs=g.obstacles??MP?.MAPS[g.map]?.obstacles??S.OBSTACLES??[],e=g.event,k=e?.kind,E=EV.EVENT??{};
   const near=g.zombies.filter(z=>z.hp>0&&!z.out&&Math.hypot(z.x-p.x,z.y-p.y)<330&&(!g.fps||O.allSeeing||Math.hypot(z.x-p.x,z.y-p.y)<95||(!SV.behind(p,z)&&SV.sees(p,z,obs)))),shots=g.shots.filter(s=>Math.hypot(s.x-p.x,s.y-p.y)<330),zones=g.zones.filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<q.r+250),traps=(g.traps??[]).filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<200);
   const down=[...g.players.values()].filter(q=>!q.alive&&!q.dead).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0],mates=[...g.players.values()].filter(q=>q!==p&&q.alive);
@@ -60,13 +74,14 @@ function think(g,p,i){
     else if(!down&&F?.n>31&&i%4<3&&!(rd[2]&&i%2===0)){const B=g.boss;goal=B.y>1120?{x:Math.max(1040,Math.min(1360,B.x)),y:1070}:B.y<400?{x:1066+133*(i%3),y:530}:{x:B.x<1200?1040:1360,y:Math.max(520,Math.min(1080,B.y))};w=Math.hypot(goal.x-p.x,goal.y-p.y)>40?1.6:0.1}
     else if(!down&&g.fight?.n===26&&i%3<2){goal={x:g.boss.x<1200?1040:1360,y:Math.max(520,Math.min(1080,g.boss.y))};w=Math.hypot(goal.x-p.x,goal.y-p.y)>40?1.6:0.1}
     else if(!s&&!down){const l=RO.SPOTS.map((q,k)=>[q,rd[3][k][0]-(k===3&&g.road.stop?70:0)-(rd[3][k][1]?25:0)]).filter(q=>q[1]<70&&!mates.some(m=>Math.hypot(m.x-q[0].x,m.y-q[0].y)<64)).sort((a,b)=>a[1]-b[1]);if(l.length){const [q]=l[Math.min(i%Math.max(1,team.length),l.length-1)];goal=q;w=Math.hypot(q.x-p.x,q.y-p.y)>45?2.6:0.6}else if(!goal||w===0.3){const q=RO.SPOTS[i%3];goal=q;w=Math.hypot(q.x-p.x,q.y-p.y)>60?0.9:0.1}}}
+  if(p.toWheel&&!down){goal=DV.WHEEL;w=4}
   let shootAt=null;p.away=null;if(g.srv&&F&&!O.ignoreFight&&!down){const B=g.boss,go=(q,k,d)=>{goal=q;w=Math.hypot(q.x-p.x,q.y-p.y)>d?k:0.1},at=(q,d,k)=>{if(Math.hypot(q.x-p.x,q.y-p.y)<520&&SV.sees(p,q,obs))shootAt=q;else go(q,k,d)}; // boss de la salle des serveurs
     if(F.n===20&&!(F.open>0)){const q=F.pads.find(o=>!o.a&&o.c===F.code[F.at]);if(q)at(q,60,2.2)}
     if(F.n===20&&F.open>0||F.n===21&&F.broken&&!goal)go(B,1.6,melee0(p)?75:260);
     if(F.n===22&&F.dark){go(B,1.4,260);if(Math.hypot(B.x-p.x,B.y-p.y)<520&&SV.sees(p,B,obs))shootAt=B}
     if(F.n===23){const T=F.turrets.find(o=>Math.hypot(o.x-p.x,o.y-p.y)<520&&SV.sees(p,o,obs));if(T)shootAt=T;const a=F.face+(i%2?0.45:-0.45)*(i?1:0),d=melee0(p)?80:230;if(!(p.hp<p.maxHp*0.4))go({x:B.x+Math.cos(a)*d,y:B.y+Math.sin(a)*d},2,40)}
     if(F.n===24){const q=F.popups.slice().sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];if(q&&Math.hypot(q.x-p.x,q.y-p.y)<330&&SV.sees(p,q,obs))shootAt=q}}
-  const melee=p.hp>p.maxHp*0.35&&UPGRADES.every((u,i)=>!u.weapon||!p.up[i]||u.key==='pda'||u.key==='stamp');if(melee&&g.boss&&!down){const B=g.boss;if(B){goal=B;w=1.2}}
+  const melee=p.hp>p.maxHp*0.35&&UPGRADES.every((u,i)=>!u.weapon||!p.up[i]||CLOSE.includes(u.key));if(melee&&g.boss&&!down){const B=g.boss,d=Math.hypot(B.x-p.x,B.y-p.y);if(d>(O.reach??125)){goal=B;w=1.2}}
   let best=1e9,bd=DIRS[0];const sp=PLAYER.speed;
   for(const d of DIRS){let c=0;
     for(const t of [0.2,0.45,0.8]){
@@ -113,7 +128,7 @@ function think(g,p,i){
     const goalA=t?Math.atan2(t.y-p.y,t.x-p.x)+(g.random()-0.5)*0.16:Math.atan2(bd[1],bd[0]),dA=Math.atan2(Math.sin(goalA-p.aim),Math.cos(goalA-p.aim)),max=(O.turn??5)*(O.slow??3)/30;
     g.setAim(p.id,p.aim+Math.max(-max,Math.min(max,dA)),!!t&&Math.abs(dA)<0.5,p.leaps=(p.leaps??0)+(g.random()<(O.leap??0.04)?1:0))}
 }
-const melee0=p=>UPGRADES.every((u,i)=>!u.weapon||!p.up[i]||['pda','stamp','ink','jack'].includes(u.key));
+const melee0=p=>UPGRADES.every((u,i)=>!u.weapon||!p.up[i]||[...CLOSE,'ink','jack'].includes(u.key));
 const RS={t:0,stop:0,open:0,in:0,out:0};let LV=0,wins=0,N=0,W=0,T=0;const fights={};const why={},ends=[];
 for(let s=+from;s<+to;s++){const g=new Game(rng(s),+map);for(let i=1;i<=+n;i++)g.addPlayer(i,'P'+i,(i-1)%6);g.map=+map;if(O.jobs===undefined)for(const p of g.players.values())p.job=O.job??(p.id-1)%6;g.start();if(O.hard!==undefined)g.hard=O.hard;if(O.noRides)g.rides=[];if(O.noGags)g.gags=[];if(O.noEvents)g.eventIn=1e9;
  const lose=g.lose?.bind(g),hurt=g.hurt?.bind(g);let tag='autre';

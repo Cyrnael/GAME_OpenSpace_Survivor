@@ -4,9 +4,9 @@
 
 Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un jeu coopératif façon *Vampire Survivors*, de 1 à 8 joueurs : tes armes attaquent toutes seules, à toi de bouger, de choisir tes améliorations et de relever ceux qui tombent.
 
-[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.31.1.zip)
+[![Télécharger pour Windows, gratuit](docs/telecharger.svg)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.32.0.zip)
 
-**[Télécharger la version Windows (v0.31.1)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.31.1.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
+**[Télécharger la version Windows (v0.32.0)](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.32.0.zip)** · [Toutes les infos de téléchargement](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/tree/telechargement)
 
 **Sur le même réseau, un seul PC lance le jeu et les autres le rejoignent dans leur navigateur, sans rien installer. En ligne, il suffit d'un code.**
 
@@ -32,7 +32,7 @@ Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un 
 | La tour de bureaux | La tournée de livraison |
 |---|---|
 | ![La tour de bureaux : l'équipe nettoie l'étage de la comptabilité, vu de côté, avec ses échelles et son ascenseur](docs/tour.jpg) | ![La tournée de livraison : huit joueurs sur le plateau d'un camion, dans un virage](docs/tournee.jpg) |
-| Vue de côté : cinq étages à nettoyer, puis tout le monde à l'ascenseur. | Toute l'équipe sur un camion lancé à pleine vitesse. Réparez-le, et attention au pont. |
+| Vue de côté : cinq étages à nettoyer, puis tout le monde à l'ascenseur. | Un joueur conduit, les autres tirent depuis la remorque. Turbo, tremplins, et une route à choisir. |
 
 | La caverne de Gryzzly | Le Bureau hors du temps |
 |---|---|
@@ -45,9 +45,18 @@ Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un 
 
 Chaque métier a son pouvoir et son arme de départ.
 
-### Quinze armes, sorties tout droit de l'entrepôt
+### Quinze armes par carte, chacune dans son thème
 
 ![Les quinze armes, du pistolet à étiquettes au QR code géant](docs/armes.jpg)
+
+Trois armes sont partout : Pistolet à étiquettes, Douchette code-barres, Tampon « NON CONFORME ». Les douze autres changent avec la carte :
+
+- **Open space :** Encre thermique, Imprimante d'étiquettes, Agrafeuse mitrailleuse, Café brûlant, Chaise à roulettes, Post-it collants, Clavier mécanique, Souris au lasso, Perforatrice, Plante carnivore, Réunion surprise, « Répondre à tous ».
+- **Entrepôt :** Terminaux durcis, Transpalette, Film étireur, Portique RFID, Drone d'inventaire, Rouleau d'étiquettes, Dévidoir de scotch, Cercleuse, Palette volante, Chariot élévateur, Cutter, Convoyeur portable.
+- **Chambre froide :** Pistolet à givre, Stalactites, Poisson congelé, Boule de neige, Mur de glace, Patins affûtés, Azote liquide, Radiateur électrique, Sel de déneigement, Pingouin préparateur, Sac de petits pois surgelés, Sonde de température.
+- **Salle des serveurs :** Puce RFID, QR code géant, Fusil à câbles, Fibre optique, Clé USB piégée, Onduleur portable, Bombe à air sec, Pare-feu, Disque dur, Ping, Antivirus, Ventilateur de baie.
+- **La tour de bureaux :** Bonbonne d'eau, Bombe à eau, Tuyau d'incendie, Plateau de cantine, Balle antistress, Pluie de dossiers, Monte-charge, Alarme incendie, Pigeon voyageur, Parapluie de direction, Sol mouillé, Caméra de surveillance.
+- **La tournée de livraison :** Colis piégé, Bon de livraison, Catapulte à colis, Sangle d'arrimage, Pneu de secours, Bidon d'huile, Cônes de chantier, Fusée de détresse, GPS guidé, Essuie-glace géant, Scooter d'escorte, Nettoyeur haute pression.
 
 Au dernier niveau, chaque arme débloque un pouvoir ultime.
 
@@ -66,7 +75,7 @@ Neuf sortes de zombies arrivent au fil des vagues, et un boss toutes les trois v
 
 ## Jouer
 
-1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.31.1.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
+1. [Télécharge le jeu](https://github.com/Cyrnael/GAME_OpenSpace_Survivor/raw/telechargement/OpenSpaceSurvivor-Windows-v0.32.0.zip), fais un clic droit sur le fichier, puis **Extraire tout**.
 2. Double-clique sur **OpenSpaceSurvivor.exe**. Il n'est pas signé, donc Windows peut afficher un avertissement : **Informations complémentaires**, puis **Exécuter quand même**.
 3. Choisis comment jouer :
    - **Jouer en solo** : tout seul, avec pause.
@@ -98,11 +107,11 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 <details>
 <summary><b>Tout ce qu'il y a dans le jeu</b></summary>
 
-- **Niveaux :** ramasse les post-it pour faire monter l'équipe. Chacun peut porter 4 armes et 4 bonus passifs, parmi 15 armes et 10 bonus.
+- **Niveaux :** ramasse les post-it pour faire monter l'équipe. Chacun peut porter 4 armes et 4 bonus passifs, parmi les 15 armes de la carte et 10 bonus.
 - **Pouvoirs ultimes :** un par arme et par bonus passif, au dernier niveau.
 - **Boss :** cinq par carte, sauf dans les arènes, qui n'en ont qu'un. Chacun se bat autrement.
 - **Consignes claires :** un panneau dit quoi faire, une flèche montre où aller, et le sol se marque en rouge (danger), en vert (à l'abri) ou en bleu (ensemble). Plus la difficulté monte, moins il y a d'aides.
-- **Arènes :** pas de vagues. Choisis un style de combat (Tireur, Bagarreur, Piégeur, Soutien ou « Sur mesure »), puis affronte le boss.
+- **Arènes :** pas de vagues. Choisis un rôle (Tireur, Bagarreur, Piégeur ou Soutien), avec ses armes, ses bonus et son don, puis affronte le boss.
 - **Entraide :** reste à côté d'un collègue à terre pour le relever. Au bout d'une minute, il meurt.
 - **Vies :** chaque boss battu a une chance sur deux de donner une vie au groupe.
 - **Événements surprises :** panne de Wi-Fi, coupure de courant, inventaire surprise, livraison express, exercice incendie et pause café.
@@ -121,6 +130,7 @@ Le jeu est gratuit. Si tu l'aimes, tu peux m'offrir un café avec PayPal :
 <details>
 <summary><b>Toutes les versions</b></summary>
 
+- **0.32 :** quinze armes propres à chaque carte, 76 nouvelles en tout, et quatre rôles tout prêts dans les arènes. Dans la tournée de livraison, un joueur conduit vraiment le camion.
 - **0.31.1 :** jeu plus fluide, personnage qui ne court plus tout seul quand une touche se bloque, voiture de l'entrepôt redessinée et petits défauts d'image corrigés.
 - **0.31 :** on peut sauter avec Espace dans la salle des serveurs, par-dessus les câbles, les batteries et le laser du dernier boss.
 - **0.30.2 :** personnages redessinés (visages, coiffures, lunettes, vêtements), contour plus fin et canard bien assis au volant du camion.
@@ -187,15 +197,17 @@ bun run build:windows    # crée dist/OpenSpaceSurvivor.exe
 | Fichier | Rôle |
 | --- | --- |
 | `src/sim.js` | Règles du jeu : vagues, zombies, niveaux, boss |
-| `src/weapons.js` | Les 15 armes |
+| `src/weapons.js` | Les armes d'origine |
+| `src/armes/` | Les armes propres à chaque carte |
+| `src/arsenal.js` | Quelles armes sortent sur quelle carte |
 | `src/upgrades.js` | Noms, textes et niveaux des armes et des bonus |
 | `src/bosses.js` | Les boss de chaque carte |
 | `src/fights.js`, `src/fights-depot.js`, `src/fights-froid.js`, `src/fights-serveurs.js`, `src/fights-tour.js`, `src/fights-livraison.js`, `src/fights-caverne.js`, `src/fights-arene.js` | Leurs combats : open space, entrepôt, chambre froide, salle des serveurs, tour, tournée, caverne, arène |
-| `src/styles.js` | Les quatre styles de départ des arènes |
+| `src/styles.js` | Les quatre rôles des arènes |
 | `src/jobs.js` | Les six métiers |
 | `src/maps.js` | Les huit cartes |
 | `src/servers.js` | Règles de la salle des serveurs |
-| `src/tour.js`, `src/road.js` | Règles de la tour de bureaux et de la tournée de livraison |
+| `src/tour.js`, `src/road.js`, `src/drive.js` | Règles de la tour de bureaux et de la tournée de livraison |
 | `src/tips.js`, `src/guide.js` | Consignes des boss, et l'endroit où aller |
 | `src/cold.js` | Règles de la chambre froide |
 | `src/events.js` | Les six événements surprises |

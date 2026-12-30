@@ -117,7 +117,7 @@ export function ricochet(g, b) {
 
 // --- Ce qui reste en jeu -----------------------------------------------------
 // Sur la tournée, ce qui touche la route recule avec elle.
-export function drift(g, o, dt) { if (!g.road || onBed(o.x, o.y)) return; o.y += (g.road.v ?? 0) * dt; o.x -= (g.road.vx ?? 0) * dt; }
+export function drift(g, o, dt) { if (!g.road || onBed(o.x, o.y)) return; o.y += (g.road.v ?? 0) * dt; o.x -= (g.road.side ?? 0) * dt; }
 // Un objet posé. run(d, dt) est appelé à chaque image, done(d) à la fin. free : il ne suit pas la route.
 export function put(g, p, kind, o) {
   const d = { id: g.nextId++, kind, owner: p, x: p.x, y: p.y, a: 0, life: 5, tick: 0, ...o };

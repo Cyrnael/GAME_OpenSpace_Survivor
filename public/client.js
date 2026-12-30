@@ -37,6 +37,8 @@ import { HELD, DUTY } from '../src/fight-kit.js';
 import { ROUTE } from '../src/maps.js';
 import { DANGER, PART, PARTS, SPOTS, pushAt, withDeck } from '../src/road.js';
 import { bendOf } from './3d/road.js';
+import { WHEEL, KITS, LANDS } from '../src/drive.js';
+import { cockpit } from './cockpit.js';
 import { road2d, roadGround2d, bridge2d, barrier2d, blast2d, roadMarks, roadAlert, dazzle } from './road2d.js';
 import { WIRE, OUTAGE, PATCH, TOOLS } from '../src/servers.js';
 import { HOP, newHop, stepHop, footing } from '../src/hop.js';
@@ -576,23 +578,25 @@ addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && joine
 // --- Clavier (positions physiques : ZQSD en AZERTY, WASD en QWERTY) ----------
 const keys = new Set(), DIR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 let dir = { x: 0, y: 0 }, walk = dir, lastMove = '', movedAt = 0;
-const jumping = () => tower && joined && phase === 'play' && !picking && !paused && $('tale').hidden && $('dice').hidden && $('vote').hidden;
+const driving = () => map === ROUTE && snaps.at(-1)?.rd?.[6]?.[0] === me; // au volant du camion
+const jumping = () => (tower || map === ROUTE) && joined && phase === 'play' && !picking && !paused && $('tale').hidden && $('dice').hidden && $('vote').hidden;
 function steer() {
   let x = 0, y = 0;
   const fps = joined && phase === 'play' && MAPS[map].fps;
-  for (const k of keys) { if (k === 'Space') continue; if (!fps || flat || !DIR[k][0] || !k.startsWith('Arrow')) x += DIR[k][0]; y += DIR[k][1]; } // vue du personnage : ces flèches le font tourner
+  for (const k of keys) { if (!DIR[k]) continue; if (!fps || flat || !DIR[k][0] || !k.startsWith('Arrow')) x += DIR[k][0]; y += DIR[k][1]; } // vue du personnage : ces flèches le font tourner
   x = Math.sign(x); y = Math.sign(y);
   const l = Math.hypot(x, y) || 1;
   walk = { x: x / l, y: y / l }; if (fps) return void (lastMove = ''); // la visée envoie tout, voir fps.js
   if (joined && tower) walk = { x, y, j: keys.has('Space') }; // vue de côté : haut et bas ne ralentissent pas la course
+  if (joined && map === ROUTE) walk = { ...walk, j: keys.has('Space'), e: keys.has('KeyE') }; // Espace : turbo ; E : prendre ou lâcher le volant
   dir = walk;
-  const m = x + ',' + y + ',' + !!dir.j;
+  const m = x + ',' + y + ',' + !!dir.j + ',' + !!dir.e;
   if (joined && (m !== lastMove || performance.now() - movedAt > 400)) { lastMove = m; movedAt = performance.now(); send({ t: 'move', ...dir }); }
 }
 // Une touche dont le relâchement se perd (menu du clic droit, autre fenêtre, fenêtre du navigateur) ne doit jamais rester enfoncée.
 const letGo = () => { if (keys.size) { keys.clear(); steer(); } };
 addEventListener('keydown', e => { if (e.altKey || e.metaKey) return letGo(); if (DIR[e.code] && !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) { keys.add(e.code); steer(); e.preventDefault(); } });
-addEventListener('keydown', e => { if (e.code === 'Space' && jumping() && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) { keys.add('Space'); steer(); e.preventDefault(); } });
+addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'KeyE' && map === ROUTE) && jumping() && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) { keys.add(e.code); steer(); e.preventDefault(); } });
 addEventListener('keyup', e => { if (!e.code || e.key === 'Meta' || e.key === 'Alt') letGo(); else if (keys.delete(e.code)) steer(); });
 addEventListener('blur', letGo); document.addEventListener('visibilitychange', letGo); document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) letGo(); });
 addEventListener('focusin', e => { if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) letGo(); });
@@ -1287,12 +1291,13 @@ function wrap(x, y, r, held) { // film étirable autour d'un zombie
 }
 // Mots affichés pendant un combat : coup paré, joueur absent à la réunion, cri d'Effrédéric.
 const VIRUS_MARK = VIRUS_FIGHT.mark;
-const SHOUT = { ud: ['Des renforts !', 24, '#ff9a8a', 3.6], ub: ['Guichet fermé !', 25, '#ff9a8a', 3.6], uo: ['BON BADGE ! Frappez !', 26, '#6ff0a0', 2.9], un: ['Mauvais badge !', 24, '#ff7a6a', 2.9], up: ['PURÉE !', 32, '#ffe27a', 3.6], uk: ['Retour à l\'envoyeur !', 24, '#6ff0a0', 3.4], ur: ['Renvoyé !', 23, '#6ff0a0', 2.7], uf: ['REFUSÉ !', 28, '#ff7a6a', 3.6], us: ['COINCÉ ! Frappez !', 27, '#ffe14d', 3.8], uv: ['Il fonce !', 26, '#ffcf3a', 3.4], ux: ['TOUCHÉ ! Frappez !', 28, '#ffe14d', 3.8], ug: ['Largué !', 24, '#6ff0a0', 2.8], yp: ['Colis express !', 23, '#ffcf3a', 2.9], yr: ['RETOUR À L\'EXPÉDITEUR !', 26, '#6ff0a0', 3], yh: ['HERSES !', 29, '#ff8f80', 3.4], ye: ['ÉVITÉES !', 29, '#6ff0a0', 3.4], yj: ['ACCROCHÉ !', 29, '#ff8f80', 3.4], yx: ['CÂBLE CASSÉ !', 29, '#6ff0a0', 3.4], yq: ['Nouveau péage !', 26, '#ffcf3a', 3.4], yg: ['PÉAGE FORCÉ !', 30, '#6ff0a0', 3.6], ym: ['L\'appoint !', 23, '#ffd23f', 2.7], yz: ['IL PREND SON ÉLAN !', 27, '#ff8f80', 3.4], yu: ['Il repart ! Revenez !', 27, '#ffcf3a', 3.4], wk: ['TOC TOC !', 27, '#8fe0ff', 2.9], wc: ['CRAC !', 27, '#ff9a8a', 2], yk: ['', 26, '#ff8f80', 2.6], yf: ['', 24, '#6ff0a0', 2.6], yo: ['Aïe !', 25, '#ff9a8a', 2.9], yb: ['À bord !', 20, '#ffcf3a', 2.6], yw: ['BARRAGE DÉTRUIT !', 30, '#6ff0a0', 4.2], yc: ['COLLISION !', 32, '#ff7a6a', 4.2], yl: ['FLASHÉ !', 30, '#ffffff', 3.6], yv: ['Excès de vitesse !', 22, '#ff9a8a', 2.9], kx: ['TUUUUT !', 30, '#ffcf3a', 3.1], rk: ['Piraté !', 24, '#8dff4a', 2.9], rt: ['Attrapé !', 23, '#c9b4ff', 2.9], tx: ['Touché !', 24, '#ff7a6a', 2.7], tb: ['DOSSIER URGENT !', 25, '#ff8f80', 4], tk: ['Pointé !', 23, '#6ff0a0', 3], tm: ['Personne n\'a pointé !', 25, '#ff7a6a', 3], ts: ['Arrêt du temps !', 26, '#cfe0ff', 3.6], tg: ['Figé !', 23, '#a9c8ff', 2.7], th: ['Fauché !', 22, '#ff9a8a', 2.7], tr: ['On rembobine !', 26, '#ffcf6a', 3.6], tp: ['Hop !', 21, '#ffc98a', 2.7], ep: ['Protégé !', 21, '#ffc21f', 2.7], b: ['Bouclier !', 16, '#d9b3ff', 2.9], a: ['Absent !', 24, '#ff7a6a', 2], j: ['Un petit point rapide !', 24, '#ffffff', 2.9], k: ['Je suis à 80 %, voyez ça lundi !', 24, '#ffffff', 1.4],
+const SHOUT = { ud: ['Des renforts !', 24, '#ff9a8a', 3.6], ub: ['Guichet fermé !', 25, '#ff9a8a', 3.6], uo: ['BON BADGE ! Frappez !', 26, '#6ff0a0', 2.9], un: ['Mauvais badge !', 24, '#ff7a6a', 2.9], up: ['PURÉE !', 32, '#ffe27a', 3.6], uk: ['Retour à l\'envoyeur !', 24, '#6ff0a0', 3.4], ur: ['Renvoyé !', 23, '#6ff0a0', 2.7], uf: ['REFUSÉ !', 28, '#ff7a6a', 3.6], us: ['COINCÉ ! Frappez !', 27, '#ffe14d', 3.8], uv: ['Il fonce !', 26, '#ffcf3a', 3.4], ux: ['TOUCHÉ ! Frappez !', 28, '#ffe14d', 3.8], ug: ['Largué !', 24, '#6ff0a0', 2.8], yp: ['Colis express !', 23, '#ffcf3a', 2.9], yr: ['RETOUR À L\'EXPÉDITEUR !', 26, '#6ff0a0', 3], yh: ['HERSES !', 29, '#ff8f80', 3.4], ye: ['ÉVITÉES !', 29, '#6ff0a0', 3.4], yj: ['ACCROCHÉ !', 29, '#ff8f80', 3.4], yx: ['CÂBLE CASSÉ !', 29, '#6ff0a0', 3.4], yq: ['Nouveau péage !', 26, '#ffcf3a', 3.4], yg: ['PÉAGE FORCÉ !', 30, '#6ff0a0', 3.6], ym: ['L\'appoint !', 23, '#ffd23f', 2.7], yz: ['IL PREND SON ÉLAN !', 27, '#ff8f80', 3.4], yu: ['Il repart ! Revenez !', 27, '#ffcf3a', 3.4], wk: ['TOC TOC !', 27, '#8fe0ff', 2.9], wc: ['CRAC !', 27, '#ff9a8a', 2], yk: ['', 26, '#ff8f80', 2.6], yf: ['', 24, '#6ff0a0', 2.6], yt: ['ESQUIVÉ !', 30, '#6ff0a0', 3.6], dw: ['Au volant !', 22, '#ffcf3a', 2.9], dr: ['', 24, '#ff9a8a', 2.6], dc: ['', 26, '#ff7a6a', 2.4], dp: ['DOUBLÉ !', 30, '#6ff0a0', 3.4], da: ['Ça passe !', 27, '#6ff0a0', 3], dj: ['TREMPLIN !', 32, '#ffe14d', 3.4], dl: ['BOUM !', 30, '#ffcf3a', 2.6], dB: ['PERCUTÉ !', 28, '#ffe14d', 3.4], ds: ["De l'huile !", 24, '#ff9a8a', 2.6], dg: ['', 24, '#6ff0a0', 3], dv: ['', 28, '#ffffff', 3.4], yo: ['Aïe !', 25, '#ff9a8a', 2.9], yb: ['À bord !', 20, '#ffcf3a', 2.6], yw: ['BARRAGE DÉTRUIT !', 30, '#6ff0a0', 4.2], yc: ['COLLISION !', 32, '#ff7a6a', 4.2], yl: ['FLASHÉ !', 30, '#ffffff', 3.6], yv: ['Excès de vitesse !', 22, '#ff9a8a', 2.9], kx: ['TUUUUT !', 30, '#ffcf3a', 3.1], rk: ['Piraté !', 24, '#8dff4a', 2.9], rt: ['Attrapé !', 23, '#c9b4ff', 2.9], tx: ['Touché !', 24, '#ff7a6a', 2.7], tb: ['DOSSIER URGENT !', 25, '#ff8f80', 4], tk: ['Pointé !', 23, '#6ff0a0', 3], tm: ['Personne n\'a pointé !', 25, '#ff7a6a', 3], ts: ['Arrêt du temps !', 26, '#cfe0ff', 3.6], tg: ['Figé !', 23, '#a9c8ff', 2.7], th: ['Fauché !', 22, '#ff9a8a', 2.7], tr: ['On rembobine !', 26, '#ffcf6a', 3.6], tp: ['Hop !', 21, '#ffc98a', 2.7], ep: ['Protégé !', 21, '#ffc21f', 2.7], b: ['Bouclier !', 16, '#d9b3ff', 2.9], a: ['Absent !', 24, '#ff7a6a', 2], j: ['Un petit point rapide !', 24, '#ffffff', 2.9], k: ['Je suis à 80 %, voyez ça lundi !', 24, '#ffffff', 1.4],
   cn: ['Batterie à plat !', 20, '#ff9a8a', 2.7], cs: ['Collé !', 20, '#ffe14d', 2.7], cb: ['BIP ! Butin repéré', 21, '#8fe6ff', 3.6], cg: ['', 20, '#ffe14d', 2.7], ck: ['Sonde scannée !', 21, '#6ff0a0', 3], cl: ['Libéré !', 21, '#bff3ff', 2.7], gc: ['Griffes !', 22, '#ff9a8a', 2.7], gh: ['Assourdi !', 24, '#ff9a8a', 2.7], gm: ['Du miel !', 23, '#ffc52e', 3.4], gp: ['Choc partagé !', 23, '#8fd0ff', 3], gz: ['Il se rendort…', 25, '#cfe0ff', 3.6], ga: ['DRIIING !', 25, '#8fffc0', 3], gw: ['Bien reposé !', 25, '#ff9a8a', 3.6], cw: ['SONNÉ ! Frappez !', 27, '#ffe14d', 3.6],
   po: ['Votre commande !', 25, '#c6f135', 3.6], pg: ['Colis pris !', 20, '#6ff0a0', 2.7], pw: ['Mauvais colis !', 21, '#ff7a6a', 2.7], pl: ['Commande en retard !', 22, '#ff7a6a', 2.7], px: ['Scanné !', 23, '#6ff0a0', 3], pb: ['Votre badge !', 25, '#ffe14d', 2.9], ps: ['REPÉRÉ !', 27, '#ffe14d', 2.9], pc: ['Pas de badge !', 24, '#ff7a6a', 2.9], pe: ['Avalé !', 26, '#ff7a6a', 3.4], pr: ['Recraché !', 23, '#6ff0a0', 2.9],
   fu: ['Débranché !', 23, '#7fd0ff', 2.6], fo: ['Rebranché !', 23, '#ffb070', 2.6], vb: ['Mot de passe expiré !', 25, '#ffcf3a', 3.4], vg: ['Bon symbole !', 21, '#6ff0a0', 2.4], vw: ['Mot de passe incorrect !', 24, '#ff7a6a', 2.4], vc: ['MOT DE PASSE ACCEPTÉ !', 27, '#6ff0a0', 3.4], va: ['EN PANNE !', 27, '#ffb070', 3.4], vn: ['Plus de courant !', 25, '#9fc4ff', 3.4], vs: ['Derrière toi !', 23, '#9fc4ff', 2.9], vf: ['ÉBLOUI !', 27, '#ffe14d', 3.2], vd: ['DISQUE DÉTRUIT !', 27, '#6ff0a0', 3.4], qe: ['PÉRIMÉ !', 25, '#ff7a6a', 3.6], qs: ['Recollée !', 23, '#6ff0a0', 3], ho: ['Validé !', 21, '#6ff0a0', 2.7], hn: ['Saisie refusée !', 25, '#ff7a6a', 2.7], hu: ['Heures manquantes !', 21, '#ff7a6a', 2.7], ha: ['SEMAINE INCOMPLÈTE !', 27, '#ff7a6a', 2.9] };
-const LASTS = { ud: 1.2, ub: 1.4, uo: 1.6, un: 1.2, up: 1.4, uk: 1.2, ur: 0.8, uf: 1.2, us: 1.7, uv: 1.3, ux: 1.7, ug: 1, uh: 0.9, uc: 0.9, yp: 1.2, yr: 1.2, yh: 1.4, ye: 1.8, yj: 1.6, yx: 1.8, yq: 1.6, yg: 1.8, ym: 1, yz: 1.6, yu: 1.6, wb: 0.9, wf: 0.9, wc: 1.4, wr: 0.7, wd: 0.8, wk: 1.3, yk: 1.8, yf: 1.3, yo: 1.2, yb: 0.8, yw: 1.8, yc: 1.8, yl: 1.4, yv: 1.4, kx: 0.6, rk: 1.2, rt: 0.9, tx: 1.1, tb: 1.5, tk: 1.3, tm: 1.8, gc: 0.8, gh: 1.4, gm: 1.4, gp: 1.4, gz: 2, ga: 1.2, gw: 2, ts: 2, tg: 1.4, th: 1.1, tr: 2, tp: 0.8, cn: 1.6, cs: 0.9, cb: 1.8, cg: 1.4, ck: 1.2, cl: 1.1, cw: 1.8, ep: 1.2, po: 1.6, pg: 1, pw: 1.1, pl: 1.6, px: 1.2, pb: 1.4, ps: 1.2, pc: 1.6, pe: 1.3, pr: 1.2, fu: 1.3, fo: 1.3, vb: 1.6, vg: 1, vw: 1.6, vc: 1.9, va: 1.8, vn: 1.6, vs: 1, vf: 1.6, vd: 1.9, qe: 1.4, qs: 1.2 }, LOOT = ['Un donut !', 'Des post-it !', 'Batteries pleines !']; // durée d'affichage, et contenu des bonus du portique
-const shout = f => f[0] === 'yk' ? SHOUT.yk.with(0, `${PARTS[f[3]]} ${f[3] === PART.engine ? 'en panne' : 'cassé'} !`) : f[0] === 'yf' ? SHOUT.yf.with(0, f[3] === PART.engine ? 'Le camion repart !' : 'Réparé !') : f[0] === 'cg' ? SHOUT.cg.with(0, LOOT[f[3]]) : SHOUT[f[0]];
+const LASTS = { ud: 1.2, ub: 1.4, uo: 1.6, un: 1.2, up: 1.4, uk: 1.2, ur: 0.8, uf: 1.2, us: 1.7, uv: 1.3, ux: 1.7, ug: 1, uh: 0.9, uc: 0.9, yt: 1.8, dw: 1.2, dr: 0.9, dc: 1, dp: 1.4, da: 1.1, dj: 1.1, dl: 1, dB: 1.3, ds: 1.2, dg: 1.5, dv: 2.2, dh: 0.9, dt: 0.16, yp: 1.2, yr: 1.2, yh: 1.4, ye: 1.8, yj: 1.6, yx: 1.8, yq: 1.6, yg: 1.8, ym: 1, yz: 1.6, yu: 1.6, wb: 0.9, wf: 0.9, wc: 1.4, wr: 0.7, wd: 0.8, wk: 1.3, yk: 1.8, yf: 1.3, yo: 1.2, yb: 0.8, yw: 1.8, yc: 1.8, yl: 1.4, yv: 1.4, kx: 0.6, rk: 1.2, rt: 0.9, tx: 1.1, tb: 1.5, tk: 1.3, tm: 1.8, gc: 0.8, gh: 1.4, gm: 1.4, gp: 1.4, gz: 2, ga: 1.2, gw: 2, ts: 2, tg: 1.4, th: 1.1, tr: 2, tp: 0.8, cn: 1.6, cs: 0.9, cb: 1.8, cg: 1.4, ck: 1.2, cl: 1.1, cw: 1.8, ep: 1.2, po: 1.6, pg: 1, pw: 1.1, pl: 1.6, px: 1.2, pb: 1.4, ps: 1.2, pc: 1.6, pe: 1.3, pr: 1.2, fu: 1.3, fo: 1.3, vb: 1.6, vg: 1, vw: 1.6, vc: 1.9, va: 1.8, vn: 1.6, vs: 1, vf: 1.6, vd: 1.9, qe: 1.4, qs: 1.2 }, LOOT = ['Un donut !', 'Des post-it !', 'Batteries pleines !']; // durée d'affichage, et contenu des bonus du portique
+const WRECKED = { 1: '', 2: 'BOUM !', 3: 'CRAC !', 4: 'COLLISION !' }, GIFTS = { 7: 'Turbo !', 8: 'Camion réparé !' };
+const shout = f => f[0] === 'dr' ? SHOUT.dr.with(0, 'Ça frotte !') : f[0] === 'dc' ? SHOUT.dc.with(0, WRECKED[f[3]] ?? '') : f[0] === 'dv' ? SHOUT.dv.with(0, LANDS[f[3]].name) : f[0] === 'dg' ? SHOUT.dg.with(0, GIFTS[f[3]] ?? `${KITS[f[4]][0]} !`) : f[0] === 'yk' ? SHOUT.yk.with(0, `${PARTS[f[3]]} ${f[3] === PART.engine ? 'en panne' : 'cassé'} !`) : f[0] === 'yf' ? SHOUT.yf.with(0, f[3] === PART.engine ? 'Le camion repart !' : 'Réparé !') : f[0] === 'cg' ? SHOUT.cg.with(0, LOOT[f[3]]) : SHOUT[f[0]];
 function effects(dt) {
   fx = fx.filter(q => (q.life -= dt) > 0);
   for (const { f, life } of fx) {
@@ -1308,6 +1313,8 @@ function effects(dt) {
     if (f[0] === 't') { g.font = '800 20px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = '#ffcf3a'; const y = f[2] - 34 - (0.3 - life) * 40; g.strokeText('×3', f[1], y); g.fillText('×3', f[1], y); }
     if (f[0] === 'm') { g.font = '700 13px "Segoe UI",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#20262b'; g.fillStyle = '#fff'; const y = f[2] - 34 - (0.3 - life) * 40; g.strokeText('Illisible', f[1], y); g.fillText('Illisible', f[1], y); }
     if (SHOUT[f[0]]) { const [t, size, c, up] = shout(f); g.font = `800 ${size}px "Segoe UI",system-ui,sans-serif`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#20262b'; g.fillStyle = c; g.strokeText(t, f[1], f[2] - up * 38); g.fillText(t, f[1], f[2] - up * 38); }
+    if (f[0] === 'dt') { g.strokeStyle = '#fff6c0'; g.lineWidth = 5; g.beginPath(); g.moveTo(1308, 350); g.lineTo(f[1], f[2]); g.stroke(); }
+    if (f[0] === 'dh') { const t = 0.9 - life, way = f[1] < 1010 ? -1 : f[1] > 1390 ? 1 : (f[1] - 1200) / 260; g.save(); g.translate(f[1] + way * t * 420, f[2] + t * 420); g.rotate(t * 11); const k = 1 + Math.sin(Math.min(1, t * 1.2) * Math.PI) * 0.8; g.scale(k, k); disc(g, 0, 0, 16, '#93b86b'); box(g, -10, 10, 20, 18, 5, '#3f78d0'); disc(g, -5, -3, 3, '#ffe95c'); disc(g, 5, -3, 3, '#ffe95c'); g.restore(); }
     if (f[0] === 'kx') blast2d(g, f[1], f[2], f[3] / 100, life / 0.6);
     if (f[0] === 'q') { g.fillStyle = '#b9ffd5'; g.fillRect(f[1] - f[3], f[2] - f[3], f[3] * 2, f[3] * 2); }
   }
@@ -1333,7 +1340,9 @@ function twinkle(gems, to, q, now, arrow) {
 }
 // Avancée du feu entre deux messages de l'hôte.
 // La route entre deux messages : chemin parcouru (il repart de zéro après un million) et horloge du danger.
-const roadNow = (a, b, k) => !a || !b ? b : [a[0] + ((b[0] - a[0] + 15e5) % 1e6 - 5e5) * k, b[1], b[2], b[3], b[4] && a[4] && a[4][0] === b[4][0] ? [b[4][0], a[4][1] + (b[4][1] - a[4][1]) * k, b[4][2], b[4][3]] : b[4]];
+const dash = (rd, W, H, now, q, to, b) => cockpit(g, { rd, me, mine: mine?.alive && mine, name: id => roster.get(id)?.name ?? 'Un collègue', W, H, now, q, to, solo: mode === 'solo', boss: b.boss });
+const roadNow = (a, b, k) => !a || !b ? b : [a[0] + ((b[0] - a[0] + 15e5) % 1e6 - 5e5) * k, b[1], b[2], b[3], b[4] && a[4] && a[4][0] === b[4][0] ? [b[4][0], a[4][1] + (b[4][1] - a[4][1]) * k, ...b[4].slice(2)] : b[4], b[5], driveNow(a[6], b[6], k), b[7].map(o => { const p = a[7].find(q => q[0] === o[0]); return p ? o.with(3, p[3] + (o[3] - p[3]) * k) : o; }), b[8] && a[8] ? b[8].with(0, a[8][0] + (b[8][0] - a[8][0]) * k) : b[8]];
+const driveNow = (a, b, k) => b.map((v, i) => i === 1 || i === 2 || i === 3 || i === 5 ? a[i] + (v - a[i]) * k : v);
 const beltNow = (a, b, k) => a && b ? [a[0] + (b[0] - a[0]) * k, b[1]] : b;
 const rideNow = (a, b, k) => a && b && a[4] === b[4] ? b.with(2, a[2] + (b[2] - a[2]) * k) : b;
 const fireNow = (a, b, k) => (a?.[0] === b[0] ? a[7] + (b[7] - a[7]) * k : b[7]);
@@ -1469,7 +1478,7 @@ function frame(now) {
   if (fps) { steer(); dir = aim.tick(now, real, walk, centre); $('lock').hidden = flat || aim.locked() || $('panel').hidden === false || !$('tale').hidden || picking || paused || !$('pause').hidden; } else if (aim.locked()) aim.release();
   // Son propre personnage bouge tout de suite, puis se recale sur l'hôte.
   if (mine?.alive && phase !== 'over' && !picking && !paused && $('tale').hidden) {
-    if (tower) stride(real); else {
+    if (tower) stride(real); else if (driving()) { mine.x = mine.sx; mine.y = mine.sy; } else {
     const last = snaps.at(-1), free = isUltimate({ up: snaps.at(-1)?.P.get(me)?.[9] ?? [] }, 'shoes'), lorry = last?.gag?.[0] === GAG.lorry && last.gag[4] ? [lorryBox(last.gag[1], last.gag[2])] : []; // baskets au maximum : on traverse le mobilier
     const solid = [...free ? through(solids(map, last?.fr)) : solids(map, last?.fr), ...lorry], [off, belt] = last?.bt ?? [0, 0], since = clamp((now - lag - mine.seen) / 1000, 0, 0.15), boxes = belt ? crates(off + belt * since) : []; solid.disc = MAPS[map].obstacles.disc; solid.hull = MAPS[map].obstacles.hull; if (last?.rd?.[5]) { const deck = withDeck(MAPS[map].obstacles, last.rd[5]); solid.push(...deck.slice(MAPS[map].obstacles.length)); solid.hull = deck.hull; } // la remorque du dernier boss
     const bend = last?.rd?.[4], shove = bend?.[0] === DANGER.bend ? pushAt(bend[2], bend[1] / 100 + since) : 0; // virage : tout le monde est poussé
@@ -1502,10 +1511,11 @@ function frame(now) {
   shake = Math.max(0, shake - dt * 3); const sway = [Math.sin(now / 28) * shake * shake * 4, Math.cos(now / 35) * shake * shake * 3];
   if (!flat) return frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt, fps, seen });
   const tw = tower ? towerNow(a, b, k) ?? [0, [], [], [[], []], [1400, 100, 0, 0, 0, 0], 0, 0, 0, [], 0] : null;
-  const zoom = tw ? Math.min(W / VIEW.w, H / VIEW.h) : Math.max(0.6, Math.min(1.5, Math.max(W / 1350, H / 800)));
+  const helm = driving() && mine?.alive ? { x: 1200, y: 130, h: 2060 } : null; // au volant, on voit loin devant
+  const zoom = helm ? H / helm.h : tw ? Math.min(W / VIEW.w, H / VIEW.h) : Math.max(0.6, Math.min(1.5, Math.max(W / 1350, H / 800)));
   const vw = W / zoom, vh = H / zoom;
   const cam = (v, half, size) => size < half * 2 ? size / 2 : clamp(v, half - 30, size - half + 30);
-  const ox = vw / 2 - (tw ? VIEW.x : cam(eye.x, vw / 2, WORLD.w)) + sway[0], oy = vh / 2 - (tw ? VIEW.y : cam(eye.y, vh / 2, WORLD.h)) + sway[1];
+  const ox = vw / 2 - (helm ? helm.x : tw ? VIEW.x : cam(eye.x, vw / 2, WORLD.w)) + sway[0], oy = vh / 2 - (helm ? helm.y : tw ? VIEW.y : cam(eye.y, vh / 2, WORLD.h)) + sway[1];
   // De côté, les personnages ont les pieds sur le plancher et sont un peu plus grands.
   const stack = []; // pseudos déjà écrits, pour les empiler
   const tall = (x, y, r, draw) => { if (!tw) return draw(); const k = r > 30 ? 1.1 : 1.5; g.save(); g.translate(x, y + FOOT); g.scale(k, k); g.translate(-x, -(y + r)); draw(); g.restore(); };
@@ -1704,7 +1714,7 @@ zone2d(g, q[1], q[2], q[3], f, now);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; g.globalAlpha = p.life * 2; disc(g, p.x, p.y, p.r, '#6fa04c'); }
   g.globalAlpha = 1;
   if (tw) { g.setTransform(dpr, 0, 0, dpr, 0, 0); trip2d(g, tw, W, H); }
-  if (rd) { bridge2d(g, rd[4]); roadMarks(g, { rd, me: mine?.alive && mine, now, q: 1, to: (x, y, h) => [x, y - h * 18] }); if (!b.boss && mine?.alive) { const s = guideNow(b, { id: me, x: mine.x, y: mine.y }); if (s) lead(g, s, mine, (x, y, h) => [x, y - h * 18], 1, now, WORLD.w, WORLD.h); } g.setTransform(dpr, 0, 0, dpr, 0, 0); blinded(b, now, W, H); }
+  if (rd) { bridge2d(g, rd[4], rd[6][1]); roadMarks(g, { rd, me: mine?.alive && mine, now, q: 1, to: (x, y, h) => [x, y - h * 18] }); if (!b.boss && mine?.alive) { const s = guideNow(b, { id: me, x: mine.x, y: mine.y }); if (s) lead(g, s, mine, (x, y, h) => [x, y - h * 18], 1, now, WORLD.w, WORLD.h); } g.setTransform(dpr, 0, 0, dpr, 0, 0); dash(rd, W, H, now, clamp(H / 900, 0.75, 1.3), (x, y, h) => [(x + ox) * zoom, (y + oy - h * 18) * zoom], b); blinded(b, now, W, H); }
   if (b.boss) { g.setTransform(dpr, 0, 0, dpr, 0, 0); serverHud2d(g, W, H, b.ft, b.boss, $('boss').getBoundingClientRect().bottom + 14, clamp(H / 900, 0.7, 1.3), now); }
 }
 function nearestPlayer(ps, x, y) { let bd = Infinity, bx = x; for (const p of ps) { const d = (p[1] - x) ** 2 + (p[2] - y) ** 2; if (p[4] && d < bd) { bd = d; bx = p[1]; } } return bx; }
@@ -1805,7 +1815,7 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt, fps, seen }) {
   if ((b.boss || b.rd) && mine?.alive) { const s = guideNow(b, { id: me, x: mine.x, y: mine.y }); if (s) lead(g, s, mine, to, q, now, W, H); }
   if (b.tw) { const tw = towerNow(a, b, k), [x, y] = to(1200, tw[4][0] - FOOT, 3.75); liftTag(g, x, y, q, tw, now); trip2d(g, tw, W, H); }
   duties({ g, ft: b.ft, me, now, q, players: team.filter(o => o.p[4]).map(({ p, x, y }) => ({ id: p[0], x, y })), to, arrow });
-  if (b.rd) blinded(b, now, W, H);
+  if (b.rd) { dash(roadNow(a?.rd, b.rd, k), W, H, now, clamp(H / 900, 0.75, 1.3), to, b); blinded(b, now, W, H); }
   freeze(now, size);
 }
 function freeze(now, size) {

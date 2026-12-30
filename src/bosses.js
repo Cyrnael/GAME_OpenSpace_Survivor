@@ -97,7 +97,7 @@ export const BOSSES = [
   { name: 'La DÉPANNEUSE', title: 'Enlèvement immédiat', line: 'Vous êtes mal garés… à 90 km/h !', last: 'Moi aussi… je suis en panne…',
     r: 44, speed: 0, hp: 1650, dmg: 16, color: '#ffc02e', shot: 29, attacks: [['fan', 1.9], ['hook', 2.4], ['ring', 2.2], ['zones', 2.6], ['hook', 2.4]] },
   { name: 'Le PÉAGE', title: 'Voie sans issue', line: 'Ça fera un bras… et une jambe !', last: 'Bonne… route…',
-    r: 50, speed: 0, hp: 2700, dmg: 16, color: '#b58bff', shot: 30, attacks: [['fan', 2.2], ['zones', 2.8], ['ring', 2.6], ['fan', 2]] },
+    r: 50, speed: 0, hp: 2700, dmg: 13, color: '#b58bff', shot: 30, attacks: [['fan', 2.4], ['ring', 2.8], ['zones', 3], ['fan', 2.2]] },
   { name: 'Le CONVOI EXCEPTIONNEL', title: 'Largeur : trois voies', line: 'Serrez à droite… Serrez les dents !', last: 'Arrivée… à destination…',
     r: 50, speed: 0, hp: 3700, dmg: 18, color: '#ff4a3a', shot: 31, attacks: [['fan', 2], ['zones', 2.6], ['ring', 2.4], ['fan', 1.9]] },
 ];

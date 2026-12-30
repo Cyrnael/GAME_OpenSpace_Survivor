@@ -1,9 +1,10 @@
 // La tournée de livraison : toute l'équipe est sur le plateau d'un camion qui roule vers le haut de la carte. C'est la route qui défile.
-// On défend quatre parties du camion, on les répare, et on évite les ponts, les virages et les barrages. Le reste du jeu ne connaît que les fonctions exportées ici.
+// Un joueur conduit (drive.js), les autres défendent quatre parties du camion et les réparent. Ponts, virages et barrages se jouent au volant et depuis le plateau. Le reste du jeu ne connaît que les fonctions exportées ici.
 import { PLAYER, WORLD, ZOMBIES, TEMP, BARRIER, moveCircle, clamp } from './shared.js';
 import { ROUTE, BED, TRUCK } from './maps.js';
 import { JOBS } from './jobs.js';
 import { hold, HELD } from './fight-kit.js';
+import { openDrive, stepDrive, driveView, LANES, KIT } from './drive.js';
 
 const T = TRUCK, R = Math.round, right = BED.x + BED.w, bottom = BED.y + BED.h, mid = BED.x + BED.w / 2;
 export const SCROLL = 620; // vitesse de la route, en points du jeu par seconde
@@ -25,20 +26,19 @@ export function withDeck(list, side) {
 }
 export const DANGER = { bridge: 1, bend: 2, block: 3 };
 export const RISK = {
-  first: 14, rest: [9, 7], lanes: 3,
-  bridge: { warn: 3.6, hurt: 0.25, held: 0.9, zombie: 0.75, stun: 1.6 },
+  first: 12, rest: [13, 9],
+  bridge: { warn: 4.6, hurt: 0.22, held: 0.9, engine: 0.14, wide: 125, zombie: 0.7 },
   bend: { warn: 3, last: 3.6, push: 132, hurt: 0.2, held: 1.1, zombie: 0.35 },
-  block: { warn: 10, from: 130, to: 300, engine: 0.5, hurt: 0.1, held: 0.7, gang: n => 3 + n, slow: 0.45 },
+  block: { warn: 9.5, from: 60, to: 296, pass: 372, engine: 0.45, ram: 0.35, hurt: 0.1, held: 0.7, gang: n => 3 + n },
 };
 const JUMPERS = [1, TEMP], CLIMB = 0.4, JUMP = 1.2; // Stagiaires et Intérimaires sautent à bord ; les autres montent là où c'est cassé
 const HALT = { every: 2.6 }; // camion arrêté : un renfort toutes les tant de secondes
 const OUT = [TRUCK]; // pour ceux qui courent sur la route, le camion entier est un mur
 
-export const openRoad = map => map === ROUTE ? { off: 0, speed: 1, stop: false, parts: SPOTS.map(() => ({ hp: 1, open: false })), danger: null, next: RISK.first, bag: [], halt: 0, drag: 0, dock: 0 } : null;
+export const openRoad = map => map === ROUTE ? { ...openDrive(), off: 0, speed: 1, stop: false, parts: SPOTS.map(() => ({ hp: 1, open: false })), danger: null, next: RISK.first, bag: [], halt: 0, drag: 0, dock: 0 } : null;
 export const onBed = (x, y) => x > BED.x && x < right && y > BED.y && y < bottom;
 const inside = (o, m = 24) => ({ x: clamp(o.x, BED.x + m, right - m), y: clamp(o.y, BED.y + m, bottom - m) });
-export const laneX = c => BED.x + BED.w * (c + 0.5) / RISK.lanes;
-const laneOf = x => clamp(((x - BED.x) / BED.w * RISK.lanes) | 0, 0, RISK.lanes - 1);
+export const laneX = (c, x) => mid + LANES[c] - x; // voie de la route, vue du camion
 // Où se trouve le pont (d'après le temps écoulé), et le barrage qui se rapproche.
 export const bridgeY = t => BED.y + t * SCROLL;
 export const blockY = t => RISK.block.from + (RISK.block.to - RISK.block.from) * clamp(t / RISK.block.warn, 0, 1);
@@ -56,7 +56,7 @@ export function roadEdge(g) {
 
 const dentsOf = (g, z) => ZOMBIES[z.type].dmg * (1 + 0.05 * (g.wave - 1)) * g.rules.harm;
 export function damage(g, i, part) {
-  const q = g.road.parts[i]; if (q.hp <= 0) return; q.hp = Math.max(0, q.hp - part); if (q.hp > 0) return;
+  const q = g.road.parts[i]; if (q.hp <= 0) return; if (i !== PART.engine) part /= 1 + 0.45 * g.road.ups[KIT.armour]; q.hp = Math.max(0, q.hp - part); if (q.hp > 0) return;
   if (i === PART.engine) g.road.stop = true; else q.open = true;
   g.fx.push(['yk', i]);
 }
@@ -89,8 +89,7 @@ export function board(g, z, r) { const at = inside(z, r + 3); z.out = false; z.h
 
 export function stepRoad(g, alive, dt) {
   const s = g.road; if (!s) return;
-  const want = s.stop ? 0 : s.danger?.kind === DANGER.block ? 1 - RISK.block.slow * clamp(s.danger.t / 3, 0, 1) : 1 - s.drag;
-  s.speed += clamp(want - s.speed, -dt * 0.9, dt * 0.6); s.off = (s.off + s.speed * SCROLL * dt) % 1e6;
+  stepDrive(g, s, alive, dt); s.off = (s.off + s.speed * SCROLL * dt) % 1e6;
   for (const z of g.zombies) if (z.out && z.stun > g.time && !ZOMBIES[z.type].boss) { moveOut(z, 0, SCROLL * 0.2 * s.speed * dt, ZOMBIES[z.type].r); z.cling = 0; } // immobilisé sur la route : il prend du retard
   for (const o of [...g.gems, ...g.donuts]) if (!onBed(o.x, o.y) && !(s.dock && (o.x - mid) * s.dock < BED.w / 2 + DECK.w && Math.abs(o.y - DECK.y - DECK.h / 2) < DECK.h / 2)) Object.assign(o, inside(o, 30)); // ce qui tombe sur la route rebondit jusqu'au bord du plateau
   repair(g, s, alive, dt);
@@ -101,7 +100,7 @@ export function stepRoad(g, alive, dt) {
 function repair(g, s, alive, dt) {
   for (const [i, q] of s.parts.entries()) {
     q.fix = false; if (q.hp >= 1) continue; let n = 0, k = 0;
-    for (const p of alive) if (p.alive && Math.hypot(p.x - SPOTS[i].x, p.y - SPOTS[i].y) < REPAIR.r) k += (n++ ? REPAIR.more : 1) * (JOBS[p.job].key === 'sav' ? REPAIR.sav : 1);
+    for (const p of alive) if (p.alive && p.id !== s.driver && Math.hypot(p.x - SPOTS[i].x, p.y - SPOTS[i].y) < REPAIR.r) k += (n++ ? REPAIR.more : 1) * (JOBS[p.job].key === 'sav' ? REPAIR.sav : 1);
     if (!n) continue; q.fix = true; q.hp = Math.min(1, q.hp + k * dt / REPAIR.fix(g.team));
     if (q.open && q.hp >= REPAIR.shut) { q.open = false; g.fx.push(['yf', i]); }
     if (i === PART.engine && s.stop && q.hp >= REPAIR.start) { s.stop = false; g.fx.push(['yf', i]); }
@@ -111,29 +110,31 @@ function repair(g, s, alive, dt) {
 function dangers(g, s, alive, dt) {
   const d = s.danger;
   if (!d) {
-    if (g.boss || g.bossDue >= 0 || s.stop || s.speed < 0.9 || (s.next -= dt) > 0) return;
+    if (g.boss || g.bossDue >= 0 || s.stop || s.fork || s.due > 0 && s.things.length || s.speed < 0.5 || (s.next -= dt) > 0) return;
     if (!s.bag.length) s.bag = Object.values(DANGER).map(k => [g.random(), k]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
     return openDanger(g, s.bag.pop());
   }
-  const was = d.t; d.t += dt; if (g.event === null) g.eventIn = Math.max(g.eventIn, 3); // une seule consigne à la fois
+  const was = d.t; d.t += d.kind === DANGER.bend ? dt : dt * (d.kind === DANGER.block ? Math.max(0.3, s.speed) : s.speed); if (g.event === null) g.eventIn = Math.max(g.eventIn, 3); // une seule consigne à la fois
   if (STEPS[d.kind](g, s, d, alive, dt, was)) { s.danger = null; s.next = RISK.rest[0] + g.random() * RISK.rest[1]; }
 }
 const frail = n => n === 1 ? 0.4 : n === 2 ? 0.7 : 1; // barrage moins solide pour une petite équipe
 export function openDanger(g, kind) {
   const s = g.road, d = s.danger = { kind, t: 0, arg: 0, hit: new Set() };
-  if (kind === DANGER.bridge) { d.t = -RISK.bridge.warn; d.arg = (g.random() * RISK.lanes) | 0; }
+  if (kind === DANGER.bridge) { d.t = -RISK.bridge.warn; d.arg = (g.random() * 3) | 0; }
   if (kind === DANGER.bend) { d.t = -RISK.bend.warn; d.arg = g.random() < 0.5 ? -1 : 1; } // sens dans lequel on est poussé
-  if (kind === DANGER.block) { const z = g.add(BARRIER, { x: mid, y: blockY(0) }); if (!z) { s.danger = null; return; } z.out = true; z.x = mid; z.y = blockY(0); z.hp = z.max *= frail(g.team); d.z = z; }
+  if (kind === DANGER.block) { d.x = clamp(R(s.x), -300, 300); const z = g.add(BARRIER, { x: mid, y: blockY(0) }); if (!z) { s.danger = null; return; } z.out = true; z.x = mid + d.x - s.x; z.y = blockY(0); z.hp = z.max *= frail(g.team); d.z = z; }
 }
 const stun = (g, p, part, time) => { if (p.safe > g.time) return; g.lose(p, Math.max(0, Math.min(p.maxHp * part, p.hp - 1))); hold(g, p, time, HELD.stun); g.fx.push(['yo', R(p.x), R(p.y)]); }; // un choc ne tue jamais
 const bump = (g, z, part) => { z.hp -= z.max * part; if (z.hp <= 0) g.fall(z); };
+export const underArch = (s, c) => Math.abs(s.x - LANES[c]) < RISK.bridge.wide;
 const STEPS = {
-  // Le pont balaie le plateau de l'avant vers l'arrière, sauf dans un des trois couloirs.
+  // Le pont a trois arches, une seule assez haute. Bien pris, il racle les zombies accrochés ; sinon, tout le monde se cogne.
   [DANGER.bridge](g, s, d, alive, dt, was) {
-    const from = bridgeY(was), to = bridgeY(d.t); if (to > bottom + 500) return true; if (d.t < 0) return false;
-    const under = o => o.y > from && o.y <= to && laneOf(o.x) !== d.arg;
-    for (const p of alive) if (p.alive && under(p)) stun(g, p, RISK.bridge.hurt, RISK.bridge.held);
-    for (const z of g.zombies) if (!z.out && z.hp > 0 && !ZOMBIES[z.type].boss && under(z)) { z.stun = g.time + RISK.bridge.stun; bump(g, z, RISK.bridge.zombie); }
+    const from = bridgeY(was), to = bridgeY(d.t); if (to > bottom + 500) return true;
+    if (from < T.y && to >= T.y) { d.bad = !underArch(s, d.arg) && !(s.air > 0); if (d.bad) { damage(g, PART.engine, RISK.bridge.engine); s.speed *= 0.5; g.fx.push(['yc', mid, T.y]); } else g.fx.push(['da', mid, T.y + 60]); }
+    const under = o => o.y > from && o.y <= to;
+    if (d.bad) { for (const p of alive) if (p.alive && under(p)) stun(g, p, RISK.bridge.hurt, RISK.bridge.held); }
+    for (const z of g.zombies) if (z.hp > 0 && !ZOMBIES[z.type].boss && z.type !== BARRIER && under(z) && (d.bad ? !z.out : z.out && Math.abs(z.x - mid) < T.w / 2 + 130)) { z.stun = g.time + 1.6; bump(g, z, RISK.bridge.zombie); }
     return false;
   },
   // Le virage pousse tout le monde vers l'extérieur. Là où la ridelle est cassée, on tombe, et on se rattrape à l'arrière.
@@ -152,11 +153,13 @@ const STEPS = {
     }
     return false;
   },
-  // Le barrage : à détruire avant le choc.
+  // Le barrage roule devant nous : on le détruit, on le double, ou on l'enfonce avec le pare-buffle et le turbo.
   [DANGER.block](g, s, d, alive) {
     const q = RISK.block, z = d.z; if (z.hp <= 0 || !g.zombies.includes(z)) { g.fx.push(['yw', R(z.x), R(z.y)]); return true; }
-    z.x = mid; z.y = blockY(d.t); if (d.t < q.warn) return false;
-    z.hp = 0; g.fx.push(['yc', R(z.x), R(z.y)]); g.rings.push([R(z.x), R(z.y), 240, 2]); damage(g, PART.engine, q.engine);
+    z.x = mid + d.x - s.x; z.y = blockY(d.t); if (d.t < q.warn) return false;
+    if (Math.abs(d.x - s.x) > q.pass || s.air > 0) { z.hp = 0; g.fx.push(['dp', R(clamp(z.x, 700, 1700)), 420]); s.gauge = Math.min(1, s.gauge + 0.2); return true; }
+    if (s.boost && s.ups[KIT.bumper]) { z.hp = 0; g.fx.push(['yw', R(z.x), R(z.y)]); g.rings.push([R(z.x), R(z.y), 240, 2]); damage(g, PART.engine, 0.12); return true; }
+    s.speed *= 0.3; z.hp = 0; g.fx.push(['yc', R(z.x), R(z.y)]); g.rings.push([R(z.x), R(z.y), 240, 2]); damage(g, PART.engine, q.engine);
     for (const p of alive) if (p.alive) stun(g, p, q.hurt, q.held);
     for (let i = 0, n = q.gang(g.team); i < n; i++) { const o = g.add(i % 3 ? TEMP : 0, { x: BED.x + 40 + (i + 0.5) / n * (BED.w - 80), y: BED.y + 24 }); if (o) { o.out = false; o.cool = 0.8; } }
     return true;
@@ -167,13 +170,12 @@ const STEPS = {
 // [chemin parcouru, allure en %, 1 si arrêté, [vie en %, 1 si ouvert, 1 si on répare] de chaque partie, danger : [nature, centièmes de seconde, couloir ou sens, vie du barrage en %] ou 0]
 export const roadView = g => {
   const s = g.road; if (!s) return undefined; const d = s.danger;
-  return [R(s.off), R(s.speed * 100), s.stop ? 1 : 0, s.parts.map(q => [Math.ceil(q.hp * 100), q.open ? 1 : 0, q.fix ? 1 : 0]), d ? [d.kind, R(d.t * 100), d.arg, d.z ? Math.ceil(Math.max(0, d.z.hp / d.z.max) * 100) : 0] : 0, s.dock];
+  return [R(s.off), R(s.speed * 100), s.stop ? 1 : 0, s.parts.map(q => [Math.ceil(q.hp * 100), q.open ? 1 : 0, q.fix ? 1 : 0]), d ? [d.kind, R(d.t * 100), d.arg, d.z ? Math.ceil(Math.max(0, d.z.hp / d.z.max) * 100) : 0, d.x ?? 0] : 0, s.dock, ...driveView(s)];
 };
 
 // Où aller, d'après ce que l'hôte envoie : sert aux flèches et aux joueurs simulés. Même forme que guide.js.
 export function roadGuide(rd, at) {
   if (!rd) return null; const [, , , , d] = rd;
-  if (d && d[0] === DANGER.bridge && d[1] < 160) { const y = bridgeY(d[1] / 100); if (y > at.y) return null; const x = laneX(d[2]); return Math.abs(at.x - x) < BED.w / 6 - 14 ? { ok: true } : { x, y: at.y, look: 'danger' }; }
   if (d && d[0] === DANGER.bend && d[1] < 250) { const x = d[2] > 0 ? BED.x + 90 : right - 90; return (at.x - x) * d[2] < 30 ? { ok: true } : { x, y: at.y, look: 'danger' }; }
   if (d && d[0] === DANGER.block) return at.y < BED.y + 170 ? { ok: true } : { x: at.x, y: BED.y + 90, look: 'hit' };
   return null;

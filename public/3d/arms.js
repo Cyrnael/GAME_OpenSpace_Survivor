@@ -1,5 +1,6 @@
 // Les armes propres à chaque carte, en 3D : objets lancés ou posés, zones au sol, barrières, jets et ondes. Les réglages viennent de src/looks.js.
 import { LOOKS, LOOK_LIST, BULLET_FROM, DEVICE_FROM, TINTS } from '../../src/looks.js';
+import { UPGRADES } from '../../src/upgrades.js';
 import { fish } from './chiefs.js';
 
 const box2 = (k, c, w = 0.6) => k.box(w, w * 0.8, w * 0.9, c, 0, 0, 0).box(w * 0.16, w * 0.81, w * 0.91, '#e8cf9c', 0, 0, 0);
@@ -14,7 +15,7 @@ export const ARM_PROPS = {
   strapclip: k => k.ring(0.24, 0.04, '#2f3f4c'),
   pallet2: k => { for (let i = 0; i < 5; i++) k.box(1.5, 0.08, 0.22, '#c69a62', 0, 0.1, -0.56 + i * 0.28); for (const s of [-1, 0, 1]) k.box(0.18, 0.16, 1.35, '#a57c48', s * 0.62, -0.02, 0); },
   plank: k => k.box(0.2, 0.07, 1, '#c69a62'),
-  snow2: k => { k.ball(0.42, '#ffffff'); for (let i = 0; i < 6; i++) k.ball(0.13, '#d8ecf8', Math.cos(i * 1.05) * 0.34, Math.sin(i * 1.7) * 0.2, Math.sin(i * 1.05) * 0.34); },
+  snow2: k => { k.ball(0.42, '#dff2fd'); for (let i = 0; i < 6; i++) k.ball(0.15, '#a9d4ee', Math.cos(i * 1.05) * 0.34, Math.sin(i * 1.7) * 0.2, Math.sin(i * 1.05) * 0.34); },
   iceshard: k => k.cone(0.11, 0.6, '#c9f1ff', 0, 0, 0, { rot: [1.57, 0, 0], glow: true }),
   peas2: k => k.soft(0.5, 0.62, 0.26, '#3f9b4f', 0, 0, 0, 0.1).box(0.4, 0.26, 0.28, '#eaf7ff', 0, -0.03, 0).ball(0.08, '#8be05f', -0.1, 0, 0.13).ball(0.08, '#8be05f', 0.08, -0.04, 0.13).ball(0.08, '#8be05f', 0, 0, -0.13).box(0.54, 0.08, 0.1, '#2f7a3c', 0, 0.32, 0),
   pea: k => k.ball(0.15, '#7be04a', 0, 0.13, 0),
@@ -51,31 +52,44 @@ export const ARM_PROPS = {
   icicle2: k => k.cone(0.26, 1.7, '#c9f1ff', 0, 0.8, 0, { rot: [3.14, 0, 0], glow: true }).cone(0.13, 0.9, '#8fdcf5', 0.2, 1.1, 0.05, { rot: [3.14, 0, 0], glow: true }),
   table2: k => { k.tube(0.95, 0.95, 0.1, '#b98549', 0, 0.72, 0).tube(0.1, 0.14, 0.7, '#59646e', 0, 0.36, 0).box(0.4, 0.03, 0.3, '#39434a', 0, 0.79, 0).box(0.4, 0.28, 0.03, '#7fd0ee', 0, 0.94, -0.15, { rot: [-0.2, 0, 0], glow: true }); for (let i = 0; i < 4; i++) k.box(0.2, 0.02, 0.28, '#ffffff', Math.cos(i * 1.57 + 0.8) * 0.6, 0.78, Math.sin(i * 1.57 + 0.8) * 0.6); },
   glass2: k => { for (const y of [0.06, 1.34]) k.tube(0.5, 0.5, 0.12, '#b98030', 0, y, 0); k.cone(0.38, 0.6, '#dff4fb', 0, 0.42, 0).cone(0.38, 0.6, '#dff4fb', 0, 0.98, 0, { rot: [3.14, 0, 0] }).cone(0.3, 0.34, '#f0c050', 0, 0.3, 0, { glow: true }); for (let i = 0; i < 3; i++) k.tube(0.04, 0.04, 1.2, '#8a5a30', Math.cos(i * 2.09) * 0.42, 0.7, Math.sin(i * 2.09) * 0.42); },
-  icebrick: k => { k.soft(0.56, 0.95, 0.4, '#b5e8ff', 0, 0.48, 0, 0.06).box(0.12, 0.6, 0.02, '#ffffff', -0.12, 0.52, 0.205, { glow: true }).box(0.12, 0.6, 0.02, '#ffffff', 0.12, 0.52, -0.205, { glow: true }); },
+  icebrick: k => { k.soft(0.6, 1.25, 0.46, '#5fbfee', 0, 0.62, 0, 0.07).box(0.1, 0.8, 0.02, '#e6f8ff', -0.14, 0.7, 0.235, { glow: true }).box(0.1, 0.8, 0.02, '#e6f8ff', 0.14, 0.7, -0.235, { glow: true }).box(0.5, 0.05, 0.36, '#e6f8ff', 0, 1.25, 0, { glow: true }); },
   beltslat: k => k.box(0.42, 0.1, 1.3, '#4c585f', 0, 0.07, 0).box(0.1, 0.03, 1.28, '#f0a020', 0.12, 0.13, 0).box(0.42, 0.22, 0.1, '#c9ced1', 0, 0.12, 0.68).box(0.42, 0.22, 0.1, '#c9ced1', 0, 0.12, -0.68),
   wetsign: k => { for (const s of [-1, 1]) k.box(0.5, 0.86, 0.05, '#ffd21f', 0, 0.42, s * 0.14, { rot: [-s * 0.3, 0, 0] }).box(0.1, 0.34, 0.06, '#20262b', 0, 0.44, s * 0.15, { rot: [-s * 0.3, 0, 0.3] }); },
   folder2: k => k.soft(0.6, 0.14, 0.46, '#d8a860', 0, 0, 0, 0.03).box(0.5, 0.06, 0.4, '#ffffff', 0, 0.09, 0),
+  // armes de mêlée : le manche vers le joueur, la pointe vers l'avant (+z)
+  swMouse: k => { k.soft(0.36, 0.22, 0.52, '#eef2f5', 0, 0, 0.1, 0.1).box(0.02, 0.23, 0.2, '#8a96a0', 0, 0.005, 0.25).tube(0.04, 0.04, 0.08, '#39434a', 0, 0.12, 0.22, { rot: [0, 0, 1.57] }); },
+  swCutter: k => k.soft(0.16, 0.14, 0.6, '#ffc21f', 0, 0, -0.2, 0.04).box(0.12, 0.03, 0.6, '#dfe6ea', 0, 0, 0.35, { glow: true }).box(0.06, 0.16, 0.12, '#20262b', 0, 0.02, -0.1),
+  swFish: k => k.at(0, 0, 0, q => fish(q, 1.25), [0, -1.57, 0]),
+  swUmbrella: k => { k.tube(0.03, 0.03, 1.1, '#20262b', 0, 0, -0.1, { rot: [1.57, 0, 0] }).dome(0.62, '#26324a', 0, 0, 0.2, 1.2, { rot: [1.57, 0, 0] }).ball(0.05, '#ffc21f', 0, 0, 0.86); },
+  swWhip: k => k.soft(0.3, 0.14, 0.42, '#c9ced1', 0, 0, 0.1, 0.04).ring(0.14, 0.05, '#ff7a1f', 0, 0, 0.36),
+  swWiper: k => k.box(0.08, 0.08, 1.7, '#20262b', 0, 0.08, 0).box(0.05, 0.22, 1.9, '#39434a', 0, -0.06, 0.1).box(0.16, 0.1, 0.24, '#c9ced1', 0, 0.1, -0.2),
+  swPendulum: k => k.tube(0.05, 0.05, 1.3, '#c8a030', 0, 0, -0.35, { rot: [1.57, 0, 0] }).tube(0.42, 0.42, 0.12, '#ffd766', 0, 0, 0.5).tube(0.26, 0.26, 0.14, '#c8a030', 0, 0, 0.5),
+  swClocker: k => k.soft(0.44, 0.34, 0.5, '#6d3fc4', 0, 0, 0.05, 0.06).box(0.34, 0.06, 0.2, '#ffffff', 0, 0.17, 0.1).box(0.3, 0.1, 0.1, '#20262b', 0, -0.05, 0.33).tube(0.05, 0.05, 0.4, '#20262b', 0, 0, -0.35, { rot: [1.57, 0, 0] }),
+  swTorch: k => k.tube(0.07, 0.05, 1, '#8a5a30', 0, 0, -0.2, { rot: [1.57, 0, 0] }).tube(0.12, 0.09, 0.26, '#5a4326', 0, 0, 0.32, { rot: [1.57, 0, 0] }).ball(0.2, '#ff8a2a', 0, 0, 0.55, { glow: true }).ball(0.12, '#ffe27a', 0, 0.02, 0.68, { glow: true }),
+  swPickaxe: k => k.tube(0.05, 0.05, 1.2, '#8a5a30', 0, 0, -0.2, { rot: [1.57, 0, 0] }).cone(0.08, 0.5, '#c9ced1', 0.26, 0, 0.36, { rot: [0, 0, -1.57] }).cone(0.08, 0.5, '#c9ced1', -0.26, 0, 0.36, { rot: [0, 0, 1.57] }).box(0.16, 0.14, 0.14, '#8a96a0', 0, 0, 0.36),
   dust: k => k.box(0.2, 0.02, 0.2, '#ffffff', 0, 0, 0, { glow: true }),
 };
 export const ARM_CAPS = { ...Object.fromEntries(Object.keys(ARM_PROPS).map(k => [k, 40])), staple: 120, pea: 200, postit2: 70, keycap: 120, mail2: 170, iceshard: 110, cable2: 130, needle: 120, icicle2: 70, icebrick: 120, beltslat: 120, cone2: 80, folder2: 90, dust: 260, trap2: 60, plank: 60, wetsign: 24 };
 
 // Les petits objets sont grossis : on doit les suivre des yeux de loin.
-const BIGGER = { staple: 1.8, keycap: 1.6, postit2: 1.7, cup2: 1.5, mail2: 1.35, iceshard: 1.3, pea: 1.5, cable2: 1.2, ball2: 1.2, wbomb: 1.3, usb2: 1.3, peas2: 1.5, nitro2: 1.4, disk2: 1.2, needle: 1.15, dust: 1.6, tray2: 1.2, medkit2: 1.2, thermo2: 1.2 };
+const BIGGER = { staple: 1.8, keycap: 1.6, postit2: 1.7, cup2: 1.5, mail2: 1.35, iceshard: 1.3, pea: 1.5, cable2: 1.2, ball2: 1.2, wbomb: 1.3, usb2: 1.3, peas2: 1.5, nitro2: 1.4, disk2: 1.2, needle: 1.6, arrow2: 1.5, bolt2: 1.5, flare2: 1.2, dust: 1.6, tray2: 1.2, medkit2: 1.2, thermo2: 1.2 };
 const MIX = ['#ffd21f', '#48d77c', '#3f8fd8', '#d0487f', '#ff8a3a'];
+// Armes que l'on voit balayer, par leur clé dans UPGRADES ; rope : au bout d'un fil.
+const SWING = { mouse: ['swMouse', '#20262b'], cutter: ['swCutter'], fish: ['swFish'], umbrella: ['swUmbrella'], whip: ['swWhip', '#ff7a1f'], wiper: ['swWiper', '#39434a'], pendulum: ['swPendulum'], clocker: ['swClocker'], torch: ['swTorch'], pickaxe: ['swPickaxe'] };
 // tools : ce que world.js sait dessiner (item, mark, beam, puff, light, fan), U : échelle.
-export function armStage({ item, mark, beam, puff, light, fan, col, U, yawOf, along, isSide, isRoad, onBed }) {
+export function armStage({ item, mark, beam, puff, light, fan, col, U, yawOf, along, isSide, eye }) {
   const seen = new Map();
   function bullet([id, , , a, kind, size], x, y, now) {
     const key = LOOK_LIST[kind - BULLET_FROM], l = LOOKS[key]; if (!l) return; const X = x / U, Z = y / U;
     // Un lancer en cloche monte (la taille reçue est sa hauteur) ; une boule de neige grossit.
     const lofted = !isSide() && (key === 'cup2' || key === 'nitro2' || key === 'peas2' || key === 'usb2' || key === 'parcel2' || key === 'medkit2' || key === 'flare2'), h = l.flat ? 0.02 : lofted ? 0.9 + size / 45 : l.grow ? 0.42 * (size / 14 + 0.4) : key === 'orb' ? 1.15 : isSide() ? 0.75 : 1.05;
-    const s = l.grow ? size / 14 + 0.4 : key === 'pallet2' ? Math.max(1, size / 26) : key === 'orb' ? 1 + 0.08 * Math.sin(now / 60) : BIGGER[key] ?? 1;
+    const s = l.grow ? size / 14 + 0.4 : key === 'pallet2' ? Math.max(1, size / 26) : key === 'orb' ? 1 + 0.08 * Math.sin(now / 60) : (BIGGER[key] ?? 1) * (isSide() ? 1.25 : 1);
     if (l.spin) item(key).at(X, h, Z, l.flat || key === 'disk2' || key === 'pallet2' ? 0 : now / 130 * l.spin + id, l.flat ? key === 'tyre2' ? yawOf(a) : now / 120 * l.spin : key === 'disk2' || key === 'pallet2' ? now / 90 * l.spin : yawOf(a), 0, s);
     else item(key).at(X, h, Z, ...along(a), 0, s);
     if (l.trail) beam(x - Math.cos(a) * 42, h, y - Math.sin(a) * 42, x, h, y, 0.07, l.trail, '#ffffff');
     if (lofted) mark('disc', x, y, 15, '#000000', 0.25, 0.03);
     if (l.spark) { light(1, x, y, l.c, 26); mark('disc', x, y, 60, l.c, 0.35 + 0.15 * Math.sin(now / 70), 0.04, 0, null, true); }
-    if (key === 'flare2') puff(x, h, y, 0.2, '#ffb04a'); if (key === 'tyre2') mark('disc', x, y, 22, '#000000', 0.3, 0.03);
+    if (key === 'flare2') puff(x, h, y, 0.2, '#ffb04a'); if (key === 'snow2') mark('disc', x, y, 24 * s, '#2f6f9a', 0.35, 0.03); if (key === 'tyre2') mark('disc', x, y, 22, '#000000', 0.3, 0.03);
   }
   function device([id, x, y, kind, a, size, done], now) {
     const key = LOOK_LIST[kind - DEVICE_FROM], l = LOOKS[key]; if (!l) return; const X = x / U, Z = y / U, r = size;
@@ -112,9 +126,12 @@ export function armStage({ item, mark, beam, puff, light, fan, col, U, yawOf, al
   // Éclats envoyés par l'hôte. Renvoie vrai s'il est à nous. life : de 0,3 à 0.
   function effect(f, life, now) {
     const o = Math.min(1, life / 0.2), k = 1 - life / 0.3;
-    if (f[0] === 'o') { const [, x, y, r, t] = f, c = TINTS[t]; mark('thick', x, y, r * (0.3 + 0.7 * k), c, 1 - k, 0.12); mark('disc', x, y, r * (0.4 + 0.6 * k), c, (1 - k) * 0.4, 0.1, 0, null, true); if (r > 70) light(0, x, y, c, 34 * (1 - k)); return true; }
-    if (f[0] === 'l') { const [, x1, y1, x2, y2, t, w] = f; beam(x1, 1.1, y1, x2, w > 6 && isSide() ? 0.9 : 0.95, y2, 0.045 * w * o, TINTS[t], '#ffffff'); if (w > 5) puff(x2, 0.9, y2, 0.3 * o, TINTS[t]); return true; }
-    if (f[0] === 'w') { const [, x, y, a, r, half, t] = f, c = TINTS[t]; if (half > 3) { mark('disc', x, y, r, c, 0.32 * o, 0.5); mark('thick', x, y, r * (0.5 + 0.5 * k), c, 0.8 * o, 0.52); return true; }
+    if (f[0] === 'o') { const [, x, y, r, t] = f, c = TINTS[t]; if (eye()) for (const h of [0.6, 1.1, 1.6]) mark('ring', x, y, r * (0.1 + 0.9 * k), c, (1 - k) * 0.7, h, 0, null, true); mark('thick', x, y, r * (0.3 + 0.7 * k), c, 1 - k, 0.12); mark('disc', x, y, r * (0.4 + 0.6 * k), c, (1 - k) * 0.4, 0.1, 0, null, true); if (r > 70) light(0, x, y, c, 34 * (1 - k)); return true; }
+    const own = (x, y) => eye() && Math.hypot(eye().position.x - x / U, eye().position.z - y / U) < 1.2; // parti de nos mains, à la première personne
+    if (f[0] === 'l') { let [, x1, y1, x2, y2, t, w] = f, h1 = 1.1; if (own(x1, y1)) { const a = Math.atan2(y2 - y1, x2 - x1); x1 += Math.cos(a) * 34 - Math.sin(a) * 9; y1 += Math.sin(a) * 34 + Math.cos(a) * 9; h1 = eye().position.y - 0.2; w *= 0.3; } beam(x1, h1, y1, x2, w > 6 && isSide() ? 0.9 : 0.95, y2, 0.045 * w * o, TINTS[t], '#ffffff'); if (w > 5) puff(x2, 0.9, y2, 0.3 * o, TINTS[t]); return true; }
+    if (f[0] === 'w') { const [, x, y, a, r, half, t, blade] = f, c = TINTS[t], sw = SWING[UPGRADES[blade]?.key];
+      if (sw) { const q = Math.min(1, k * 1.1), b = half > 3 ? a + q * Math.PI * 2 : a + half * (2 * q - 1), d = isSide() ? 0.62 : 0.6, X = x + Math.cos(b) * r * d, Y = y + Math.sin(b) * r * d, H = isSide() ? 0.4 : 1; if (q < 1) { item(sw[0]).at(X / U, H, Y / U, ...(isSide() ? along(b) : [0, yawOf(b)]), 0, Math.min(1.7, 0.75 + r / 200)); if (sw[1]) beam(x, H, y, X, H, Y, 0.035, sw[1], sw[1]); } }
+      if (own(x, y) && half < 3) { const h0 = eye().position.y - 0.16; for (let j = 0; j < 14; j++) { const u = (j * 0.618 + k * 1.4) % 1, v = Math.min(1, u + 0.12), b = a + (((j * 0.37) % 1) - 0.5) * 1.7 * half, up = Math.sin(j * 5) * 0.4, at = q => [x + Math.cos(a) * 26 - Math.sin(a) * 9 * (1 - q) + (Math.cos(b) * r) * q, y + Math.sin(a) * 26 + Math.cos(a) * 9 * (1 - q) + (Math.sin(b) * r) * q], [x1, y1] = at(u), [x2, y2] = at(v); beam(x1, h0 + up * u, y1, x2, h0 + up * v, y2, 0.006 + 0.03 * u, c, '#ffffff'); if (t === 2 && j % 3 === 0) puff(x2, h0 + up * v, y2, 0.02 + 0.09 * u, '#d8f3ff'); } return true; } if (half > 3) { mark('disc', x, y, r, c, 0.32 * o, 0.5); mark('thick', x, y, r * (0.5 + 0.5 * k), c, 0.8 * o, 0.52); return true; }
       if (half < 0.6 && !isSide()) { for (let j = 0; j < 7; j++) { const u = (j * 0.618 + k) % 1, b = a + (((j * 0.37) % 1) - 0.5) * 2 * half; puff(x + Math.cos(b) * r * u, 1 - 0.2 * u, y + Math.sin(b) * r * u, 0.1 + 0.2 * u, c); } }
       const g = fan(half); mark(g, x, y, r, c, 0.22 * o, 0.5, -a); mark(g, x, y, r * (0.45 + 0.55 * k), '#ffffff', 0.2 * o, 0.6, -a); return true; }
     if (f[0] === 'e') { const [, x, w, up, y] = f, base = 1400; if (up) { beam(x - w, 0.1, up === 2 ? base : y, x - w, 0.1, 620, 0.1, '#b48cff'); beam(x + w, 0.1, up === 2 ? base : y, x + w, 0.1, 620, 0.1, '#b48cff'); for (let j = 0; j < 6; j++) beam(x - w + w * j / 2.5, 0.2, y - k * 620 + j * 9, x - w + w * j / 2.5, 0.2, y - k * 620 + 60 + j * 9, 0.12, '#d9c8ff'); } else for (let j = 0; j < 12; j++) item('folder2').at((x + ((j * 0.618) % 1 * 2 - 1) * w) / U, 0, (620 + ((j * 0.37 + k) % 1) * 780) / U, k * 5 + j, j, 0, 1); return true; }
@@ -123,3 +140,13 @@ export function armStage({ item, mark, beam, puff, light, fan, col, U, yawOf, al
   }
   return { bullet, device, effect };
 }
+
+// Ce que l'on tient en main dans la salle des serveurs : l'arme à tenir la plus haute en niveau, sinon le pistolet à étiquettes.
+const fist = k => k.ball(0.15, '#ffffff', 0, -0.16, 0).ball(0.08, '#ffffff', -0.1, -0.06, 0.06);
+export const HELD_ARMS = {
+  shotcable: k => { fist(k); k.soft(0.17, 0.2, 0.5, '#7a4a2a', 0, 0, 0.02, 0.05); for (const s of [-1, 1]) k.tube(0.07, 0.07, 0.75, '#39434a', s * 0.075, 0.07, 0.6, { rot: [1.57, 0, 0] }).tube(0.05, 0.05, 0.03, '#e07a20', s * 0.075, 0.07, 0.98, { rot: [1.57, 0, 0], glow: true }); k.ring(0.13, 0.045, '#e07a20', 0, 0.1, 0.12, { rot: [1.57, 0, 0] }).box(0.24, 0.07, 0.22, '#c9ced1', 0, -0.03, 0.55); },
+  fibre: k => { fist(k); k.soft(0.14, 0.2, 0.6, '#eef2f5', 0, 0, 0.05, 0.05).tube(0.045, 0.045, 1.1, '#39434a', 0, 0.04, 0.8, { rot: [1.57, 0, 0] }).tube(0.03, 0.03, 0.9, '#6ff0a0', 0, 0.11, 0.6, { rot: [1.57, 0, 0], glow: true }).tube(0.07, 0.07, 0.34, '#20262b', 0, 0.2, 0.08, { rot: [1.57, 0, 0] }).ball(0.055, '#6ff0a0', 0, 0.04, 1.36, { glow: true }); },
+  airduster: k => { fist(k); k.tube(0.15, 0.15, 0.5, '#3f8fd8', 0, 0.02, 0.05).tube(0.152, 0.152, 0.16, '#ffffff', 0, 0, 0.05).tube(0.07, 0.12, 0.1, '#d8302a', 0, 0.32, 0.05).tube(0.022, 0.022, 0.6, '#ffd21f', 0, 0.33, 0.36, { rot: [1.57, 0, 0] }); },
+  ups: k => { fist(k); k.soft(0.34, 0.34, 0.5, '#39434a', 0, 0.02, 0.15, 0.06).ball(0.13, '#7fe0ff', 0, 0.04, 0.5, { glow: true }).ring(0.16, 0.03, '#c9ced1', 0, 0.04, 0.44).box(0.2, 0.06, 0.02, '#48d77c', 0, 0.2, -0.05, { glow: true }); },
+  rackfan: k => { fist(k); k.ring(0.3, 0.05, '#39434a', 0, 0.12, 0.35).ball(0.07, '#20262b', 0, 0.12, 0.35).box(0.08, 0.24, 0.1, '#39434a', 0, -0.05, 0.25); for (let i = 0; i < 5; i++) k.box(0.1, 0.24, 0.02, '#c9ced1', Math.sin(i * 1.257) * 0.15, 0.12 + Math.cos(i * 1.257) * 0.15, 0.35, { rot: [0.3, 0, -i * 1.257] }); },
+};

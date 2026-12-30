@@ -25,7 +25,7 @@ import { loud } from '../signs2d.js';
 import { Kit } from './kit.js';
 import { JOINTS, employee, zombie, boss, gun, bruno, baker, duck, storeman, sleeper } from './people.js';
 import { prop } from './props.js';
-import { buildMap, buildMeeting, buildDepot, carKit, U } from './decor.js';
+import { buildMap, buildMeeting, buildDepot, carKit, paint, U } from './decor.js';
 import { coldStage } from './cold.js';
 import { duelStage } from './duels.js';
 import { THING } from '../../src/fight-kit.js';
@@ -40,9 +40,11 @@ import { buildServers, sparks, sleeve, grip as grasp } from './servers.js';
 import { hourglass } from './master.js';
 import { ROUTE_CAPS } from './chiefs-route.js';
 import { buildVerge, tripTale } from './story-tournee.js';
-import { armStage, ARM_CAPS } from './arms.js';
+import { armStage, ARM_CAPS, HELD_ARMS } from './arms.js';
+import { UP as ARM_NO } from '../../src/upgrades.js';
 import { TRIP_CAPS, headingOf, saddle, onTrailer } from './chiefs-livraison.js';
-import { buildRoad, roadStage, floorAt, LOW, bendOf, lookRear } from './road.js';
+import { buildRoad, roadStage, floorAt, LOW, bendOf, lookRear, gunTo } from './road.js';
+import { OBJ } from '../../src/drive.js';
 import { BARRIER } from '../../src/shared.js';
 import { ROUTE } from '../../src/maps.js';
 import { MASTER } from '../../src/fights-arene.js';
@@ -240,10 +242,12 @@ export function createWorld(canvas, ground) {
     return { x, y, vw, vh };
   }
   // De derrière le camion : tout le plateau tient dans l'image.
-  let leaning = 0, slide = 0; // le camion penche du côté où l'équipe se met, quand il faut éviter les herses
-  function lookBack(eye, rd, now, lean = 0, n = 0) { // slide : la vue glisse vers l'arrière pour la dépanneuse, vers l'avant pour le péage
+  let leaning = 0, slide = 0, wheelman = 0, aside = 0, rush = 0, jolt = 0; // le camion penche du côté où l'équipe se met, quand il faut éviter les herses
+  function lookBack(eye, rd, now, lean = 0, n = 0, me = -1) { // slide : la vue glisse vers l'arrière pour la dépanneuse, vers l'avant pour le péage
     slide += ((n === 34 ? 3.4 : n === 35 ? -1.8 : 0) - slide) * 0.06;    leaning += (lean - leaning) * 0.12;
-    const go = rd ? rd[1] / 100 : 1, k = bendOf(rd?.[4]) / 0.0085, z = 19; unit = lookRear(rear, eye, W, H, Math.sin(now / 90) * 0.012 * go, k * 0.035 + leaning * 0.05, slide);
+    const go = rd ? rd[1] / 100 : 1, k = bendOf(rd?.[4]) / 0.0085, z = 19; const d = rd?.[6], ease = (a, b, v) => a + (b - a) * v; // au volant, la vue avance ; elle penche dans les virages, recule en turbo et saute dans les bosses
+    wheelman = ease(wheelman, d?.[0] === me ? 1 : 0, 0.06); aside = ease(aside, (d?.[2] ?? 0) / 470, 0.12); rush = ease(rush, Math.max(0, go - 1), 0.06); jolt *= 0.9; const off = d && Math.abs(d[1]) > 576 ? 0.06 : 0;
+    unit = lookRear(rear, eye, W, H, Math.sin(now / 90) * 0.012 * go + Math.sin(now / 21) * (jolt + off * go), k * 0.035 + leaning * 0.05 + aside * 0.035, slide, { wheel: wheelman, side: aside * 1.5, rush: rush * 9 });
     const texel = 52 / sun.shadow.mapSize.x, across = v1.set(30, 0, z).dot(sunX), along = v1.dot(sunY); sun.target.position.set(0, 0, 0).addScaledVector(sunX, Math.round(across / texel) * texel).addScaledVector(sunY, Math.round(along / texel) * texel); sun.position.copy(sun.target.position).add(SUN);
     return { x: 1200, y: 800, vw: 3400, vh: 2400 };
   }
@@ -264,14 +268,14 @@ export function createWorld(canvas, ground) {
   const spot = (x, y, h = 0) => { v1.set(x / U, h, y / U).applyMatrix4(cam.matrixWorldInverse); const d = -v1.z; if (d < 0.3) return null; v1.applyMatrix4(cam.projectionMatrix); return [(v1.x + 1) * W / 2, (1 - v1.y) * H / 2, H / (2 * Math.tan(eyes.fov * Math.PI / 360) * d), d]; };
   // Lampes des collègues pendant une panne : un cône de lumière, sans calcul d'éclairage.
   const cones = Array.from({ length: 8 }, () => { const m = new T.Mesh(new T.ConeGeometry(1.7, 6.5, 20, 1, true).translate(0, -3.25, 0).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffe9bf', transparent: true, opacity: 0.045, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false })); m.visible = false; scene.add(m); return m; });
-  Kit.detail(true); const arm = new Batch(sleeve(), 1), hand = new Batch(grasp(), 1); Kit.detail(false); // toujours en gros plan
+  Kit.detail(true); const arm = new Batch(sleeve(), 1), hand = new Batch(grasp(), 1), helds = Object.entries(HELD_ARMS).map(([k, make]) => { const kit = new Kit(); make(kit); return [ARM_NO[k], new Batch(kit, 1)]; }); Kit.detail(false); // toujours en gros plan
   const flashlight = new Batch(prop('lamp').body, 1);
   // L'arme tenue, en bas à droite de l'image ; elle balance avec les pas et recule à chaque tir.
   function hold(s, f) {
     const p = s.b?.P.get(s.me); if (!p?.[4] || f.hide !== s.me) return;
     const sway = f.still ? 0 : 1, x = 0.17 + Math.sin(f.bob) * 0.008 * sway, y = -0.155 - Math.abs(Math.cos(f.bob)) * 0.01 * sway - (f.off ? 0.09 : 0), z = -0.34 + f.kick * 0.035;
     m1.compose(v1.set(x, y, z), q1.setFromEuler(e1.set(0.03 + f.kick * 0.09 + (f.off ? -0.5 : 0), Math.PI + 0.06, 0, 'YXZ')), v2.setScalar(0.36)).premultiply(cam.matrixWorld);
-    hand.put(m1); arm.put(m1, col.set(s.roster.get(s.me)?.color ?? '#999999'));
+    const [, mine] = helds.reduce((b, [i, h]) => (p[9]?.[i] ?? 0) > b[0] ? [p[9][i], h] : b, [0, hand]); if (mine !== hand) m1.scale(v2.setScalar(0.78)); mine.put(m1); if (mine !== hand) m1.scale(v2.setScalar(1 / 0.78)); arm.put(m1, col.set(s.roster.get(s.me)?.color ?? '#999999'));
     if (f.kick > 0.75) { v1.set(x, y + 0.02, z - 0.2).applyMatrix4(cam.matrixWorld); puff(v1.x * U, v1.y, v1.z * U, 0.018 + Math.random() * 0.012, '#ffd27a'); light(0, v1.x * U, v1.z * U, '#ffc47a', 9); }
   }
   const turn = (key, goal, dt) => { const old = yaws.get(key) ?? goal, d = Math.atan2(Math.sin(goal - old), Math.cos(goal - old)), y = old + d * Math.min(1, dt * 12); yaws.set(key, y); return y; };
@@ -369,9 +373,9 @@ export function createWorld(canvas, ground) {
       const w = wounds.get(p[0]) ?? { hp: p[3], at: -1e9, down: -1e9, up: !!p[4] }; if (w.hp - p[3] >= 2 && now - w.at > 450) w.at = now; if (w.up && !p[4]) w.down = now; w.hp = p[3]; w.up = !!p[4]; wounds.set(p[0], w); const ouch = Math.max(0, 1 - (now - w.at) / 260);
       let [x, y] = at(a.P, p); if (p[0] === me && mine?.alive) ({ x, y } = mine);
       const r = roster.get(p[0]), color = r?.color ?? '#999999', job = r?.job ?? 0, old = a.P.get(p[0]);
-      const dx = p[0] === me ? dir.x : old ? p[1] - old[1] : 0, dy = p[0] === me ? dir.y : old ? p[2] - old[2] : 0, moving = Math.hypot(dx, dy) > 0.01, armed = !!p[9][UP.gun];
+      const dx = p[0] === me ? dir.x : old ? p[1] - old[1] : 0, dy = p[0] === me ? dir.y : old ? p[2] - old[2] : 0, wheel = s.rd?.[6][0] === p[0], moving = !wheel && Math.hypot(dx, dy) > 0.01, armed = !!p[9][UP.gun];
       const leg = side ? s.tw?.[8].find(q => q[0] === p[0]) : null, up = leg && leg[2] & 1, [lift, off] = s.feet?.(p[0]) ?? [0, false], air = off || leg && !(leg[2] & 7); if (side) deep = s.tw && towers.inside(s.tw, x, y, leg) ? LANE.cabin : LANE.team + b.p.indexOf(p) * 0.03;
-      const yaw = side ? turn('p' + p[0], up ? Math.PI : dx ? facing(dx) : yaws.get('p' + p[0]) ?? facing(1), dt) : turn('p' + p[0], moving ? Math.atan2(dx, dy) : armed ? yawOf(p[5]) : yaws.get('p' + p[0]) ?? 0, dt), X = x / U, Z = y / U;
+      const yaw = side ? turn('p' + p[0], up ? Math.PI : dx ? facing(dx) : yaws.get('p' + p[0]) ?? facing(1), dt) : turn('p' + p[0], wheel ? Math.PI : moving ? Math.atan2(dx, dy) : armed ? yawOf(p[5]) : yaws.get('p' + p[0]) ?? 0, dt), X = x / U, Z = y / U;
       out.push({ p, x, y, r, h: lift }); const hidden = s.fps && (s.fps.hide === p[0] || Math.hypot(x - s.eye.x, y - s.eye.y) < 30); // un collègue collé à l'œil : on serait dans sa tête
       if (p[10] === -1) { item('tomb').at(X, 0, Z, 0, 0.15, 0, 1); mark('thick', x, y, 26, color, 0.9); continue; }
       const kind = crowd('p' + job + color, () => employee(job, color), 8);
@@ -396,7 +400,7 @@ export function createWorld(canvas, ground) {
     for (const [id, tx, ty, heat] of b.l) { const o = out.find(o => o.p[0] === id); if (o) { const own = s.fps?.hide === id, c = own ? Math.cos(s.fps.yaw) : 0, n = own ? Math.sin(s.fps.yaw) : 0; beam(o.x + c * 20 - n * 6, own ? 1.45 : 1.15, o.y + n * 20 + c * 6, tx, 0.9, ty, 0.07 + heat / 700, '#ff1a30', heat > 70 ? '#fff4e0' : '#ffc4c4'); mark('disc', tx, ty, 18 + heat / 8, '#ff5a3a', 0.4, 0.9, 0, null, true); } }
     return out;
   }
-  const arms = armStage({ item, mark, beam, puff, light, fan, col, U, yawOf, along, isSide: () => side });
+  const arms = armStage({ item, mark, beam, puff, light, fan, col, U, yawOf, along, isSide: () => side, eye: () => cam === eyes ? eyes : null });
   function devices(s) {
     const { b, now, dev, offline } = s;
     for (const [id, x, y, kind, ang, size, done] of dev) {
@@ -526,7 +530,7 @@ export function createWorld(canvas, ground) {
 
   function draw(s) {
     leave(); side = wall = !!MAPS[s.map].side; FX.side(side ? { up: FEET, z: LANE.team } : null); deep = LANE.things; bubble.visible = false; step = s.dt; air = s.map === SERVERS ? 0.3 + 0.7 * power : night; sunlight(s.map === 0 ? night : 0);
-    onRoad = s.map === ROUTE; trailer = onRoad ? s.ft?.[7]?.find(q => q[1] === THING.trailer) : null; cam = s.fps ? eyes : onRoad ? rear : top; resize(s.W, s.H, s.dpr); const view = s.fps ? lookFirst(s.eye, s.fps) : onRoad ? lookBack(s.eye, s.rd, s.now, s.ft?.[7]?.find(q => q[1] === THING.spikes)?.[5], s.b.z.find(e => e[3] >= FIRST_BOSS)?.[3] - FIRST_BOSS) : look(s.eye); let heads = [], team = [];
+    onRoad = s.map === ROUTE; trailer = onRoad ? s.ft?.[7]?.find(q => q[1] === THING.trailer) : null; cam = s.fps ? eyes : onRoad ? rear : top; resize(s.W, s.H, s.dpr); const view = s.fps ? lookFirst(s.eye, s.fps) : onRoad ? lookBack(s.eye, s.rd, s.now, s.ft?.[7]?.find(q => q[1] === THING.spikes)?.[5], s.b.z.find(e => e[3] >= FIRST_BOSS)?.[3] - FIRST_BOSS, s.me) : look(s.eye); let heads = [], team = [];
     for (let i = 0; i < MAPS.length; i++) if (i === s.map || maps[i]) mapAt(i).visible = i === s.map;
     if (s.ev?.[0] === EVENT.drill) burn(s.ev[2], s.ev[3], s.ev[4], s.ev[7], view, s.now); else if (s.ft?.[3]) burn(...s.ft[3], view, s.now, true); else blaze.visible = flames.visible = false;
     for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
@@ -537,7 +541,7 @@ export function createWorld(canvas, ground) {
     maps[s.map].userData.shine.color.setScalar(night);
     if (side) { const light = towers.air(s); sun.color.set(light.sun); sun.intensity = light.power * night; sky.color.set(light.sky); sky.intensity = light.soft * night; scene.environmentIntensity = 0.36 * night; maps[TOUR].userData.set(s.tw, s.now, s.dt, night); }
     const room = s.map === SERVERS; torch.visible = room; scene.fog = room ? FOG : onRoad ? HAZE : null; scene.background = onRoad ? HAZE.color : BACK;
-    if (onRoad) { HAZE.color.copy(DAY).multiplyScalar(night); sky.color.set('#dcebff'); sun.color.set('#fff0d0'); maps[ROUTE].userData.tick({ off: s.rd?.[0] ?? 0, curve: bendOf(s.rd?.[4]), states: s.rd?.[3], danger: s.rd?.[4], now: s.now, dock: s.rd?.[5] }); if (s.rd) roadside.draw(s.rd, s.mine?.alive && s.mine, s.now); } for (const c of cones) c.visible = false;
+    if (onRoad) { HAZE.color.copy(DAY).multiplyScalar(night); sky.color.set('#dcebff'); sun.color.set('#fff0d0'); maps[ROUTE].userData.tick({ off: s.rd?.[0] ?? 0, curve: bendOf(s.rd?.[4]), states: s.rd?.[3], danger: s.rd?.[4], now: s.now, dock: s.rd?.[5], drive: s.rd?.[6], things: s.rd?.[7], fork: s.rd?.[8] }); tunnel(maps[ROUTE].userData.dim ?? 0, s); if (s.rd) strollers(s); if (s.rd) roadside.draw(s.rd, s.mine?.alive && s.mine, s.now); } else for (const m of beams) m.visible = false; for (const c of cones) c.visible = false;
     if (room) { // panne : la lumière vacille, puis il ne reste que les lampes de poche
       const out = s.sv?.[0] ?? 0, goal = out === 2 ? 0 : out === 1 && Math.floor(s.now / 70) % 3 ? 0.25 : 1; power += (goal - power) * Math.min(1, s.dt * (out === 1 ? 30 : 9));
       sun.color.set('#dbe9ff'); sun.intensity = 1.5 * power; sky.color.set('#b9d2ff'); sky.intensity = 0.09 + 0.88 * power; scene.environmentIntensity = 0.015 + 0.25 * power; torch.intensity = 42 * (1 - power); FOG.color.lerpColors(DIM, LIT, power); maps[SERVERS].userData.light(power, s.now); maps[SERVERS].userData.roof.visible = !!s.fps; maps[s.map].userData.shine.color.setScalar(0.35 + 0.65 * power);
@@ -552,12 +556,22 @@ export function createWorld(canvas, ground) {
     R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show(); side = false;
     return { team, heads, view };
   }
+  // Dans le tunnel : presque noir, les phares du camion ouvrent la route.
+  const DUSK = new T.Color('#10131f'), beams = [-1, 1].map(s => { const m = new T.Mesh(new T.PlaneGeometry(1, 1, 1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending, toneMapped: false, map: paint(128, 256, c => { const l = c.createLinearGradient(0, 256, 0, 0); l.addColorStop(0, '#ffedb8'); l.addColorStop(0.5, '#7a6a3c'); l.addColorStop(1, '#000000'); c.fillStyle = '#000'; c.fillRect(0, 0, 128, 256); c.fillStyle = l; c.beginPath(); c.moveTo(48, 256); c.lineTo(80, 256); c.lineTo(126, 0); c.lineTo(2, 0); c.fill(); }) })); m.scale.set(19, 1, 40); m.position.set(30 + s * 3.2, LOW + 0.09, 7.6 - 20); m.visible = false; scene.add(m); return m; });
+  function tunnel(dim, s) { for (const m of beams) { m.visible = dim > 0.05 && !!s.rd; m.material.opacity = dim * 0.85; } if (dim < 0.01) { HAZE.near = 60; HAZE.far = 118; return; } HAZE.near = 60 - 26 * dim; HAZE.far = 118 - 26 * dim; HAZE.color.lerp(DUSK, dim); sun.intensity *= 1 - 0.8 * dim; sky.intensity *= 1 - 0.45 * dim; scene.environmentIntensity *= 1 - 0.5 * dim; }
+  // Ceux qui traînent sur la route, et ceux qui volent par-dessus le capot.
+  function strollers(s) {
+    const drive = s.rd[6]; for (const [id, kind, x, y, n] of s.rd[7]) if (kind === OBJ.walker && y > -2700) horde(n, 0, style(s.map)).put((1200 + x - drive[1]) / U, floorAt(0, 0), y / U, Math.sin(s.now / 700 + id) * 0.5, ZOMBIES[n].r / 14, { arms: 'zombie', walk: s.now / 180 + id });
+    for (const e of s.fx) { const { f, life } = e; if (f[0] === 'dh') { const t = 0.9 - life, way = f[1] < 1010 ? -1 : f[1] > 1390 ? 1 : (f[1] - 1200) / 260 + ((f[2] * 7 + f[1]) % 5 - 2) * 0.22, head = Math.abs(f[1] - 1200) < 215 && f[2] < 330, h = Math.max(-1.4, head ? 0.4 + t * 13 - t * t * 13 : t * 8 - t * t * 14 - 1); horde(f[3], 0, style(s.map)).put(f[1] / U + way * t * (head ? 7 : 11), h, f[2] / U + t * (head ? 9 : 14), t * 4, ZOMBIES[f[3]]?.r / 14 || 1, { arms: 'up', walk: 0.01, lie: t * 9, tilt: t * 5 }); }
+      if (f[0] === 'dt') { const from = gunTo(f[1], f[2]); if (from) { beam(from[0], from[1], from[2], f[1], 0.2, f[2], 0.1, '#ffffff', '#fff6c0'); if (life > 0.1) puff(f[1], 0.2, f[2], 0.3, '#fff6c0'); } }
+      if (e.met) continue; e.met = true; if (f[0] === 'dl') jolt = 0.5; if (f[0] === 'dr') { jolt = Math.max(jolt, 0.18); for (let j = 0; j < 14; j++) puff(f[1] + Math.random() * 14, LOW + 0.6 + Math.random(), 400 + Math.random() * 700, 0.16, j % 2 ? '#ffe27a' : '#ff9a3a'); } if (f[0] === 'dc') jolt = Math.max(jolt, f[3] > 2 ? 0.4 : 0.14); if (f[0] === 'dB') jolt = 0.3; }
+  }
   let step = 0, air = 1; // temps écoulé et clarté, pour les fumées
   // Les ombres sont recalculées une image sur deux : l'œil ne voit pas la différence, la carte graphique si.
   R.shadowMap.autoUpdate = false; let turnOf = 0, shown = -1;
   const show = () => { const here = maps.findIndex(m => m?.visible); R.shadowMap.needsUpdate = !sun.shadow.map || here < 0 || here !== shown || !(turnOf++ & 1); shown = here; R.render(scene, cam); if (options.light && level > 0 && cam !== eyes) (shining ??= halo(R))(scene, cam); };
   function flush() {
-    for (const c of made.values()) c.end(); for (const p of Object.values(props)) p.end(); guns.end(); arm.end(); hand.end(); flashlight.end(); stage.end();
+    for (const c of made.values()) c.end(); for (const p of Object.values(props)) p.end(); guns.end(); arm.end(); hand.end(); for (const [, h] of helds) h.end(); flashlight.end(); stage.end();
     for (const [k, pool] of [plain, printed].entries()) for (let i = taken[k]; i < pool.length; i++) pool[i].visible = false;
     for (const r of [cores, halos]) { r.m.count = r.n; r.m.visible = r.n > 0; if (r.n) send(r.m, r.n); r.m.instanceMatrix.needsUpdate = r.m.instanceColor.needsUpdate = true; r.n = 0; }
     FX.end(step, air);
@@ -598,7 +612,7 @@ export function createWorld(canvas, ground) {
   function roadside3d({ w, h, dpr, t, team, o }) {
     leave(); plainAir(); cam = rear; resize(w, h, dpr); const room = mapAt(ROUTE), set = rooms.trip ??= (() => { const g = buildVerge(); scene.add(g); return g; })(), [x, y, z, u, v, q] = o.cam, jolt = Math.sin(t * 70) * 0.12 * o.shake;
     for (const m of maps) if (m) m.visible = false; room.visible = set.visible = true; place(room, 0, 0); bubble.visible = blaze.visible = flames.visible = false; for (const l of flashes) l.intensity = 0; used = 0; taken = [0, 0];
-    room.userData.tick({ off: o.run * U, now: t * 1000 }); rear.fov = Math.min(75, 42 * Math.max(1, 1.45 / (w / h))); rear.up.set(0, 1, 0); rear.position.set(x + jolt, y + jolt * 0.6, z); rear.lookAt(u + jolt, v, q); rear.updateProjectionMatrix(); rear.updateMatrixWorld();
+    tunnel(0, {}); room.userData.tick({ off: o.run * U, now: t * 1000 }); rear.fov = Math.min(75, 42 * Math.max(1, 1.45 / (w / h))); rear.up.set(0, 1, 0); rear.position.set(x + jolt, y + jolt * 0.6, z); rear.lookAt(u + jolt, v, q); rear.updateProjectionMatrix(); rear.updateMatrixWorld();
     scene.fog = HAZE; HAZE.color.copy(DAY); scene.background = HAZE.color; sky.color.set('#dcebff'); sky.intensity = 0.9; sun.color.set('#fff0d0'); sun.intensity = 2.6; scene.environmentIntensity = 0.34; sun.target.position.set(u, 0, q); sun.position.copy(sun.target.position).add(SUN);
     const heads = tripTale(o, t, team, set, { crowd, horde, item, puff, light, spot, U });
     flush(); R.setViewport(0, 0, canvas.width, canvas.height); R.setScissorTest(false); show(); sky.color.set('#cfe0ff'); return { state: o, heads };

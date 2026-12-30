@@ -12,11 +12,11 @@ export const ENTREPOT = {
   } },
   strap: { delay: l => l >= 4 ? 2.6 : 3.4, use(g, p, l) {
     const first = aim(g, p, 400); if (!first?.type && first?.type !== 0) return false; const list = [first]; while (list.length < 4 + 2 * up(l, 2, 5)) { const z = foes(g).filter(o => !list.includes(o) && dist(o, list.at(-1)) < 190).sort((a, b) => dist(a, list.at(-1)) - dist(b, list.at(-1)))[0]; if (!z) break; list.push(z); }
-    const part = l >= 3 ? 0.55 : 0.35; line(g, p, first, TINT.steel); const d = place(g, p, 'telegraph', { x: first.x, y: first.y, r: 0, life: 5 * lasting(p), air: true, run: (d, dt) => {
+    const part = l >= 3 ? 0.65 : 0.45; line(g, p, first, TINT.steel); const d = place(g, p, 'telegraph', { x: first.x, y: first.y, r: 0, life: 5 * lasting(p), air: true, run: (d, dt) => {
       const on = list.filter(z => z.hp > 0); if (top(p, 'strap')) for (const z of list) if (z.hp <= 0 && !z.burstAt) { z.burstAt = 1; burst(g, p, z.x, z.y, 80, 30, TINT.steel); }
       if (on.length < 2) { d.life = 0; return; } if (every(d, dt, 0.25)) for (let i = 1; i < on.length; i++) line(g, on[i - 1], on[i], TINT.steel, 2);
     }, done: () => { for (const z of list) if (z.link?.d === d) z.link = null; } });
-    for (const z of list) { z.link = { d, list, part }; g.hit(z, 22, p); slow(g, z, 1.5); } return true;
+    for (const z of list) { z.link = { d, list, part }; g.hit(z, 30, p); slow(g, z, 1.5); } return true;
   } },
   pallet: { delay: l => l >= 4 ? 2.1 : 2.8, use(g, p, l) {
     const z = aim(g, p, 420); if (!z) return false; const dmg = 40 * plus(l, 40, 2, 5);

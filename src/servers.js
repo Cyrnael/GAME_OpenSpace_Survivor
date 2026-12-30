@@ -70,7 +70,7 @@ export const outage = g => !!g.srv?.out && g.srv.out.warn <= 0 || !!g.srv && !!g
 // Un zombie touché recule et chancelle. Le navigateur reçoit le choc : quelle arme, dans quel sens, combien, et si c'est le dernier.
 export function struck(g, z, p, dmg, last) {
   const s = g.srv, b = BLOWS[s.tool] ?? BLOWS.gun, t = ZOMBIES[z.type], o = s.from ?? p ?? z, a = typeof o === 'number' ? o : o === z ? 0 : Math.atan2(z.y - o.y, z.x - o.x), old = s.blows.get(z.id);
-  s.blows.set(z.id, { z, a, tool: s.tool, p: p?.id ?? 0, dmg: dmg + (old?.dmg ?? 0), last });
+  s.blows.set(z.id, { z, a, tool: BLOWS[s.tool] ? s.tool : 'gun', p: p?.id ?? 0, dmg: dmg + (old?.dmg ?? 0), last });
   if (last || t.boss || !(z.hp > 0)) return;
   if (b.push) g.move(z, Math.cos(a) * b.push * (t.heavy ? 0.3 : 1), Math.sin(a) * b.push * (t.heavy ? 0.3 : 1), t.r);
   if (b.reel) { z.reel = Math.max(z.reel ?? 0, g.time + b.reel * (t.heavy ? 0.5 : 1)); if (b.reel > 0.35) z.wind = 0; } // un gros choc coupe son geste

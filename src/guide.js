@@ -22,6 +22,7 @@ const view = q => ({ id: q[0], x: q[2], y: q[3], r: q[4], a: q[5], k: q[6], c: q
 
 // ft : combat ; zones : cercles rouges ; zombies et boss : états envoyés ; team : joueurs debout { id, x, y } ; obstacles : meubles de la carte.
 export function guide({ ft, zones = [], zombies = [], team, me, at, obstacles, rd, tw }) {
+  if (at && rd && rd[6][0] === me) return null; // au volant : ses repères sont sur la route
   if (at && rd) { const q = roadGuide(rd, at); if (q) return q; }
   if (!ft || !at) return null; if (ft[0] === TIP.checked) return OK; const [tip] = ft, list = ft[7] || [], all = kind => list.filter(q => q[1] === kind).map(view), mates = team.filter(p => p.id !== me), duty = ft[8] || [0, []], mine = duty[1].some(q => q[0] === me);
   const hit = zones.find(q => Math.hypot(at.x - q[1], at.y - q[2]) < q[3] + PLAYER.r);

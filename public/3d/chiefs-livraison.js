@@ -5,7 +5,7 @@ import { word } from './chiefs.js';
 import { THING } from '../../src/fight-kit.js';
 import { BED, TRUCK } from '../../src/maps.js';
 import { LOW } from './road.js';
-import { DECK, laneX } from '../../src/road.js';
+import { DECK } from '../../src/road.js';
 import { CONVOY, SPIKES } from '../../src/fights-livraison.js';
 
 const K = '#1c222b', G = '#8d99a9', W = '#ffffff', S = '#93b86b', mid = BED.x + BED.w / 2, half = BED.w / 2, bottom = BED.y + BED.h;
@@ -123,7 +123,7 @@ export function tripStage({ item, mark, beam, puff, light, chevron, U }) {
     }
     if (kind === THING.coin) { item('sou').at(X, 0.75 + Math.sin(now / 260 + id) * 0.12, Z, 0, now / 380 + id, 0, 1); mark('disc', x, y, r, '#ffd23f', 0.35, 0.03); mark('ring', x, y, r + 5 * blink, '#fff6c0', 0.9, 0.04); return true; }
     if (kind === THING.spikes) { // les herses arrivent de l'avant ; la moitié du plateau à quitter est rouge, l'autre verte
-      const s = c ? 1 : -1, sx = mid + s * half / 2, good = mid - s * half / 2, z = -500 + (TRUCK.y - 30 + 500) * (k / 100) ** 0.8, lean = a * -s; item('herse').at(sx / U, LOW + 0.05, z / U, 0, 0, 0, 1.15);
+      const s = c ? 1 : -1, sx = mid + s * half / 2, good = mid - s * half / 2, z = -500 + (TRUCK.y - 30 + 500) * (k / 100) ** 0.8, lean = a * -s; item('herse').at(x / U, LOW + 0.05, z / U, 0, 0, 0, 1.15);
       flat(sx, BED.y + BED.h / 2, half, BED.h, '#ff2a20', 0.16 + 0.16 * blink); flat(good, BED.y + BED.h / 2, half, BED.h, '#1fd07a', 0.26); for (let i = 0; i < 4; i++) { const f = (now / 650 + i / 4) % 1; mark(chevron, sx - s * f * half, BED.y + 90 + i * 150, 38, '#d9ffe8', Math.sin(f * Math.PI), 0.05, -s * Math.PI / 2); }
       for (let i = 0; i < 2; i++) flat(mid - s * (half * (0.06 + 0.88 * Math.max(0, Math.min(1, lean))) * 0.5), bottom - 16, half * 0.88 * Math.max(0.04, Math.min(1, lean)), 12, lean > SPIKES.lean ? '#7dffb4' : '#ffd23f', 0.9, 0.06); return true;
     }
@@ -131,7 +131,7 @@ export function tripStage({ item, mark, beam, puff, light, chevron, U }) {
       const y0 = bottom - 20, n = 7; for (let i = 0; i < n; i++) { const f = i / n, g = (i + 1) / n, sag = q => 0.5 + q * 2.2 - Math.sin(q * Math.PI) * 0.25 + Math.sin(now / 40 + q * 9) * 0.05; beam(mid + (x - mid) * f, sag(f), y0 + (y + 10 - y0) * f, mid + (x - mid) * g, sag(g), y0 + (y + 10 - y0) * g, 0.06 + 0.09 * k / 100, k < 35 ? '#ff7a50' : '#dfe6ee', '#ffffff'); }
       const at = bottom - 34; mark('disc', mid, at, r, '#3f9cff', 0.25, 0.05); mark('dash', mid, at, r, '#dcefff', 1, 0.055, now / 900); mark('thick', mid, y0 + 8, 20, '#ffc02e', 1, 0.07); if (k < 60) for (let j = 0; j < 5; j++) { const f = (now / 260 + j * 0.3) % 1; puff(mid + Math.cos(j * 3) * 30 * f, 0.6 + f, y0 + Math.sin(j * 3) * 20 * f, 0.09 * (1 - f), '#ffd23f'); } return true;
     }
-    if (kind === THING.booth) { const X0 = laneX(c) / U, open = k > 0, hit = open && k < 45; item(open ? 'cabine' : 'ruine').at(X0 + (hit ? Math.sin(now / 30) * 0.05 : 0), LOW + 1.5, (y + 34) / U, 0, 0, hit ? 0.07 : 0, 1.15); if (open) { mark('disc', laneX(c), y + 40, 66, '#ff5a40', 0.2 + 0.2 * blink, 0.05); } else for (let j = 0; j < 4; j++) { const f = (now / 1300 + j / 4) % 1; puff(laneX(c) + Math.sin(j * 4) * 18, LOW + 0.6 + f * 2, y + 34, 0.4 * (1 - f) + 0.1, '#6b6872'); } return true; }
+    if (kind === THING.booth) { const X0 = x / U, open = k > 0, hit = open && k < 45; item(open ? 'cabine' : 'ruine').at(X0 + (hit ? Math.sin(now / 30) * 0.05 : 0), LOW + 1.5, (y + 34) / U, 0, 0, hit ? 0.07 : 0, 1.15); if (open) { mark('disc', x, y + 40, 66, '#ff5a40', 0.2 + 0.2 * blink, 0.05); } else for (let j = 0; j < 4; j++) { const f = (now / 1300 + j / 4) % 1; puff(x + Math.sin(j * 4) * 18, LOW + 0.6 + f * 2, y + 34, 0.4 * (1 - f) + 0.1, '#6b6872'); } return true; }
     if (kind === THING.trailer) {
       const s = c >= 10 ? 1 : -1, mode = c % 10, near = mid + s * (half + r), cx = near + s * DECK.w / 2; item(s > 0 ? 'trailerR' : 'trailerL').at(cx / U, 0, (DECK.y + DECK.h / 2) / U, 0, 0, 0, 1);
       if (mode === 1) { flat(mid + s * (half - CONVOY.band / 2), BED.y + BED.h / 2, CONVOY.band, BED.h, '#ff2a20', 0.2 + 0.4 * blink); for (let i = 0; i < 4; i++) { const f = (now / 420 + i / 4) % 1; mark(chevron, mid + s * (half - f * CONVOY.band), BED.y + 90 + i * 150, 40, '#ffe0d8', Math.sin(f * Math.PI), 0.05, -s * Math.PI / 2); } light(0, x, y, '#ff5a30', 50); }

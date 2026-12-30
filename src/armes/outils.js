@@ -24,7 +24,7 @@ export const place = (g, p, look, o) => put(g, p, deviceOf(look), o);
 export const kindOf = deviceOf;
 export const wave = (g, x, y, r, tint) => g.fx.push(['o', r1(x), r1(y), r1(r), tint]);
 export const line = (g, a, b, tint, w = 3) => g.fx.push(['l', r1(a.x), r1(a.y), r1(b.x), r1(b.y), tint, w]);
-export const spray = (g, o, a, r, half, tint) => g.fx.push(['w', r1(o.x), r1(o.y), r2(a), r1(r), r2(half), tint]);
+export const spray = (g, o, a, r, half, tint) => g.fx.push(['w', r1(o.x), r1(o.y), r2(a), r1(r), r2(half), tint, g.blade ?? 0]); // le dernier nombre dit quelle arme balaie
 // Explosion ou onde : blesse tout dans un cercle, puis fn(z) pour chacun.
 export function burst(g, p, x, y, r, dmg, tint, fn, tool = 'blast') {
   with_(g, tool, { x, y }); const size = sized(g, p, r), list = near(g, { x, y }, size); for (const z of list) { g.hit(z, dmg, p); fn?.(z); }

@@ -59,7 +59,7 @@ export const TALES = [
   { key: 'cave', time: cave.TIME, scene: cave.scene, speaker: cave.speaker, cues: cave.CUES, words: 'Gryzzly est réveillé, et de mauvaise humeur. Bonne chance !' },
   { key: 'servers', time: servers.TIME, scene: servers.scene, speaker: servers.speaker, cues: servers.CUES, words: 'La mise à jour est à 1 %, et la porte est verrouillée. Survivez !' },
   { key: 'lift', time: lift.TIME, scene: lift.scene, speaker: lift.speaker, cues: lift.CUES, words: 'La réunion est au dernier étage. Montez… à pied !' },
-  { key: 'trip', time: trip.TIME, scene: trip.scene, speaker: trip.speaker, cues: trip.CUES, words: 'La tournée commence, et vous êtes déjà en retard. Défendez le camion !' },
+  { key: 'trip', time: trip.TIME, scene: trip.scene, speaker: trip.speaker, cues: trip.CUES, words: 'La tournée commence, et vous êtes déjà en retard. Prenez le volant, et défendez le camion !' },
 ];
 // Cinématiques de victoire, par numéro de carte. Seule l'arène du Maître du Temps en a une.
 export const FINALES = { 3: { key: 'freedom', time: arena.END_TIME, scene: arena.finale, speaker: arena.speaker, cues: arena.END_CUES, words: 'Déconnexion réussie. Bon week-end !' } };
