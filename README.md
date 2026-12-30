@@ -31,7 +31,7 @@ Les zombies ont envahi l'open space, et tes collègues sont ta seule chance. Un 
 
 | La tour de bureaux | La tournée de livraison |
 |---|---|
-| ![La tour de bureaux : l'équipe nettoie l'étage de la comptabilité, vu de côté, avec ses échelles et son ascenseur](docs/tour.jpg) | ![La tournée de livraison : huit joueurs sur le plateau d'un camion, dans un virage](docs/tournee.jpg) |
+| ![La tour de bureaux : l'équipe nettoie l'étage de la comptabilité, vu de côté, avec ses échelles et son ascenseur](docs/tour.jpg) | ![La tournée de livraison : un joueur conduit le camion, les autres tirent sur les zombies depuis la remorque](docs/tournee.jpg) |
 | Vue de côté : cinq étages à nettoyer, puis tout le monde à l'ascenseur. | Un joueur conduit, les autres tirent depuis la remorque. Turbo, tremplins, et une route à choisir. |
 
 | La caverne de Gryzzly | Le Bureau hors du temps |
@@ -47,7 +47,7 @@ Chaque métier a son pouvoir et son arme de départ.
 
 ### Quinze armes par carte, chacune dans son thème
 
-![Les quinze armes, du pistolet à étiquettes au QR code géant](docs/armes.jpg)
+![Les douze armes propres à chacune des six cartes de survie](docs/armes.jpg)
 
 Trois armes sont partout : Pistolet à étiquettes, Douchette code-barres, Tampon « NON CONFORME ». Les douze autres changent avec la carte :
 
