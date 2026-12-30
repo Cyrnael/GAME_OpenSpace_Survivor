@@ -52,6 +52,8 @@ export function createSound(ctx) {
     print: [0.3, (o, t) => { for (let i = 0; i < 5; i++) noise(o, t + i * 0.06, { f: i % 2 ? 1900 : 2500, q: 6, dur: 0.045, g: 0.14 }); }],
     gate: [0.3, (o, t) => { tone(o, t, { type: 'sawtooth', f: 90, end: 240, dur: 0.3, g: 0.1, cut: 1200 }); noise(o, t, { kind: 'highpass', f: 5000, dur: 0.2, g: 0.05 }); }],
     jack: [0.3, (o, t) => { noise(o, t, { f: 300, end: 800, q: 2, dur: 0.4, g: 0.22, attack: 0.05 }); tone(o, t, { f: 880, dur: 0.07, g: 0.05 }); tone(o, t + 0.12, { f: 880, dur: 0.07, g: 0.05 }); }],
+    hop: [0.1, (o, t) => { noise(o, t, { f: 500, end: 1300, q: 1.5, dur: 0.1, g: 0.09, attack: 0.02 }); tone(o, t, { type: 'sine', f: 170, end: 260, dur: 0.09, g: 0.08 }); }],
+    land: [0.1, (o, t) => { noise(o, t, { kind: 'lowpass', f: 700, end: 120, dur: 0.12, g: 0.24 }); tone(o, t, { type: 'sine', f: 110, end: 55, dur: 0.1, g: 0.2 }); }],
     drop: [0.2, (o, t) => tone(o, t, { type: 'sine', f: 260, end: 130, dur: 0.09, g: 0.2 })],
     ink: [0.25, (o, t) => { tone(o, t, { type: 'sine', f: 300, end: 900, dur: 0.07, g: 0.13 }); noise(o, t + 0.05, { kind: 'lowpass', f: 1200, end: 300, dur: 0.2, g: 0.14 }); }],
     touch: [0.05, (o, t, n = 0) => { noise(o, t, { f: 1900 + n * 160, end: 700, q: 1.4, dur: 0.045, g: 0.16 }); tone(o, t, { type: 'triangle', f: 330, end: 170, dur: 0.05, g: 0.1 }); }],

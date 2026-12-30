@@ -125,7 +125,7 @@ export function createWorld(canvas, ground) {
     end() { for (const b of this.bones) b.batch.end(); }
   }
   const GRIP = new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -0.55, 0.06);
-  const made = new Map(), crowd = (key, make, cap, skin) => { if (!made.has(key)) made.set(key, new Crowd(make(), cap, undefined, skin)); return made.get(key); };
+  const made = new Map(), crowd = (key, make, cap, skin) => { if (!made.has(key)) { const fine = cap === 1 && !/^[bg]\d/.test(key); if (fine) Kit.detail(true); const f = make(); Kit.detail(false); made.set(key, new Crowd(f, cap, undefined, skin)); } return made.get(key); }; // les personnages uniques des vidéos, vus de près, ont des formes plus rondes
   // Zombies d'un type donné. style : numéro de la carte, plusieurs types y changent de tenue.
   const horde = (type, n, style) => { const own = style && type < BONE && type !== DUCK && type !== GIANT && type !== PALLET && type !== BARCODE && (style === 2 || type !== FIVES); return type === BONE && n ? crowd('sablier', () => { const k = new Kit(); hourglass(k); return { body: k }; }, 3) : type === COPY && n === VIRUS_FIGHT.mark ? crowd('copie-virus', () => boss(VIRUS), 6) : type === COPY && n > 1 ? chief(MASTER) : type === COPY && n ? crowd('copie-reine', () => reine(true), 6) : type === COPY || type === GHOST ? chief(type === COPY ? 3 : n, type === GHOST) : crowd('z' + type + (type === FIVES ? n % 2 : '') + (own ? 'w' + style : ''), () => zombie(type, n, own ? style : 0), 250); };
   const chief = (n, ghost) => ghost ? crowd('g' + n, () => boss(n), 1, ghostly) : crowd('b' + (FIRST_BOSS + n), () => boss(n), n === 3 ? 1 + HOLO.copies : n === MASTER ? 3 : 1);
@@ -206,7 +206,7 @@ export function createWorld(canvas, ground) {
   const mapAt = i => maps[i] ??= (() => { const m = i === ARENA ? buildArena() : i === CAVE ? buildCavern() : i === SERVERS ? buildServers() : i === TOUR ? buildTower() : i === ROUTE ? buildRoad() : buildMap(MAPS[i], ground[MAPS[i].key]); m.visible = false; scene.add(m); return m; })();
 
   const place = (m, x, z) => m.position.set(x, 0, z), CHILL = new T.Color('#86a8ff'); // une introduction peut emprunter une carte : elle retrouve sa place ici
-  let power = 1, frozen = 0, flow = 0, hush = 1, level = 2, W = 1, H = 1, scale = 1, night = 1, unit = 30;
+  let power = 1, frozen = 0, flow = 0, hush = 1, level = 2, W = 1, H = 1, scale = 1, night = 1, unit = 30, sharp = 1;
   const yaws = new Map();
   function setQuality(n) {
     level = n; const s = n === 2 ? 2048 : 1024; sun.castShadow = n > 0;
@@ -217,10 +217,11 @@ export function createWorld(canvas, ground) {
   function setOptions(o) { Object.assign(options, o); setLook({ rim: options.outline, sun: options.light && level > 0 }); }
   // Un boss vaincu disparaît dans un nuage de poussière.
   const dust = (x, y, r) => booms.push({ x, y, r, t: 0, dust: true });
+  const setSharp = k => { sharp = k; W = 0; }; // finesse de l'image, baissée un peu avant de retirer quoi que ce soit
   const renew = () => { W = 0; }; // surface d'affichage refaite à la prochaine image
   function resize(w, h, dpr) {
     // Nombre de points plafonné : un écran 4K ne doit pas demander quatre fois plus de travail.
-    const k = Math.min(level === 2 ? Math.min(dpr, 1.5) : level === 1 ? 1 : 0.75, Math.sqrt([0.75e6, 1.5e6, 2.6e6][level] / (w * h)));
+    const k = Math.min(level === 2 ? Math.min(dpr, 1.5) : level === 1 ? 1 : 0.75, Math.sqrt([0.75e6, 1.5e6, 2.6e6][level] / (w * h))) * sharp;
     if (w === W && h === H && k === scale) return;
     W = w; H = h; scale = k; R.setSize(Math.round(w * k), Math.round(h * k), false); for (const c of [top, eyes, rear]) { c.aspect = w / h; c.updateProjectionMatrix(); }
   }
@@ -262,7 +263,8 @@ export function createWorld(canvas, ground) {
   const spot = (x, y, h = 0) => { v1.set(x / U, h, y / U).applyMatrix4(cam.matrixWorldInverse); const d = -v1.z; if (d < 0.3) return null; v1.applyMatrix4(cam.projectionMatrix); return [(v1.x + 1) * W / 2, (1 - v1.y) * H / 2, H / (2 * Math.tan(eyes.fov * Math.PI / 360) * d), d]; };
   // Lampes des collègues pendant une panne : un cône de lumière, sans calcul d'éclairage.
   const cones = Array.from({ length: 8 }, () => { const m = new T.Mesh(new T.ConeGeometry(1.7, 6.5, 20, 1, true).translate(0, -3.25, 0).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffe9bf', transparent: true, opacity: 0.045, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false })); m.visible = false; scene.add(m); return m; });
-  const arm = new Batch(sleeve(), 1), hand = new Batch(grasp(), 1), flashlight = new Batch(prop('lamp').body, 1);
+  Kit.detail(true); const arm = new Batch(sleeve(), 1), hand = new Batch(grasp(), 1); Kit.detail(false); // toujours en gros plan
+  const flashlight = new Batch(prop('lamp').body, 1);
   // L'arme tenue, en bas à droite de l'image ; elle balance avec les pas et recule à chaque tir.
   function hold(s, f) {
     const p = s.b?.P.get(s.me); if (!p?.[4] || f.hide !== s.me) return;
@@ -365,16 +367,16 @@ export function createWorld(canvas, ground) {
       let [x, y] = at(a.P, p); if (p[0] === me && mine?.alive) ({ x, y } = mine);
       const r = roster.get(p[0]), color = r?.color ?? '#999999', job = r?.job ?? 0, old = a.P.get(p[0]);
       const dx = p[0] === me ? dir.x : old ? p[1] - old[1] : 0, dy = p[0] === me ? dir.y : old ? p[2] - old[2] : 0, moving = Math.hypot(dx, dy) > 0.01, armed = !!p[9][UP.gun];
-      const leg = side ? s.tw?.[8].find(q => q[0] === p[0]) : null, up = leg && leg[2] & 1, air = leg && !(leg[2] & 7); if (side) deep = s.tw && towers.inside(s.tw, x, y, leg) ? LANE.cabin : LANE.team + b.p.indexOf(p) * 0.03;
+      const leg = side ? s.tw?.[8].find(q => q[0] === p[0]) : null, up = leg && leg[2] & 1, [lift, off] = s.feet?.(p[0]) ?? [0, false], air = off || leg && !(leg[2] & 7); if (side) deep = s.tw && towers.inside(s.tw, x, y, leg) ? LANE.cabin : LANE.team + b.p.indexOf(p) * 0.03;
       const yaw = side ? turn('p' + p[0], up ? Math.PI : dx ? facing(dx) : yaws.get('p' + p[0]) ?? facing(1), dt) : turn('p' + p[0], moving ? Math.atan2(dx, dy) : armed ? yawOf(p[5]) : yaws.get('p' + p[0]) ?? 0, dt), X = x / U, Z = y / U;
-      out.push({ p, x, y, r }); const hidden = s.fps && (s.fps.hide === p[0] || Math.hypot(x - s.eye.x, y - s.eye.y) < 30); // un collègue collé à l'œil : on serait dans sa tête
+      out.push({ p, x, y, r, h: lift }); const hidden = s.fps && (s.fps.hide === p[0] || Math.hypot(x - s.eye.x, y - s.eye.y) < 30); // un collègue collé à l'œil : on serait dans sa tête
       if (p[10] === -1) { item('tomb').at(X, 0, Z, 0, 0.15, 0, 1); mark('thick', x, y, 26, color, 0.9); continue; }
       const kind = crowd('p' + job + color, () => employee(job, color), 8);
       if (!p[4] && hidden) continue;
       if (!p[4]) { const fall = Math.min(1, (now - w.down) / 420) ** 2; kind.put(X, 0.32 * fall + Math.sin(fall * Math.PI) * 0.25, Z + (side ? 0 : 0.5 * fall), yaw, 1.12, { lie: -1.5 * fall, arms: fall < 1 ? 'up' : undefined, tint: col.set('#b9c0cc') }); mark('disc', x, y, 44, '#ff4a3a', 0.16 + Math.sin(now / 200) * 0.06); continue; }
       if (duels.person(p, x, y, now)) continue;
       const sat = p[13] === 2;
-      if (!hidden) kind.put(X, sat ? 0.42 : 0, Z, yaw, 1.12, { walk: up ? (dy ? now / 90 : 0.6) : air ? 0.9 : (side ? dx : moving) && !sat ? now / 75 : 0, arms: up ? { l: -2.6 + Math.sin(now / 90) * (dy ? 0.5 : 0), r: -2.6 - Math.sin(now / 90) * (dy ? 0.5 : 0), wide: 0.1 } : air && !armed ? { l: -2, r: -0.4, wide: 0.5 } : armed ? 'aim' : null, hand: armed && !up ? guns : null, lie: -0.3 * ouch * ouch, tilt: Math.sin(now / 28) * 0.07 * ouch, tint: ouch ? col.setRGB(1 + ouch * 1.2, 1 - ouch * 0.35, 1 - ouch * 0.4) : WHITE });
+      if (!hidden) kind.put(X, sat ? 0.42 : lift, Z, yaw, 1.12, { walk: up ? (dy ? now / 90 : 0.6) : air ? 0.9 : (side ? dx : moving) && !sat ? now / 75 : 0, arms: up ? { l: -2.6 + Math.sin(now / 90) * (dy ? 0.5 : 0), r: -2.6 - Math.sin(now / 90) * (dy ? 0.5 : 0), wide: 0.1 } : air && !armed ? { l: -2, r: -0.4, wide: 0.5 } : armed ? 'aim' : null, hand: armed && !up ? guns : null, lie: -0.3 * ouch * ouch, tilt: Math.sin(now / 28) * 0.07 * ouch, tint: ouch ? col.setRGB(1 + ouch * 1.2, 1 - ouch * 0.35, 1 - ouch * 0.4) : WHITE });
       if (!hidden) mark('thick', x, y, 25, color, 0.95, 0.035);
       if (p[13] === 3) item('film').at(X, 0, Z, 0, now / 900, 0, 1.12);
       if (p[14]) { // l'objet unique suit son joueur
@@ -544,7 +546,9 @@ export function createWorld(canvas, ground) {
     return { team, heads, view };
   }
   let step = 0, air = 1; // temps écoulé et clarté, pour les fumées
-  const show = () => { R.render(scene, cam); if (options.light && level > 0 && cam !== eyes) (shining ??= halo(R))(scene, cam); };
+  // Les ombres sont recalculées une image sur deux : l'œil ne voit pas la différence, la carte graphique si.
+  R.shadowMap.autoUpdate = false; let turnOf = 0, shown = -1;
+  const show = () => { const here = maps.findIndex(m => m?.visible); R.shadowMap.needsUpdate = !sun.shadow.map || here < 0 || here !== shown || !(turnOf++ & 1); shown = here; R.render(scene, cam); if (options.light && level > 0 && cam !== eyes) (shining ??= halo(R))(scene, cam); };
   function flush() {
     for (const c of made.values()) c.end(); for (const p of Object.values(props)) p.end(); guns.end(); arm.end(); hand.end(); flashlight.end(); stage.end();
     for (const [k, pool] of [plain, printed].entries()) for (let i = taken[k]; i < pool.length; i++) pool[i].visible = false;
@@ -642,7 +646,7 @@ export function createWorld(canvas, ground) {
     const w = Math.min(target.width, canvas.width), t = Math.min(target.height, canvas.height), shown = maps.map(m => m?.visible); for (const [j, m] of maps.entries()) if (m) m.visible = j === i; mapAt(i).visible = true; place(mapAt(i), 0, 0); plainAir(); if (i === TOUR) mapAt(i).userData.set(null, 0, 0, 1); if (i === SERVERS) { mapAt(i).userData.light(1, 0); mapAt(i).userData.roof.visible = false; }
     if (i === ROUTE) { scene.fog = HAZE; scene.background = HAZE.color.copy(DAY); }
     const c = new T.PerspectiveCamera(24, target.width / target.height, 4, 300), round = !!MAPS[i].arena, x = round ? DIAL.x : i ? 26 : 30, z = round ? DIAL.z + 1 : i ? 17 : 20, far = round ? 1.6 : 1; c.position.set(x, 44 * far, z + 40 * far); c.lookAt(x, 0, z); if (i === ROUTE) { c.position.set(41, 15, 52); c.lookAt(29, 0, 15); } sun.target.position.set(x, 0, z); sun.position.copy(sun.target.position).add(SUN); if (i === TOUR) frameTower(c, sun, target.width, target.height, null, true);
-    R.setScissorTest(true); R.setScissor(0, 0, w, t); R.setViewport(0, 0, w, t); R.render(scene, c); R.setScissorTest(false); scene.fog = null; scene.background = BACK;
+    R.setScissorTest(true); R.setScissor(0, 0, w, t); R.setViewport(0, 0, w, t); R.shadowMap.needsUpdate = true; R.render(scene, c); R.setScissorTest(false); scene.fog = null; scene.background = BACK;
     target.getContext('2d').drawImage(canvas, 0, canvas.height - t, w, t, 0, 0, target.width, target.height); for (const [j, m] of maps.entries()) if (m) m.visible = shown[j] ?? false;
   }
   setQuality(2); mapAt(0);
@@ -660,5 +664,5 @@ export function createWorld(canvas, ground) {
   const gl = R.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   const advice = /swiftshader|llvmpipe|basic render|software/i.test(card) ? -1 : /intel|radeon\(tm\) graphics|vega|mali|adreno|powervr/i.test(card) && !/arc/i.test(card) ? 1 : 2;
   if (advice >= 0) warm();
-  return { advice, renew, setOptions, dust, intro, card, warm, draw, project, spot, resize, setQuality, shoot, hero, foe, thumb, get unit() { return unit; }, get level() { return level; }, info: R.info, renderer: R };
+  return { advice, renew, setSharp, get sharp() { return sharp; }, setOptions, dust, intro, card, warm, draw, project, spot, resize, setQuality, shoot, hero, foe, thumb, get unit() { return unit; }, get level() { return level; }, info: R.info, renderer: R };
 }

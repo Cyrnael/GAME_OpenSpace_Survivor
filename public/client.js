@@ -37,6 +37,7 @@ import { DANGER, PART, PARTS, SPOTS, pushAt, withDeck } from '../src/road.js';
 import { bendOf } from './3d/road.js';
 import { road2d, roadGround2d, bridge2d, barrier2d, blast2d, roadMarks, roadAlert, dazzle } from './road2d.js';
 import { WIRE, OUTAGE, PATCH, TOOLS } from '../src/servers.js';
+import { HOP, newHop, stepHop, footing } from '../src/hop.js';
 import { RELICS } from '../src/relics.js';
 import { relicIcon, pal2d, relics2d, pirate2d } from './relics2d.js';
 import { createAim, drawFps } from './fps.js';
@@ -112,7 +113,7 @@ function receive(m) {
   snaps.push(s);
   if (snaps.length > 30) snaps.shift();
   if (m.sv && m.phase === 'play') feel(s, prev); else if (!$('shooter').hidden) shooter({});
-  if (m.phase !== phase || !prev) { if (!MAPS[map].fps) { hits.reset(); struck.clear(); } if (m.phase === 'play' && MAPS[map].fps) { aim.reset(s.P.get(me)?.[5] || 0); hits.reset(); clearShooter(); announce(flat ? 'Vise avec la souris, garde le clic gauche appuyé pour tirer.' : 'Tourne-toi avec la souris, garde le clic gauche appuyé pour tirer.'); announce('Attention aux câbles : quand ils crépitent, écarte-toi !'); } phase = m.phase; setup = false; if (phase === 'play') { ranked = null; opened = false; } mine = null; if (phase === 'play') document.activeElement?.blur(); renderLobby(); }
+  if (m.phase !== phase || !prev) { if (!MAPS[map].fps) { hits.reset(); struck.clear(); } if (m.phase === 'play' && MAPS[map].fps) { aim.reset(s.P.get(me)?.[5] || 0); hits.reset(); clearShooter(); announce(flat ? 'Vise avec la souris, garde le clic gauche appuyé pour tirer.' : 'Tourne-toi avec la souris, garde le clic gauche appuyé pour tirer.'); announce('Attention aux câbles : quand ils crépitent, écarte-toi ou saute avec Espace !'); } phase = m.phase; setup = false; if (phase === 'play') { ranked = null; opened = false; } mine = null; if (phase === 'play') document.activeElement?.blur(); renderLobby(); }
   const p = s.P.get(me);
   if (p) {
     if (lastHp - p[3] >= 8 && !calm.matches) shake = 1; // seulement pour les gros coups
@@ -182,7 +183,7 @@ function person(id) {
   li.append(dot, nm);
   return li;
 }
-const help = () => { $('how').textContent = MAPS[map].side ? 'ou les flèches pour bouger et grimper, Espace pour sauter. Tes armes attaquent toutes seules.' : MAPS[map].fps ? 'pour bouger, la souris pour viser, clic gauche pour tirer, A pour faire demi-tour.' : 'ou les flèches pour bouger. Tes armes attaquent toutes seules.'; };
+const help = () => { $('how').textContent = MAPS[map].side ? 'ou les flèches pour bouger et grimper, Espace pour sauter. Tes armes attaquent toutes seules.' : MAPS[map].fps ? 'pour bouger, la souris pour viser, clic gauche pour tirer, Espace pour sauter, A pour faire demi-tour.' : 'ou les flèches pour bouger. Tes armes attaquent toutes seules.'; };
 function renderLobby() {
   $('join').hidden = joined; $('lobby').hidden = !joined;
   $('panel').hidden = (phase === 'play' || film) && joined; $('hud').hidden = !joined || phase !== 'play';
@@ -570,7 +571,7 @@ addEventListener('keydown', e => { if (e.code === 'Escape' && !e.repeat && joine
 
 // --- Clavier (positions physiques : ZQSD en AZERTY, WASD en QWERTY) ----------
 const keys = new Set(), DIR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
-let dir = { x: 0, y: 0 }, walk = dir, lastMove = '';
+let dir = { x: 0, y: 0 }, walk = dir, lastMove = '', movedAt = 0;
 const jumping = () => tower && joined && phase === 'play' && !picking && !paused && $('tale').hidden && $('dice').hidden && $('vote').hidden;
 function steer() {
   let x = 0, y = 0;
@@ -582,12 +583,16 @@ function steer() {
   if (joined && tower) walk = { x, y, j: keys.has('Space') }; // vue de côté : haut et bas ne ralentissent pas la course
   dir = walk;
   const m = x + ',' + y + ',' + !!dir.j;
-  if (joined && m !== lastMove) { lastMove = m; send({ t: 'move', ...dir }); }
+  if (joined && (m !== lastMove || performance.now() - movedAt > 400)) { lastMove = m; movedAt = performance.now(); send({ t: 'move', ...dir }); }
 }
-addEventListener('keydown', e => { if (DIR[e.code] && e.target.tagName !== 'INPUT') { keys.add(e.code); steer(); e.preventDefault(); } });
+// Une touche dont le relâchement se perd (menu du clic droit, autre fenêtre, fenêtre du navigateur) ne doit jamais rester enfoncée.
+const letGo = () => { if (keys.size) { keys.clear(); steer(); } };
+addEventListener('keydown', e => { if (e.altKey || e.metaKey) return letGo(); if (DIR[e.code] && !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) { keys.add(e.code); steer(); e.preventDefault(); } });
 addEventListener('keydown', e => { if (e.code === 'Space' && jumping() && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) { keys.add('Space'); steer(); e.preventDefault(); } });
-addEventListener('keyup', e => { if (keys.delete(e.code)) steer(); });
-addEventListener('blur', () => { keys.clear(); steer(); });
+addEventListener('keyup', e => { if (!e.code || e.key === 'Meta' || e.key === 'Alt') letGo(); else if (keys.delete(e.code)) steer(); });
+addEventListener('blur', letGo); document.addEventListener('visibilitychange', letGo); document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) letGo(); });
+addEventListener('focusin', e => { if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) letGo(); });
+addEventListener('contextmenu', e => { if (joined && phase === 'play' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) e.preventDefault(); letGo(); }); // clic droit : pas de menu en pleine partie
 
 // --- Visée à la première personne (salle des serveurs) -------------------------
 let centre = null, hitAt = -1e9, hurt = null, shockAt = 0; // place du joueur à l'écran en 2D ; dernier zombie touché ; dernier coup reçu
@@ -596,6 +601,16 @@ const aim = createAim({
   ready: () => joined && phase === 'play' && !!MAPS[map].fps && !picking && !paused && $('tale').hidden && $('pause').hidden && !document.querySelector('dialog[open]'),
   onFree: () => mode === 'solo' ? send({ t: 'pause', on: true }) : menu(true),
 });
+aim.onLeap = () => { if (mine?.alive && mine.hop) mine.hop.buf = HOP.early; };
+// Hauteur des pieds d'un joueur entre deux images reçues, et s'il est en l'air.
+const feetOf = (a, b, k, id) => { const row = s => s?.sv?.[4].find(r => r[0] === id), r = row(b), o = row(a) ?? r; return r ? [(o[6] + (r[6] - o[6]) * k) / 100, !!r[7]] : [0, false]; };
+// Son propre saut part tout de suite ; si l'hôte n'est pas d'accord longtemps, il a raison.
+function hopTick(real, stuck, solid) {
+  const q = mine.hop ??= { ...newHop(), see: 0, dip: 0, odd: 0 }, host = snaps.at(-1)?.sv?.[4].find(r => r[0] === me); if (!host) return;
+  const did = stepHop(q, mine, solid, real, stuck); if (did === 1) hear('hop'); if (did === -1) { hear('land'); q.dip = 1; }
+  q.odd = q.on && !host[7] && Math.abs(q.h - host[6] / 100) > 0.3 ? q.odd + real : 0; if (q.odd > 0.35) { q.h = host[6] / 100; q.odd = 0; }
+  q.see += (q.h - q.see) * (1 - Math.exp(-real * 28)); q.dip = Math.max(0, q.dip - real * 6);
+}
 $('mouse').oninput = e => aim.setSpeed(+e.target.value);
 // Ce que la dernière image du jeu change pour soi : recul de l'arme, zombie touché, coup reçu.
 const hits = createImpacts(() => calm.matches);
@@ -741,7 +756,7 @@ function setImage(q) {
     catch (e) { console.warn('Affichage 3D indisponible :', e.message); level = -1; for (const o of $('image').options) o.disabled = o.value !== '2d'; }
   }
   if (q === 'auto' && world && Number.isNaN(autoLevel)) level = autoLevel = world.advice; // selon la carte graphique
-  flat = level < 0; if (!flat) { world.setQuality(level); world.resize(innerWidth, innerHeight, devicePixelRatio || 1); }
+  flat = level < 0; if (!flat) { world.setSharp(1); world.setQuality(level); world.resize(innerWidth, innerHeight, devicePixelRatio || 1); }
   setExtras();
   $('image').value = !world || (flat && q !== 'auto') ? '2d' : q; $('gl').hidden = flat;
 }
@@ -761,6 +776,7 @@ function watchPace(ms) {
   // Trop lent : moins de 45 images par seconde, ou trop d'à-coups. Au dernier cran avant la 2D, moins de 25.
   const slow = autoLevel ? paceTime / pace > 22 || late / pace > 0.1 : paceTime / pace > 40; pace = paceTime = late = 0;
   if (!slow) return;
+  if (world.sharp > 0.9) return world.setSharp(0.82); // d'abord une image à peine moins fine, sans rien retirer
   if (extras.outline || extras.light) { localStorage.setItem('contour', 0); localStorage.setItem('lumieres', 0); setExtras(); return announce('Contour et lumières coupés pour que le jeu reste fluide.'); }
   autoLevel--; localStorage.setItem('image-auto', autoLevel); setImage('auto');
   if (flat) refreshImage();
@@ -1443,6 +1459,7 @@ function frame(now) {
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
 
   const fps = joined && phase === 'play' && MAPS[map].fps; $('lock').hidden = true;
+  if (joined && phase === 'play' && !fps) steer(); // l'hôte reçoit régulièrement la direction, même si un message s'est perdu
   if (fps) { steer(); dir = aim.tick(now, real, walk, centre); $('lock').hidden = flat || aim.locked() || $('panel').hidden === false || !$('tale').hidden || picking || paused || !$('pause').hidden; } else if (aim.locked()) aim.release();
   // Son propre personnage bouge tout de suite, puis se recale sur l'hôte.
   if (mine?.alive && phase !== 'over' && !picking && !paused && $('tale').hidden) {
@@ -1451,14 +1468,15 @@ function frame(now) {
     const solid = [...free ? through(solids(map, last?.fr)) : solids(map, last?.fr), ...lorry], [off, belt] = last?.bt ?? [0, 0], since = clamp((now - lag - mine.seen) / 1000, 0, 0.15), boxes = belt ? crates(off + belt * since) : []; solid.disc = MAPS[map].obstacles.disc; solid.hull = MAPS[map].obstacles.hull; if (last?.rd?.[5]) { const deck = withDeck(MAPS[map].obstacles, last.rd[5]); solid.push(...deck.slice(MAPS[map].obstacles.length)); solid.hull = deck.hull; } // la remorque du dernier boss
     const bend = last?.rd?.[4], shove = bend?.[0] === DANGER.bend ? pushAt(bend[2], bend[1] / 100 + since) : 0; // virage : tout le monde est poussé
     const loose = snaps.at(-1)?.P.get(me)?.[13], go = loose ? { x: 0, y: 0 } : dir; // emporté ou en glissade : on suit l'hôte de près
+    let ground = solid; if (fps) { for (let left = real; left > 1e-6; left -= 0.034) hopTick(Math.min(left, 0.034), !!loose, solid); if (mine.hop?.h > 0) { ground = footing(solid, mine.hop.h); ground.disc = solid.disc; ground.hull = solid.hull; } }
     for (let left = real; left > 0; left -= 0.05) { const t = Math.min(left, 0.05); if (last?.cd) { // sol verglacé : même inertie que chez l'hôte
       const hold = 1 - Math.exp(-grip(mine, last.cd[4][0] !== 2) * t); if (loose > 3) mine.vx = mine.vy = 0;
       mine.vx += (dir.x * mine.speed - mine.vx) * hold; mine.vy += (dir.y * mine.speed - mine.vy) * hold; if (!(loose > 3)) moveCircle(mine, mine.vx * t, mine.vy * t, PLAYER.r, solid);
-    } else moveCircle(mine, (go.x * mine.speed + shove) * t, go.y * mine.speed * t, PLAYER.r, solid); if (belt && !(loose === 1 || loose === 2)) carry(mine, PLAYER.r, belt, boxes, t, solid); }
-    if (!free && last?.ft) bump(mine, PLAYER.r, last.z.filter(e => e[3] === BONE).map(e => ({ x: e[1], y: e[2] })), (o, dx, dy, r) => moveCircle(o, dx, dy, r, solid));
+    } else moveCircle(mine, (go.x * mine.speed + shove) * t, go.y * mine.speed * t, PLAYER.r, ground); if (belt && !(loose === 1 || loose === 2)) carry(mine, PLAYER.r, belt, boxes, t, solid); }
+    if (!free && last?.ft) bump(mine, PLAYER.r, last.z.filter(e => e[3] === BONE).map(e => ({ x: e[1], y: e[2] })), (o, dx, dy, r) => moveCircle(o, dx, dy, r, ground));
     // La position de l'hôte est prolongée jusqu'à maintenant : sans cela, elle avance par bonds et la caméra tremble.
     const pull = 1 - Math.exp(-real * (loose ? 14 : dir.x || dir.y ? 2 : last?.cd ? 4 : 8)), age = since, to = { x: mine.sx, y: mine.sy };
-    if (last?.cd) moveCircle(to, loose > 3 ? 0 : mine.vx * age, loose > 3 ? 0 : mine.vy * age, PLAYER.r, solid); else moveCircle(to, (go.x * mine.speed + shove) * age, go.y * mine.speed * age, PLAYER.r, solid);
+    if (last?.cd) moveCircle(to, loose > 3 ? 0 : mine.vx * age, loose > 3 ? 0 : mine.vy * age, PLAYER.r, solid); else moveCircle(to, (go.x * mine.speed + shove) * age, go.y * mine.speed * age, PLAYER.r, ground);
     if (belt && !(loose === 1 || loose === 2)) carry(to, PLAYER.r, belt, boxes, age, solid);
     mine.x += (to.x - mine.x) * pull; mine.y += (to.y - mine.y) * pull;
   } }
@@ -1582,6 +1600,7 @@ zone2d(g, q[1], q[2], q[3], f, now);
       else {
         if (p[10] === -2) { g.strokeStyle = '#ffe14d'; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 2, 30, 0, 7); g.stroke(); disc(g, x, y - 2, 30, '#ffe14d33'); }
         g.strokeStyle = r?.color ?? '#fff'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 15, 20, 9, 0, 0, 7); g.stroke();
+        if (b.sv) { const h = p[0] === me ? mine?.hop?.see ?? 0 : feetOf(a, b, k, p[0])[0]; if (h > 0.02) { disc(g, x, y + 15, 13, '#0004'); y -= h * 26; } }
         employee2d(x, y, PLAYER.r, r?.color ?? '#999', r?.job ?? 0, moving ? now / 75 : 0, Math.cos(p[5]) >= 0);
         if (p[17] >= 0) iceBlock2d(g, x, y, PLAYER.r, p[17]);
         if (p[13] === 3) wrap(x, y, PLAYER.r, true);
@@ -1716,8 +1735,8 @@ function frame3d({ sway, W, H, dpr, eye, b, a, k, now, dt, fps, seen }) {
   const at = (m, e) => lerpMap(m, [0, e], k, e[0]), ev = b?.ev?.[0] === EVENT.drill ? b.ev.with(7, fireNow(a.ev, b.ev, k)) : b?.ev, offline = ev?.[0] === EVENT.wifi;
   const dev = b ? b.d.map(d => [d[0], ...at(a.D, d), ...d.slice(3)]) : [], orbit = !b || picking || paused || b === a || b.orbit < a.orbit ? b?.orbit ?? 0 : a.orbit + (b.orbit - a.orbit) * k;
   const down = fps && seen === me && mine && !mine.alive, still0 = !(walk.x || walk.y);
-  const view = fps && { yaw: aim.yaw, pitch: aim.pitch, h: down ? 0.55 : 1.68 + (still0 || calm.matches ? 0 : Math.sin(aim.bob * 2) * 0.03), roll: down ? 0.45 : aim.flinch ** 2 * 0.055 * aim.tilt, bob: aim.bob, kick: aim.kick, still: still0 || calm.matches, hide: seen, off: b?.sv?.[3] > 0 && b.sv[4].find(r => r[0] === me)?.[1] === UP.gun };
-  const { team, heads } = world.draw({ hits, fps: view, sv: b?.sv, W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1], shake: sway }, tw: towerNow(a, b, k), map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, rd: b && roadNow(a?.rd, b.rd, k), cd: b?.cd, ft: b?.ft && [b.ft[0], b.ft[1], b.ft[2], areaNow(a.ft, b.ft, k), b.ft[4], b.ft[5], b.ft[6], b.ft[7] && thingsNow(a, b, k), b.ft[8]], ride: rideNow(a?.v, b?.v, k), gag: b?.gag, belt: beltNow(a?.bt, b?.bt, k), fallen: b?.fr ?? [], fx, rings, parts });
+  const view = fps && { yaw: aim.yaw, pitch: aim.pitch, h: down ? 0.55 : 1.68 + (seen === me && mine ? (mine.hop?.see ?? 0) - (calm.matches ? 0 : 0.09 * Math.sin(Math.PI * (mine.hop?.dip ?? 0))) : feetOf(a, b, k, seen)[0]) + (still0 || calm.matches ? 0 : Math.sin(aim.bob * 2) * 0.03), roll: down ? 0.45 : aim.flinch ** 2 * 0.055 * aim.tilt, bob: aim.bob, kick: aim.kick, still: still0 || calm.matches, hide: seen, off: b?.sv?.[3] > 0 && b.sv[4].find(r => r[0] === me)?.[1] === UP.gun };
+  const { team, heads } = world.draw({ feet: b?.sv && (id => feetOf(a, b, k, id)), hits, fps: view, sv: b?.sv, W, H, dpr, eye: { x: eye.x + sway[0], y: eye.y + sway[1], shake: sway }, tw: towerNow(a, b, k), map, b, a, k, now, dt, at, me, mine, roster, dir, orbit, dev, offline, ev, rd: b && roadNow(a?.rd, b.rd, k), cd: b?.cd, ft: b?.ft && [b.ft[0], b.ft[1], b.ft[2], areaNow(a.ft, b.ft, k), b.ft[4], b.ft[5], b.ft[6], b.ft[7] && thingsNow(a, b, k), b.ft[8]], ride: rideNow(a?.v, b?.v, k), gag: b?.gag, belt: beltNow(a?.bt, b?.bt, k), fallen: b?.fr ?? [], fx, rings, parts });
   if (!b) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineJoin = 'round';
   if (fps) {

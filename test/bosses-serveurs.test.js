@@ -71,3 +71,8 @@ test('battre un boss ou perdre un joueur en plein combat ne laisse rien de coinc
     expect(outage(g)).toBe(false); if (g.phase === 'play') { expect(g.fight).toBe(null); for (const p of g.players.values()) expect(p.held > g.time).toBe(false); } else expect(n).toBe(23);
   }
 });
+
+test('le laser du Serveur central passe sous un joueur qui saute, pas sous un joueur juste perché', () => {
+  const burnt = (h, on) => { const { b, p, f, run, use } = duel(23); put(p, b.x + 260, b.y); use('laser'); Object.assign(f.laser, { a: -0.9, dir: 1 }); const hp = p.hp; let hit = false; run(TOWER.laser.warn + TOWER.laser.last, () => { put(p, b.x + 260, b.y); f.turrets = []; p.view.hop = { h, v: 1, on, buf: 0 }; if (p.hp < hp) hit = true; }); return hit; };
+  expect(burnt(0.9, false)).toBe(false); expect(burnt(0, true)).toBe(true); expect(burnt(0.1, false)).toBe(true);
+});

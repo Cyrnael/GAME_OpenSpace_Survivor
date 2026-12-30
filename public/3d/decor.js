@@ -6,7 +6,7 @@ import * as T from 'three';
 import { Kit } from './kit.js';
 import { mug, COLD_TAG } from './people.js';
 import { WORLD } from '../../src/shared.js';
-import { matter, ground as shade, contact } from './look.js';
+import { tiles, matter, ground as shade, contact } from './look.js';
 
 export const U = 40; // une unité 3D = 40 points du jeu
 let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -248,7 +248,19 @@ function coldWalls(k) {
 let snow = false; // arbres et buissons enneigés autour de la chambre froide
 const tree = (k, x, z, s = 1) => k.at(x, 0, z, t => { t.tube(0.22, 0.3, 1.6, '#7a5236', 0, 0.8, 0); for (const [u, h, v, q, c] of [[0, 2.3, 0, 3.4, '#3f9a55'], [0.6, 1.9, 0.4, 2.4, '#57b566'], [-0.6, 2, 0.2, 2.5, '#348a4b'], [0.1, 3, -0.1, 2.3, '#6cc777']]) t.ball(0.35, snow ? (c > '#5' ? '#ffffff' : '#d3e6f0') : c, u, h, v, { scale: [q, q * 0.85, q] }); }, [0, x * 1.7, 0], s);
 const bush = (k, x, z) => { for (let i = 0; i < 3; i++) k.ball(0.31, (snow ? ['#ffffff', '#dcebf4', '#ffffff'] : ['#3f9a55', '#57b566', '#348a4b'])[i], x + (i - 1) * 0.55, 0.3, z + i % 2 * 0.2, { scale: [1.6, 1.4, 1.5] }); };
-const car = (k, x, z, c, turn = 0) => k.at(x, 0, z, a => { a.soft(1.9, 0.6, 3.9, c, 0, 0.6, 0, 0.2).soft(1.6, 0.6, 2, '#26324a', 0, 1.1, -0.15, 0.2).soft(1.5, 0.1, 1.5, c, 0, 1.42, -0.15, 0.04); for (const u of [-1, 1]) { for (const v of [-1.2, 1.2]) a.tube(0.35, 0.35, 0.25, '#171a20', u * 0.85, 0.35, v, { rot: [0, 0, 1.57] }); a.box(0.35, 0.16, 0.06, '#fff3c4', u * 0.6, 0.68, 1.95, { glow: true }).box(0.35, 0.16, 0.06, '#e23a2c', u * 0.6, 0.68, -1.95, { glow: true }); } }, [0, turn, 0]);
+const car = (k, x, z, c, turn = 0) => k.at(x, 0, z, a => {
+  // Caisse, capot et coffre ; habitacle vitré qui se resserre vers le toit ; roues avec enjoliveurs.
+  a.soft(1.9, 0.5, 3.9, c, 0, 0.58, 0, 0.18).box(1.92, 0.07, 3.3, '#1f2630', 0, 0.4, 0);
+  const rim = (w, l, z0, y) => (_, v) => { const t = v * Math.PI * 2, q = n => Math.sign(n) * Math.abs(n) ** 0.35; return [q(Math.sin(t)) * w, y, q(Math.cos(t)) * l + z0]; }, low = rim(0.86, 1.28, -0.2, 0.8), high = rim(0.68, 0.82, -0.28, 1.36), n = a.sides(16, 1.5);
+  a.sheet(2, n, (u, v) => u ? low(u, v) : high(u, v), '#24324a', { loop: true });
+  a.sheet(3, n, (u, v) => { const [px, , pz] = high(0, v), f = [0, 0.94, 1.04][Math.round(u * 2)]; return [px * f, [1.44, 1.43, 1.35][Math.round(u * 2)], (pz + 0.28) * f - 0.28]; }, c, { loop: true }); // toit
+  for (const u of [-1, 1]) {
+    for (const [z1, z2] of [[1.02, 0.5], [-0.2, -0.24], [-1.42, -1.06]]) a.at(u * 0.785, 1.08, (z1 + z2) / 2, q => q.box(0.05, 0.6, 0.09, c, 0, 0, 0), [Math.atan2(z2 - z1, 0.56), 0, u * 0.31]); // montants
+    for (const v of [-1.2, 1.2]) a.tube(0.36, 0.36, 0.24, '#15181e', u * 0.86, 0.36, v, { rot: [0, 0, 1.57], sides: a.sides(16, 1.5) }).tube(0.19, 0.22, 0.05, '#c5ccd3', u * 0.985, 0.36, v, { rot: [0, 0, u * -1.57], sides: a.sides(10, 1.6) });
+    a.box(0.38, 0.15, 0.06, '#fff3c4', u * 0.62, 0.68, 1.94, { glow: true }).box(0.38, 0.13, 0.06, '#e23a2c', u * 0.62, 0.68, -1.94, { glow: true }).box(0.16, 0.1, 0.12, c, u * 1, 0.9, 0.72);
+  }
+  a.box(0.7, 0.13, 0.05, '#1f2630', 0, 0.66, 1.94).box(0.5, 0.12, 0.04, '#f4f4ee', 0, 0.48, 1.96).box(0.5, 0.12, 0.04, '#f4f4ee', 0, 0.48, -1.96);
+}, [0, turn, 0]);
 function truck(k, x, z, c) { // remorque à quai, cabine vers le sud
   k.box(3, 2.3, 7, '#eef2f5', x, 1.65, z + 3.5).box(3.02, 0.5, 7.02, c, x, 1.5, z + 3.5).box(2.7, 0.3, 7, '#2b3338', x, 0.4, z + 3.5).soft(2.8, 2.1, 1.9, c, x, 1.35, z + 8.3, 0.15).box(2.3, 0.8, 0.06, '#26324a', x, 1.75, z + 9.26);
   for (const u of [-1, 1]) for (const v of [1.2, 2.2, 5.8, 8.4]) k.tube(0.42, 0.42, 0.35, '#171a20', x + u * 1.25, 0.42, z + v, { rot: [0, 0, 1.57] });
@@ -297,7 +309,7 @@ export function buildMap({ key, obstacles }, ground) {
   const paintwork = matter(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 })), shine = new T.MeshBasicMaterial({ vertexColors: true });
   const sides = { north: new Kit(), south: new Kit(), west: new Kit(), east: new Kit() }; outside(sides, office);
   // L'extérieur est découpé par côté : la carte graphique ignore ce qui est hors de l'image.
-  for (const kit of [k, ...Object.values(sides)]) for (const [part, material] of [['solid', paintwork], ['glow', shine]]) { const geo = kit.build(part); if (geo) { if (part === 'solid') shade(geo); const m = new T.Mesh(geo, material); m.castShadow = m.receiveShadow = part === 'solid'; group.add(m); } }
+  for (const kit of [k, ...Object.values(sides)]) for (const [part, material] of [['solid', paintwork], ['glow', shine]]) { const geo = kit.build(part); if (geo) { if (part === 'solid') shade(geo); for (const g of kit === k && geo.index.count > 9000 ? tiles(geo) : [geo]) { const m = new T.Mesh(g, material); m.castShadow = m.receiveShadow = part === 'solid'; group.add(m); } } }
   const flat = (w, h, map, x, y, z, roughness = 0.9, kind = 'concrete', cover = null) => { const m = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), matter(new T.MeshStandardMaterial({ map, roughness }), kind, cover)); m.position.set(x, y, z); m.receiveShadow = true; group.add(m); };
   flat(W + 110, H + 110, cold ? drift() : lawn(), W / 2, -0.06, H / 2);
   if (office) { flat(W, H, carpet(), W / 2, 0, H / 2, 0.95, 'carpet', comfort(obstacles)); flat(10, 6.5, parquet(), 1200 / U, 0.012, 800 / U, 0.42, 'concrete', paint(500, 325, g => contact(g, [{ x: 250 - 80 * 1.25, y: 162 - 40 * 1.25, w: 200, h: 100 }], 1, 0.5))); }
@@ -307,7 +319,7 @@ export function buildMap({ key, obstacles }, ground) {
 }
 
 // Salle de réunion de l'introduction, centrée sur la table.
-export const carKit = color => { const k = new Kit(); car(k, 0, 0, color); return k; };
+export const carKit = color => { Kit.detail(true); const k = new Kit(); Kit.detail(false); car(k, 0, 0, color); return k; };
 export const asKit = (k, kind) => ['solid', 'glow'].flatMap(part => { const geo = k.build(part); if (!geo) return []; if (part === 'solid') shade(geo); const m = new T.Mesh(geo, part === 'solid' ? matter(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), kind) : new T.MeshBasicMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = part === 'solid'; return [m]; });
 
 // Décor de l'introduction de l'entrepôt : la cour, la façade avec sa porte de quai, et l'allée derrière.

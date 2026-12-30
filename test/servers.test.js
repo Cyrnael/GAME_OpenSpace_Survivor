@@ -91,3 +91,34 @@ test('à l\'écran, un zombie battu laisse un corps qui disparaît, et les dég�
   h.add([row(9, 1)], 1200, 1); expect(h.nums(1210)).toHaveLength(1); expect(h.nums(1210)[0].dmg).toBe(21); expect(h.dead(7)).toBe(true); expect(h.combo).toBe(1);
   const [b] = h.bodies(1900); expect(b.x).toBeGreaterThan(130); expect(Math.abs(b.lie)).toBeGreaterThan(1.3); expect(h.bodies(3100)).toHaveLength(0);
 });
+
+// --- Le saut, avec la barre d'espace
+import { HOP, TOPS, newHop, stepHop } from '../src/hop.js';
+const leap = (g, p) => { g.setAim(p.id, p.aim, false, p.view.leap < 0 ? 0 : p.view.leap); g.setAim(p.id, p.aim, false, p.view.leap + 1); };
+
+test('Espace fait sauter : on monte à un mètre environ, on retombe, et un seul appui ne fait qu\'un saut', () => {
+  const [g, p] = room(); Object.assign(p, { x: 1200, y: 1000, safe: 1e9 }); run(g, 0.2); expect(p.view.hop.h).toBe(0);
+  leap(g, p); let top = 0, n = 0; while (n++ < 60) { g.step(1 / 30); top = Math.max(top, p.view.hop.h); } expect(top).toBeGreaterThan(1.05); expect(top).toBeLessThan(1.3); expect(p.view.hop).toMatchObject({ h: 0, on: true });
+  run(g, 1); expect(p.view.hop.h).toBe(0); leap(g, p); run(g, 0.2); expect(p.view.hop.on).toBe(false); expect(g.snapshot().sv[4][0].slice(6)).toEqual([Math.round(p.view.hop.h * 100), 1]);
+  for (const j of [NaN, 'x', null, {}, -5, 1.5]) g.setAim(1, 0, false, j); run(g, 1); expect(Number.isFinite(p.view.hop.h)).toBe(true);
+});
+
+test('un saut passe au-dessus d\'un câble sous tension et par-dessus une batterie, jamais à travers une baie', () => {
+  const [g, p] = room(), c = CABLES[0], x = (c.x1 + c.x2) / 2, y = (c.y1 + c.y2) / 2; p.up.fill(0); Object.assign(p, { x, y, safe: 0 }); leap(g, p); run(g, 0.1); expect(p.view.hop.h).toBeGreaterThan(HOP.cable);
+  Object.assign(g.srv.wires[0], { state: WIRE.live, left: 9 }); p.x = x; p.y = y; g.step(1 / 30); expect(p.hp).toBe(p.maxHp); run(g, 1); expect(p.hp).toBeLessThan(p.maxHp);
+  const { obstacles } = MAPS[SERVERS], low = obstacles.find(f => f.kind === 'ups'), cross = jump => { const [h, q] = room(); q.safe = 1e9; Object.assign(q, { x: low.x + low.w / 2, y: low.y - PLAYER.r - 25 }); h.setInput(1, 0, 1); if (jump) leap(h, q); run(h, 0.75); return q.y; };
+  expect(cross(false)).toBeLessThan(low.y); expect(cross(true)).toBeGreaterThan(low.y + low.h / 2);
+  const rack = obstacles.find(f => f.kind === 'server' && f.w > f.h), [h, q] = room(); q.safe = 1e9; Object.assign(q, { x: rack.x + rack.w / 2, y: rack.y - PLAYER.r - 5 }); h.setInput(1, 0, 1); for (let i = 0; i < 4; i++) { leap(h, q); run(h, 0.7); } expect(q.y).toBeLessThan(rack.y);
+});
+
+test('sur le pupitre on reste debout, les zombies y mordent encore, et on en redescend', () => {
+  const [g, p] = room(), desk = MAPS[SERVERS].obstacles.find(f => f.kind === 'console'); p.up.fill(0); Object.assign(p, { x: desk.x + desk.w / 2, y: desk.y + desk.h + PLAYER.r + 12, safe: 1e9 }); g.setInput(1, 0, -1); leap(g, p); run(g, 0.4); g.setInput(1, 0, 0); run(g, 1);
+  expect(p.view.hop).toMatchObject({ h: TOPS.console, on: true }); expect(p.y).toBeLessThan(desk.y + desk.h); const at = { x: p.x, y: p.y }; run(g, 2); expect({ x: p.x, y: p.y }).toEqual(at);
+  p.safe = 0; const z = foe(g, p.x, desk.y + desk.h + 30); z.stun = 0; run(g, 8); expect(p.hp).toBeLessThan(p.maxHp); g.zombies = [];
+  g.setInput(1, 0, 1); run(g, 1.2); expect(p.view.hop).toMatchObject({ h: 0, on: true }); expect(p.y).toBeGreaterThan(desk.y + desk.h);
+});
+
+test('le saut est le même à 30 ou à 144 images par seconde', () => {
+  const peak = dt => { const q = newHop(), o = { x: 1200, y: 1000 }; q.buf = HOP.early; let top = 0, t = 0; do { stepHop(q, o, [], dt); top = Math.max(top, q.h); t += dt; } while (!q.on && t < 2); return [top, t]; };
+  const [a, s] = peak(1 / 30), [b, u] = peak(1 / 144); expect(Math.abs(a - b)).toBeLessThan(0.05); expect(Math.abs(s - u)).toBeLessThan(0.05);
+});

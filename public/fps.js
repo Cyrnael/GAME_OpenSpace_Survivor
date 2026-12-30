@@ -8,11 +8,11 @@ import { TOWER } from '../src/fights-serveurs.js';
 import { nextSign } from './duels-serveurs2d.js';
 import { aids } from './signs2d.js';
 
-const PITCH = 0.7, ABOUT = 0.2, TURN = 2.4, KEYS = { ArrowLeft: -1, ArrowRight: 1 }, TRIGGER = ['Space', 'Enter'];
+const PITCH = 0.7, ABOUT = 0.2, TURN = 2.4, KEYS = { ArrowLeft: -1, ArrowRight: 1 }, TRIGGER = ['Enter'];
 
 // send(message) ; ready() : la partie se joue, sans menu ouvert ; flat() : affichage 2D, on vise avec le pointeur ; onFree() : Échap a libéré la souris.
 export function createAim({ canvas, send, ready, flat, onFree }) {
-  const held = new Set(), s = { yaw: 0, pitch: 0, fire: false, bob: 0, kick: 0, about: 0, flinch: 0, tilt: 0, speed: clamp(+(localStorage.getItem('souris') ?? 50) || 50, 5, 100), freed: -1e9 };
+  const held = new Set(), s = { yaw: 0, pitch: 0, fire: false, bob: 0, kick: 0, about: 0, flinch: 0, tilt: 0, leap: 0, onLeap: null, speed: clamp(+(localStorage.getItem('souris') ?? 50) || 50, 5, 100), freed: -1e9 };
   let mouse = false, own = false, x = 0, y = 0, last = '', sentAt = 0, was = false, grace = 0; // grace : la souris reprise juste avant la fin d'une pause
   const locked = () => document.pointerLockElement === canvas;
   s.locked = locked;
@@ -35,10 +35,10 @@ export function createAim({ canvas, send, ready, flat, onFree }) {
   const turnAbout = () => { if (!flat() && !s.about) s.about = Math.PI; };
   addEventListener('mousedown', e => { if (!ready() || e.button || e.target.closest?.('#sound,button,input,select,dialog')) return; if (!flat() && !locked()) return s.lock(); mouse = true; });
   addEventListener('mouseup', e => { if (!e.button) mouse = false; });
-  addEventListener('contextmenu', e => { if (ready()) e.preventDefault(); });
-  addEventListener('keydown', e => { if (!ready() || e.target.closest?.('button,input,select')) return; if (e.code === 'KeyQ' && !e.repeat) return turnAbout(); if (TRIGGER.includes(e.code) || !flat() && KEYS[e.code]) { held.add(e.code); e.preventDefault(); } });
+  addEventListener('contextmenu', e => { if (ready()) e.preventDefault(); held.clear(); });
+  addEventListener('keydown', e => { if (!ready() || e.target.closest?.('button,input,select')) return; if (e.code === 'KeyQ' && !e.repeat) return turnAbout(); if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { s.leap = (s.leap + 1) % 1e6; s.onLeap?.(); } return; } if (TRIGGER.includes(e.code) || !flat() && KEYS[e.code]) { held.add(e.code); e.preventDefault(); } });
   addEventListener('keyup', e => held.delete(e.code));
-  addEventListener('blur', () => { held.clear(); mouse = false; });
+  const drop = () => { held.clear(); mouse = false; }; addEventListener('blur', drop); document.addEventListener('visibilitychange', drop);
 
   // Une fois par image. walk : touches de déplacement ; centre : place du joueur à l'écran, en 2D. Renvoie la direction de marche dans la salle.
   s.tick = (now, dt, walk, centre) => {
@@ -51,8 +51,8 @@ export function createAim({ canvas, send, ready, flat, onFree }) {
     s.fire = on && (mouse || TRIGGER.some(k => held.has(k)));
     const c = Math.cos(s.yaw), n = Math.sin(s.yaw), dir = flat() ? walk : { x: -c * walk.y - n * walk.x, y: -n * walk.y + c * walk.x };
     s.bob += walk.x || walk.y ? dt * 9.5 : 0; s.kick = Math.max(0, s.kick - dt * 7);
-    const m = { t: 'move', x: Math.round(dir.x * 1e3) / 1e3, y: Math.round(dir.y * 1e3) / 1e3, a: Math.round(Math.atan2(n, c) * 1e3) / 1e3, f: s.fire ? 1 : 0 }, key = JSON.stringify(m);
-    if (key !== last && now - sentAt > 30) { last = key; sentAt = now; send(m); }
+    const m = { t: 'move', x: Math.round(dir.x * 1e3) / 1e3, y: Math.round(dir.y * 1e3) / 1e3, a: Math.round(Math.atan2(n, c) * 1e3) / 1e3, f: s.fire ? 1 : 0, j: s.leap }, key = JSON.stringify(m);
+    if (key !== last && now - sentAt > 30 || now - sentAt > 400) { last = key; sentAt = now; send(m); }
     return dir;
   };
   s.reset = yaw => { s.yaw = yaw; s.pitch = s.about = s.flinch = 0; last = ''; };
@@ -69,8 +69,8 @@ export function drawFps(o) {
     if (h.hp >= 100 || h.type === DUCK || h.state === 22) continue; const p = spot(h.x, h.y, 2.2 * h.size); if (!p || p[3] > 18 || dark && p[3] > 7 || !sees(eye, h, obstacles)) continue;
     bar(p[0], p[1], clamp(p[2] * 0.8 * h.size, 14, 130), clamp(p[2] * 0.06, 3, 7), h.hp / 100, '#ff6b57');
   }
-  for (const { p, x, y, r } of team) {
-    if (p[0] === me || p[0] === o.hide) continue; const up = p[4], s = spot(x, y, up ? 2.6 : 1.2); if (!s) continue;
+  for (const { p, x, y, r, h } of team) {
+    if (p[0] === me || p[0] === o.hide) continue; const up = p[4], s = spot(x, y, up ? 2.6 + (h ?? 0) : 1.2); if (!s) continue;
     const near = clamp(1.25 - s[3] / 40, 0.75, 1.15) * q; g.globalAlpha = sees(eye, { x, y }, obstacles) ? 1 : 0.6;
     text(r?.name ?? '', s[0], s[1], 17 * near, '#fff');
     if (up) bar(s[0], s[1] + 7 * near, 60 * near, 5 * near, p[3] / 100, p[3] > 35 ? '#5fe08f' : '#ff6b57');

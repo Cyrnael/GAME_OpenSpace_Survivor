@@ -68,6 +68,17 @@ export function contact(g, boxes, k = 1, force = 0.5) {
   g.restore();
 }
 
+// Découpe un grand décor en carreaux : la carte graphique saute ceux qui sont hors de l'image.
+export function tiles(geo, size = 10) {
+  const p = geo.attributes.position, idx = geo.index.array, bins = new Map();
+  for (let i = 0; i < idx.length; i += 3) { const mid = f => Math.floor((p[f](idx[i]) + p[f](idx[i + 1]) + p[f](idx[i + 2])) / 3 / size), key = mid('getX') + ',' + mid('getZ'); if (!bins.has(key)) bins.set(key, []); bins.get(key).push(idx[i], idx[i + 1], idx[i + 2]); }
+  return [...bins.values()].map(list => {
+    const seen = new Map(), g = new T.BufferGeometry(), index = list.map(v => { if (!seen.has(v)) seen.set(v, seen.size); return seen.get(v); });
+    for (const name of Object.keys(geo.attributes)) { const a = geo.attributes[name], n = a.itemSize, out = new Float32Array(seen.size * n); let j = 0; for (const v of seen.keys()) { for (let c = 0; c < n; c++) out[j * n + c] = a.array[v * n + c]; j++; } g.setAttribute(name, new T.BufferAttribute(out, n)); }
+    g.setIndex(index); return g;
+  });
+}
+
 // Contour sombre : la même forme, à peine gonflée, vue de l'intérieur. Son épaisseur suit la distance, pour rester un trait fin même en gros plan.
 // Le trait est aussi reculé dans l'image : seul le tour du personnage est souligné, pas chaque détail posé sur lui.
 const ink = new T.MeshBasicMaterial({ color: '#1b1830', side: T.BackSide });
@@ -79,7 +90,9 @@ ink.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#includ
   vec4 mvPosition = pose * vec4(transformed, 1.0);
   mvPosition.xyz += normalize(mat3(pose) * normal) * min(0.034, -mvPosition.z * 0.0042 / projectionMatrix[1][1]);
   mvPosition.xyz += normalize(mvPosition.xyz) * 0.16;
-  gl_Position = projectionMatrix * mvPosition;`); };
+  gl_Position = projectionMatrix * mvPosition;
+  // Trop près de la caméra, le personnage est coupé : sans cela, il n'en resterait qu'une silhouette noire.
+  if (-(pose * vec4(0.0, 0.0, 0.0, 1.0)).z < projectionMatrix[3][2] / (projectionMatrix[2][2] - 1.0) + 0.7) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);`); };
 export function outline(m) {
   const geo = m.geometry, g = new T.BufferGeometry(), p = geo.attributes.position, n = geo.attributes.normal, sum = new Map(), keys = [];
   for (let i = 0; i < p.count; i++) { const k = Math.round(p.getX(i) * 500) + ',' + Math.round(p.getY(i) * 500) + ',' + Math.round(p.getZ(i) * 500), v = sum.get(k) ?? new T.Vector3(); keys.push(k); v.x += n.getX(i); v.y += n.getY(i); v.z += n.getZ(i); sum.set(k, v); }

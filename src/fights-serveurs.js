@@ -1,5 +1,6 @@
 // Les combats de la salle des serveurs : le Stagiaire informatique, le Mot de passe, la Climatisation, le Technicien fantôme,
 // le Serveur central, et le Grand Virus, plus rare. Même découpage que dans fights-depot.js. On y vise soi-même : certaines choses se tirent dessus.
+import { HOP, airborne } from './hop.js';
 import { PLAYER, WORLD, ZOMBIES, COPY, clamp } from './shared.js';
 import { alone, gap, spread, standing, middle, near, clear, around, THING, thing, DUTY, daze, shove, shoot, aim, say } from './fight-kit.js';
 import { sees, reach, off } from './servers.js';
@@ -125,7 +126,7 @@ const central = {
     if (f.disks > 1 && b.hp <= b.max * (f.disks - 1) / TOWER.disks + 0.01) { f.disks--; f.laser = null; f.clock = 0; f.goal = f.face + Math.PI * (0.7 + g.random() * 0.6); f.dark = true; f.cut = TOWER.dark; daze(g, f, b, TOWER.daze); ring(g, b, 210, 2); say(g, 'vd', b); say(g, 'vn', b); turrets(g, f, b); b.quick = 1 + 0.12 * (TOWER.disks - f.disks); }
     const l = f.laser, q = TOWER.laser;
     if (l) {
-      if (l.warn > 0) l.warn -= dt; else { l.a += l.dir * q.speed * dt; l.left -= dt; for (const p of alive) { const d = gap(p, b); if (!p.alive || p.burnt > g.time || d < 40) continue; for (let i = 0; i < l.n; i++) { const a = l.a + i * Math.PI, w = off(b, p, a); if (w < 1.5 && Math.sin(w) * d < q.wide + PLAYER.r * 0.5 && reach(b, a, q.len, g.obstacles) > d) { p.burnt = g.time + 1; g.hurt(p, q.dmg, b); break; } } } }
+      if (l.warn > 0) l.warn -= dt; else { l.a += l.dir * q.speed * dt; l.left -= dt; for (const p of alive) { const d = gap(p, b); if (!p.alive || p.burnt > g.time || d < 40 || airborne(p) && p.view.hop.h > HOP.laser) continue; for (let i = 0; i < l.n; i++) { const a = l.a + i * Math.PI, w = off(b, p, a); if (w < 1.5 && Math.sin(w) * d < q.wide + PLAYER.r * 0.5 && reach(b, a, q.len, g.obstacles) > d) { p.burnt = g.time + 1; g.hurt(p, q.dmg, b); break; } } } }
       if (l.left <= 0) f.laser = null;
     }
     f.turrets = f.turrets.filter(t => {

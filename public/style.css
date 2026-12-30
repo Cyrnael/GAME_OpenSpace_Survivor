@@ -124,7 +124,7 @@ fieldset{margin:14px 0 0;padding:0;border:0;min-width:0}legend{padding:0;margin-
 #panel.home{inset:0;transform:none;width:auto;max-height:none;padding:20px max(20px,calc(50vw - 540px));display:flex;flex-direction:column;border:0;border-radius:0;background:#1b2126d9;box-shadow:none}
 .home h1{margin:auto 0 0;color:#fff;font-size:clamp(34px,5.2vw,62px);font-weight:900;line-height:.95;max-width:7.5em}
 #join{position:relative;margin-bottom:auto}
-#scene{position:absolute;inset:auto 0 100% auto;width:62%;height:118px}
+#scene{--free:max(0px,calc(360px - (100vw - 1080px)/2));position:absolute;inset:auto var(--free) 100% auto;width:calc(62% - var(--free));height:118px}
 #desk{display:grid;grid-template-columns:330px 1fr;margin-top:14px;background:#fbfaf5;border-radius:12px 12px 0 0}
 #badge{display:flex;flex-direction:column;align-items:center;padding:16px 24px 20px;text-align:center;color:#fff;background:#2b5fae;border-radius:12px 0 0 0}
 #badge>div{width:100%}
@@ -277,7 +277,7 @@ body:has(#tale:not([hidden])) :is(#hud,#sound){visibility:hidden}
 @media(max-width:480px){#levels{gap:6px}#levels label{padding:5px 4px 6px;font-size:12px}#levels b{font-size:13px}}
 /* À l'accueil, la difficulté se place sous le badge ; dans la salle d'attente, sous la carte, sans les explications. */
 @media(min-width:861px){#desk{grid-template-rows:auto 1fr}#picks{grid-column:2;grid-row:1/3}#desk{grid-template-columns:330px 1fr}#desk #hard{align-self:end;width:330px;margin:0;padding:0 24px 16px;color:#fff}#desk{background:linear-gradient(90deg,#2b5fae 330px,#fbfaf5 330px)}#badge{padding-bottom:8px}
-#desk #hard legend{font-size:16px;font-weight:700}#desk #levels{grid-template-columns:1fr;gap:5px}#desk #levels label{flex-direction:row;justify-content:space-between;align-items:baseline;gap:6px;padding:3px 8px 4px;text-align:left}#desk #levels label{color:#5c6167}#desk #levels b{font-size:15px;white-space:nowrap}#desk #levels span{white-space:nowrap;font-size:12px}#desk #me{height:96px;width:124px}#desk #badge{padding-top:8px}#desk #info-home #job-info{margin-top:6px;min-height:96px;gap:2px}#desk #maps canvas{aspect-ratio:2.15}
+#desk #hard legend{font-size:16px;font-weight:700}#desk #levels{grid-template-columns:minmax(0,1fr);gap:5px}#desk #levels label{flex-direction:row;justify-content:space-between;align-items:baseline;gap:6px;padding:3px 8px 4px;text-align:left}#desk #levels label{color:#5c6167}#desk #levels b{font-size:14px;white-space:nowrap}#desk #levels span{white-space:nowrap;font-size:11.5px}#desk #me{height:96px;width:124px}#desk #badge{padding-top:8px}#desk #info-home #job-info{margin-top:6px;min-height:96px;gap:2px}#desk #maps canvas{aspect-ratio:2.15}
 #job-slot #levels span{display:none}#job-slot #levels b{font-size:15px}#job-slot #levels label{padding:7px 4px 8px}#job-slot #maps canvas{aspect-ratio:4}#picks #maps canvas{aspect-ratio:3.4}#maps{gap:6px!important}:is(#picks,#job-slot) #maps label{padding:4px 4px 5px;gap:3px;font-size:14px}#job-slot .portrait{width:52px;height:52px}#job-slot fieldset+fieldset{margin-top:10px}}
 @media(max-width:860px){#desk #hard{margin:0;padding:0 14px 14px}#hard legend{font-size:18px;font-weight:700}}
 @media(min-width:861px){#modes{position:sticky;bottom:0}}

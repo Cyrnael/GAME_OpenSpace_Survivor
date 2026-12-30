@@ -66,7 +66,7 @@ export const ORDERS = [
   ['info', 'RESTEZ GROUPÉS', 'Il va éteindre la lumière : restez groupés !'],
   ['hit', 'ÉCLAIRE-LE', 'Il est invisible : éclaire-le avec ta lampe pour l\'éblouir !'],
   ['hit', 'PASSE DU CÔTÉ OUVERT', 'Passe du côté du disque ouvert, et tire dessus !'],
-  ['danger', 'ÉVITE LE LASER', 'Laser ! Suis son mouvement, ou abrite-toi derrière une baie !'],
+  ['danger', 'ÉVITE LE LASER', 'Laser ! Saute par-dessus quand il arrive, ou abrite-toi derrière une baie !'],
   ['hit', 'DÉTRUIS LES TOURELLES', 'Tirez sur les tourelles pour les détruire !'],
   ['hit', 'TROUVEZ LE VRAI', 'Trouvez le vrai : les copies grésillent, et explosent !'],
   ['hit', 'FERME LES FENÊTRES', 'Tirez sur ses fenêtres pour les fermer avant qu\'elles explosent !'],

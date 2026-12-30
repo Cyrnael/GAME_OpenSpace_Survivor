@@ -6,6 +6,7 @@ import { UPGRADES, UP, MAX_WEAPONS, MAX_PASSIVES, isUltimate } from './upgrades.
 import { JOBS, AURA } from './jobs.js';
 import { LEVELS, CDI } from './levels.js';
 import { MAPS, DISC, OFFICE, TOUR, solids } from './maps.js';
+import { HOP, footing, newHop, stepHop } from './hop.js';
 import * as tour from './tour.js';
 import { washView } from './laveur.js';
 import { STYLES, STYLE_TIME, gearOf, half } from './styles.js';
@@ -95,7 +96,7 @@ export class Game {
   // Une allée est barrée par un rack tombé : [allée, rack].
   block(f) { this.fallen.push(f); this.shut = cells(this.obstacles); this.flowIn = 0; }
   get bones() { return this.fight ? this.zombies.filter(z => z.type === BONE && z.hp > 0) : []; }
-  move(o, dx, dy, r) { if (this.tw) return tour.shove(this, o, dx, r); if (o.out) moveOut(o, dx, dy, r); else moveCircle(o, dx, dy, r, this.obstacles); }
+  move(o, dx, dy, r) { if (this.tw) return tour.shove(this, o, dx, r); if (o.out) moveOut(o, dx, dy, r); else moveCircle(o, dx, dy, r, this.fps && o.view ? footing(this.obstacles, o.view.hop.h) : this.obstacles); }
 
   // Joueurs encore en vie, debout ou à terre : la difficulté dépend d'eux seuls.
   get team() { let n = 0; for (const p of this.players.values()) if (!p.dead) n++; return Math.max(1, n); }
@@ -148,9 +149,10 @@ export class Game {
   }
 
   // Regard et gâchette d'un joueur, sur les cartes à la première personne.
-  setAim(id, a, fire) {
+  setAim(id, a, fire, leap) {
     const p = this.players.get(id); if (!p || !Number.isFinite(a)) return;
     p.aim = Math.atan2(Math.sin(a), Math.cos(a)); p.view.fire = fire === true || fire === 1;
+    if (Number.isInteger(leap) && leap !== p.view.leap) { if (p.view.leap >= 0) p.view.hop.buf = HOP.early; p.view.leap = Math.max(0, leap); } // un appui de plus : il saute
   }
 
   start() {
@@ -215,9 +217,11 @@ export class Game {
     else for (const p of this.players.values()) if (p.alive) {
       p.fast = p.rush > this.time; p.free = this.sprint > this.time;
       const ghost = isUltimate(p, 'shoes'), speed = speedOf(p), [dx, dy] = glide(this, p, p.mx * speed, p.my * speed, dt);
-      moveCircle(p, dx, dy, PLAYER.r, ghost ? through(this.obstacles) : this.obstacles);
+      if (this.fps) stepHop(p.view.hop, p, this.obstacles, dt, p.held > this.time);
+      const high = this.fps && p.view.hop.h > 0; // au-dessus d'un meuble bas
+      moveCircle(p, dx, dy, PLAYER.r, ghost ? through(this.obstacles) : high ? footing(this.obstacles, p.view.hop.h) : this.obstacles);
       if (!ghost && bones.length) bump(p, PLAYER.r, bones, (...a) => this.move(...a));
-      p.deep = ghost ? depth(p, this.obstacles) : 0;
+      p.deep = (ghost || high ? depth(p, this.obstacles) : 0) + (high && p.view.hop.on ? 24 : 0); // perché sur un meuble : attrapé par les pieds, d'où que vienne le zombie
       alive.push(p);
     }
     if (this.phase !== 'play') return;
@@ -420,7 +424,7 @@ export class Game {
     if (p.safe > this.time) return;
     p.stats.taken += Math.min(p.hp, loss);
     p.hp -= loss;
-    if (p.hp <= 0) { p.stats.downs++; p.hp = 0; p.alive = false; p.down = DOWN_TIME; p.revive = 0; p.deep = 0; this.move(p, 0, 0, PLAYER.r); } // tombé dans un meuble : on le remet à côté, pour qu'on puisse le relever
+    if (p.hp <= 0) { p.stats.downs++; p.hp = 0; p.alive = false; p.down = DOWN_TIME; p.revive = 0; p.deep = 0; if (this.fps) p.view.hop = newHop(); this.move(p, 0, 0, PLAYER.r); } // tombé dans un meuble : on le remet à côté, pour qu'on puisse le relever
   }
 
   // Projectiles des boss, colis piégés et zones annoncées au sol.

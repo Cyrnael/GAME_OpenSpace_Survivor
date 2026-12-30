@@ -1,4 +1,4 @@
-OPEN SPACE SURVIVOR : version 0.30.2
+OPEN SPACE SURVIVOR : version 0.31.1
 
 POUR L'HÔTE (Windows 64 bits)
 1. Décompresse le zip, puis double-clique sur OpenSpaceSurvivor.exe.
@@ -161,12 +161,14 @@ Battez le Grand Patron pour gagner.
 LA SALLE DES SERVEURS
 Tu vois par les yeux de ton personnage, et c'est toi qui vises.
 - Souris : tourner la tête. Clic gauche gardé appuyé : tirer. ZQSD : bouger.
+- Espace : sauter. Tu passes au-dessus des câbles électriques, et tu peux monter
+  sur les batteries et le pupitre. Les zombies t'y attrapent quand même.
 - Touche A : demi-tour d'un coup.
 - Un chevron orange autour du viseur signale un zombie proche hors de ta vue. Il
   devient rouge quand ce zombie lève les bras pour frapper : tu as le temps de
   reculer. Dans ton dos, les zombies avancent moins vite et frappent moins fort.
 - En bas : ta vie et tes armes, qui s'assombrissent le temps de se recharger.
-- Sans souris : flèches gauche et droite pour tourner, Espace pour tirer.
+- Sans souris : flèches gauche et droite pour tourner, Entrée pour tirer.
 - Si la souris n'est pas prise par le jeu, clique une fois dans l'image. Échap la
   libère et ouvre le menu, où se règle la vitesse de la souris.
 - Tout le monde a le pistolet à étiquettes en plus de l'arme de son métier, et

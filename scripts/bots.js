@@ -111,7 +111,7 @@ function think(g,p,i){
     let t=null,m=650;for(const z of g.zombies){const d=Math.hypot(z.x-p.x,z.y-p.y)+(SV.behind(p,z)?200:0);if(z.hp>0&&d<m&&SV.sees(p,z,obs)){m=d;t=z}}
     if(shootAt&&!(m<130))t=shootAt;
     const goalA=t?Math.atan2(t.y-p.y,t.x-p.x)+(g.random()-0.5)*0.16:Math.atan2(bd[1],bd[0]),dA=Math.atan2(Math.sin(goalA-p.aim),Math.cos(goalA-p.aim)),max=(O.turn??5)*(O.slow??3)/30;
-    g.setAim(p.id,p.aim+Math.max(-max,Math.min(max,dA)),!!t&&Math.abs(dA)<0.5)}
+    g.setAim(p.id,p.aim+Math.max(-max,Math.min(max,dA)),!!t&&Math.abs(dA)<0.5,p.leaps=(p.leaps??0)+(g.random()<(O.leap??0.04)?1:0))}
 }
 const melee0=p=>UPGRADES.every((u,i)=>!u.weapon||!p.up[i]||['pda','stamp','ink','jack'].includes(u.key));
 const RS={t:0,stop:0,open:0,in:0,out:0};let LV=0,wins=0,N=0,W=0,T=0;const fights={};const why={},ends=[];

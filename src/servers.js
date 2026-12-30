@@ -4,6 +4,7 @@ import { PLAYER, ZOMBIES, clamp } from './shared.js';
 import { SERVERS, CABLES } from './maps.js';
 import { HELD } from './fight-kit.js';
 import { UPGRADES, UP } from './upgrades.js';
+import { HOP, newHop } from './hop.js';
 
 // first et rest : attente de base, et part de hasard ; warn : la lumière vacille avant de s'éteindre.
 export const OUTAGE = { first: [32, 14], rest: [38, 20], warn: 2, last: 15 };
@@ -28,7 +29,7 @@ export const BLOWS = {
 };
 const SHOWN = 40; // chocs envoyés aux navigateurs, au plus, à chaque image
 
-export const newAim = () => ({ load: [], next: 0, fire: false, patch: -1, hits: 0, hurts: 0, from: 0, zap: 0 });
+export const newAim = () => ({ load: [], next: 0, fire: false, patch: -1, hits: 0, hurts: 0, from: 0, zap: 0, hop: newHop(), leap: -1 }); // hop : saut en cours ; leap : nombre d'appuis sur la touche
 
 // Une baie ou un climatiseur arrête les tirs et la vue ; par-dessus un pupitre ou une batterie, on tire.
 export const tall = f => f.kind === 'server' || f.kind === 'clim';
@@ -113,7 +114,7 @@ function wires(g, s, alive, dt) {
     if ((w.left -= dt) <= 0) { w.state = (w.state + 1) % 3; w.left = w.state === WIRE.warn ? CABLE.warn : w.state === WIRE.live ? CABLE.live : pick(g, CABLE.idle); }
     if (w.state !== WIRE.live) continue;
     const c = CABLES[i];
-    for (const p of alive) if (p.alive && !(p.view.zap > g.time) && p.safe <= g.time && toCable(p, c) < CABLE.half + PLAYER.r * 0.5) {
+    for (const p of alive) if (p.alive && !(p.view.zap > g.time) && p.safe <= g.time && p.view.hop.h < HOP.cable && toCable(p, c) < CABLE.half + PLAYER.r * 0.5) {
       p.view.zap = g.time + CABLE.safe; p.held = g.time + CABLE.held; p.heldAs = HELD.shock;
       g.lose(p, Math.max(0, Math.min(p.maxHp * CABLE.hurt, p.hp - 1))); g.fx.push(['sz', Math.round(p.x), Math.round(p.y)]); // un câble ne tue jamais
     }
@@ -138,9 +139,9 @@ function update(g, s, alive, dt) {
 
 const r = Math.round;
 export const TOOLS = Object.keys(BLOWS);
-// [panne : 0 rien, 1 la lumière vacille, 2 noir ; secondes, état de chaque câble, secondes de mise à jour, joueurs : [numéro, arme bloquée, touches, coups reçus, d'où, charge de chaque arme]], chocs : [zombie, x, y, sens, arme, joueur, dégâts, 1 s'il tombe, type, numéro]
+// [panne : 0 rien, 1 la lumière vacille, 2 noir ; secondes, état de chaque câble, secondes de mise à jour, joueurs : [numéro, arme bloquée, touches, coups reçus, d'où, charge de chaque arme, hauteur des pieds en cm, 1 en l'air]], chocs : [zombie, x, y, sens, arme, joueur, dégâts, 1 s'il tombe, type, numéro]
 export const serversView = g => {
   const s = g.srv; if (!s) return undefined;
   const blows = [...s.blows.values()].sort((a, b) => b.last - a.last).slice(0, SHOWN).map(b => [b.z.id, r(b.z.x), r(b.z.y), r(b.a * 100) / 100, TOOLS.indexOf(b.tool), b.p, Math.max(1, r(b.dmg)), b.last ? 1 : 0, b.z.type, b.z.s ?? 0]); s.blows.clear();
-  return [outage(g) ? 2 : s.out ? 1 : 0, s.out ? Math.ceil(s.out.left) : 0, s.wires.map(w => w.state), Math.max(0, Math.ceil(s.patch)), [...g.players.values()].map(p => [p.id, p.view.patch, p.view.hits, p.view.hurts, r(p.view.from * 100) / 100, p.view.load]), blows];
+  return [outage(g) ? 2 : s.out ? 1 : 0, s.out ? Math.ceil(s.out.left) : 0, s.wires.map(w => w.state), Math.max(0, Math.ceil(s.patch)), [...g.players.values()].map(p => [p.id, p.view.patch, p.view.hits, p.view.hurts, r(p.view.from * 100) / 100, p.view.load, r(p.view.hop.h * 100), p.view.hop.on ? 0 : 1]), blows];
 };
