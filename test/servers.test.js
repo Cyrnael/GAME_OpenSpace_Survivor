@@ -1,4 +1,5 @@
 // La salle des serveurs : visée du joueur, baies qui arrêtent les tirs, câbles, pannes et mises à jour.
+import { ARSENAL } from '../src/arsenal.js';
 import { test, expect } from 'bun:test';
 import { Game } from '../src/sim.js';
 import { MAPS, SERVERS, CABLES } from '../src/maps.js';
@@ -82,7 +83,7 @@ test('chaque arme envoie son choc au navigateur, une seule fois, et le dernier e
   const [g, p] = room(); p.up.fill(0); p.up[UP.gun] = 1; Object.assign(p, { x: 1200, y: 1000, safe: 1e9 }); g.setAim(1, 0, true); const z = foe(g, 1300, 1000, 1000); z.max = 1000; let seen = [];
   for (let i = 0; i < 40; i++) { g.step(1 / 30); seen.push(...g.snapshot().sv[5]); } expect(seen.length).toBeGreaterThan(0); expect(seen[0][0]).toBe(z.id); expect(TOOLS[seen[0][4]]).toBe('gun'); expect(seen[0][5]).toBe(1); expect(Math.abs(seen[0][3])).toBeLessThan(0.3); expect(seen.every(b => !b[7])).toBe(true);
   expect(z.x).toBeGreaterThan(1300); z.hp = 1; seen = []; for (let i = 0; i < 40; i++) { g.step(1 / 30); seen.push(...g.snapshot().sv[5]); } expect(seen.filter(b => b[0] === z.id && b[7])).toHaveLength(1); expect(g.snapshot().sv[5]).toHaveLength(0);
-  for (const u of UPGRADES) if (u.weapon) expect(TOOLS).toContain(u.key);
+  for (const k of ARSENAL.serveurs.weapons) expect(TOOLS).toContain(k);
 });
 
 test('à l\'écran, un zombie battu laisse un corps qui disparaît, et les dégâts s\'additionnent', () => {

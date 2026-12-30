@@ -5,13 +5,13 @@ import { fire, moveDevices, moveBullets, deviceView } from './weapons.js';
 import { UPGRADES, UP, MAX_WEAPONS, MAX_PASSIVES, isUltimate } from './upgrades.js';
 import { JOBS, AURA } from './jobs.js';
 import { allowed, startOf } from './arsenal.js';
-import { frailty, stepStates } from './gestes.js';
+import { frailty, stepStates, mend } from './gestes.js';
 import { LEVELS, CDI } from './levels.js';
 import { MAPS, DISC, OFFICE, TOUR, solids } from './maps.js';
 import { HOP, footing, newHop, stepHop } from './hop.js';
 import * as tour from './tour.js';
 import { washView } from './laveur.js';
-import { STYLES, STYLE_TIME, gearOf, half } from './styles.js';
+import { rolesOf, ROLE, GIFT, STYLE_TIME, half } from './styles.js';
 import { newCold, openCold, stepCold, coldView, coldPlayer, heldFast, lured, scorch, tag, ICE } from './cold.js';
 import { STATS, noStats } from './awards.js';
 import { planRides, stepTraffic, carried, rideView } from './traffic.js';
@@ -111,27 +111,27 @@ export class Game {
     const buddy = this.phase === 'play' && [...this.players.values()].find(o => o.alive && o !== p);
     if (this.tw) tour.stand(this, p);
     if (buddy) { p.x = buddy.x; p.y = buddy.y; p.safe = this.time + SAFE_TIME; }
-    if (this.phase === 'play' && this.arena) { if (this.styles) this.styles.wait.add(id); else this.equip(p, STYLES[(id - 1) % STYLES.length].gear); }
+    if (this.phase === 'play' && this.arena) { if (this.styles) this.styles.wait.add(id); else this.equip(p, (id - 1) % 4); }
     if (this.phase === 'play' && !this.styles) for (let i = 1; i < this.level; i++) this.apply(p, this.offer(p)[0]);
     // Se reconnecter ne redonne pas de vie : on revient dans l'état où l'on était parti.
     const left = this.gone.get(name);
     if (left) { this.gone.delete(name); Object.assign(p, left); }
-    const [kills, stats, gold, up, relic] = this.tally.get(name) ?? [0, noStats(), null];
-    if (up && this.arena && !this.styles) this.restore(p, up); // il retrouve le style qu'il avait choisi
+    const [kills, stats, gold, up, relic, role] = this.tally.get(name) ?? [0, noStats(), null];
+    if (up && this.arena && !this.styles) { p.role = role; this.restore(p, up); } // il retrouve le style qu'il avait choisi
     p.kills = kills; p.stats = stats; p.gold = gold; p.relic = relic ?? 0; this.tally.delete(name);
     return p;
   }
 
   removePlayer(id) {
     const q = this.players.get(id);
-    if (q && this.phase === 'play') this.tally.set(q.name, [q.kills, q.stats, q.gold, this.arena && !this.styles && q.up, q.relic]); // son bilan et son objet unique l'attendent s'il revient
+    if (q && this.phase === 'play') this.tally.set(q.name, [q.kills, q.stats, q.gold, this.arena && !this.styles && q.up, q.relic, q.role]); // son bilan et son objet unique l'attendent s'il revient
     if (q && !q.alive && this.phase === 'play') this.gone.set(q.name, { x: q.x, y: q.y, hp: 0, alive: false, dead: q.dead, down: q.down });
     this.players.delete(id); this.choice?.offers.delete(id); this.styles?.wait.delete(id); if (!this.players.size) { this.phase = 'lobby'; this.clear(); } }
 
   reset(p) {
     p.up = new Array(UPGRADES.length).fill(0); const first = startOf(p.job, this.map); p.up[UP[first.key]] = first.level;
     p.view = newAim(); if (this.fps) p.up[UP.gun] ||= 1; // de quoi viser, quel que soit le métier
-    p.cd = {}; p.again = {}; p.beams = []; p.rush = p.magnet = p.deep = 0; p.fast = p.free = false; p.boost = 1; p.guard = 0; p.second = false; p.jam = false; p.wrap = p.wrapRest = 0; p.gold = null; p.relic = 0; p.legs = tour.newLegs(); p.lift = p.j = false; p.blind = 0; p.cold = newCold(); p.windy = p.sticky = false; p.held = p.warp = p.swept = 0; p.heldAs = 0; p.frost = 0; p.vx = p.vy = 0; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
+    p.role = -1; p.cd = {}; p.again = {}; p.cover = p.tapeAt = null; p.scoots = []; p.iceAt = 0; p.beams = []; p.rush = p.magnet = p.deep = 0; p.fast = p.free = false; p.boost = 1; p.guard = 0; p.second = false; p.jam = false; p.wrap = p.wrapRest = 0; p.gold = null; p.relic = 0; p.legs = tour.newLegs(); p.lift = p.j = false; p.blind = 0; p.cold = newCold(); p.windy = p.sticky = false; p.held = p.warp = p.swept = 0; p.heldAs = 0; p.frost = 0; p.vx = p.vy = 0; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1); p.kills = 0; p.stats = noStats();
     this.place(p);
   }
 
@@ -167,17 +167,17 @@ export class Game {
   }
 
   // --- Arène : chacun choisit son style de jeu, puis le boss arrive. Pas de vagues.
-  dress(id, style, list) {
-    const p = this.players.get(id), gear = p && this.styles?.wait.has(id) && gearOf(style, list); if (!gear) return;
-    this.equip(p, gear); this.styles.wait.delete(id);
+  dress(id, style) {
+    const p = this.players.get(id); if (!p || !this.styles?.wait.has(id) || !Number.isInteger(style) || !rolesOf(this.map)[style]) return;
+    this.equip(p, style); this.styles.wait.delete(id);
   }
 
-  equip(p, gear) { const up = new Array(UPGRADES.length).fill(0); for (const i of gear) up[i] = half(i); this.restore(p, up); }
+  equip(p, role) { p.role = role; const gear = rolesOf(this.map)[role].gear, up = new Array(UPGRADES.length).fill(0); for (const i of gear) up[i] = half(i); this.restore(p, up); }
 
   restore(p, up) { p.up = [...up]; p.maxHp = PLAYER.hp * (JOBS[p.job].hp ?? 1) + 25 * up[UP.health]; if (p.alive) p.hp = p.maxHp; }
 
   stepStyles(dt) {
-    const s = this.styles; s.left -= dt; if (s.left <= 0) for (const id of [...s.wait]) this.dress(id, (id - 1) % STYLES.length);
+    const s = this.styles; s.left -= dt; if (s.left <= 0) for (const id of [...s.wait]) this.dress(id, (id - 1) % 4);
     if (s.wait.size) return;
     this.styles = null; this.wave = ARENA_WAVE; this.bossDue = lastBoss(this.map); this.eventIn = Infinity; this.rides = []; this.gags = [];
     this.spawnBoss([...this.players.values()]);
@@ -268,6 +268,7 @@ export class Game {
     this.moveHazards(alive, dt);
     moveDevices(this, alive, dt);
     stepStates(this, dt);
+    for (const p of alive) if (p.role === ROLE.support) for (const q of alive) if (q !== p && Math.hypot(q.x - p.x, q.y - p.y) < GIFT.near) mend(this, q, GIFT.heal * dt);
     if (this.boss?.hp <= 0) this.bossDown();
     if (this.phase === 'over') return;
     this.zombies = this.zombies.filter(z => z.hp > 0);
@@ -419,7 +420,7 @@ export class Game {
     if (p.safe <= this.time && isUltimate(p, 'shoes')) p.rush = this.time + RUSH.time;
     // EPI au maximum : le premier coup de chaque vague ne fait rien.
     if (isUltimate(p, 'epi') && p.guard !== this.wave && p.safe <= this.time) { p.guard = this.wave; this.fx.push(['ep', Math.round(p.x), Math.round(p.y)]); return; }
-    this.lose(p, dmg * (1 - EPI * p.up[UP.epi]) * this.rules.harm * HARM[this.team - 1] * (MAPS[this.map].harm ?? 1));
+    this.lose(p, dmg * (p.role === ROLE.brawler ? GIFT.tough : 1) * (p.cover?.until > this.time ? p.cover.k : 1) * (1 - EPI * p.up[UP.epi]) * this.rules.harm * HARM[this.team - 1] * (MAPS[this.map].harm ?? 1));
   }
 
   // Retire de la vie telle quelle, sans tenir compte de la difficulté.
@@ -496,6 +497,7 @@ export class Game {
   offer(p) {
     const held = weapon => UPGRADES.filter((u, i) => i !== UP.snack && !!u.weapon === weapon && p.up[i]).length, room = { true: held(true) < MAX_WEAPONS + (this.fps ? 1 : 0), false: held(false) < MAX_PASSIVES };
     const count = isUltimate(p, 'training') ? 4 : 3;
+    if (this.arena && p.role >= 0) { const next = rolesOf(this.map)[p.role].path.filter(i => p.up[i] < UPGRADES[i].max).slice(0, count); if (next.length < count) next.push(UP.snack); return next; } // le chemin du rôle, dans l'ordre
     const pool = UPGRADES.map((_, i) => i).filter(i => i !== UP.snack && p.up[i] < UPGRADES[i].max && (p.up[i] || !this.arena && room[!!UPGRADES[i].weapon] && allowed(i, this.map)));
     // Ses propres armes sortent plus souvent que les nouvelles, sinon on ne pourrait rien améliorer.
     const weight = i => p.up[i] && UPGRADES[i].weapon ? 4 : UPGRADES[i].weapon ? 1 : p.up[i] ? 2 : 0.75;
@@ -606,10 +608,10 @@ export class Game {
     }
     const crit = isUltimate(p, 'overtime') && this.random() < CRIT.chance ? CRIT.times : 1;
     if (crit > 1 && !(z.critAt > this.time)) { z.critAt = this.time + 0.5; this.fx.push(['t', Math.round(z.x), Math.round(z.y)]); }
-    const loss = dmg * (1 + 0.12 * p.up[UP.overtime]) * (JOBS[p.job].damage ?? 1) * p.boost * crit * frailty(this, z), taken = soak(this, z, loss, p), real = Math.min(z.hp, taken);
+    const loss = dmg * (1 + 0.12 * p.up[UP.overtime]) * (JOBS[p.job].damage ?? 1) * p.boost * crit * frailty(this, z) * (p.role === ROLE.shooter && Math.hypot(z.x - p.x, z.y - p.y) > GIFT.far ? GIFT.sharp : 1), taken = soak(this, z, loss, p), real = Math.min(z.hp, taken);
     p.stats.damage += real; p.view.hits = (p.view.hits + 1) % 1000; if (type.boss) p.stats.boss += real;
     if (taken < loss * 0.01 && z === this.boss && !(z.blockAt > this.time)) { z.blockAt = this.time + 0.5; this.fx.push(['b', Math.round(z.x), Math.round(z.y)]); }
-    z.hp -= taken; if (this.srv) struck(this, z, p, real, z.hp <= 0 && !(type.reboot && !z.rose));
+    z.hp -= taken; if (z.link && !this.sharing) { this.sharing = true; for (const o of z.link.list) if (o !== z && o.hp > 0 && o.link?.d === z.link.d) this.hit(o, dmg * z.link.part, p); this.sharing = false; } if (this.srv) struck(this, z, p, real, z.hp <= 0 && !(type.reboot && !z.rose));
     if (z.hp <= 0 && z.type !== COPY) this.fall(z, p);
   }
 
@@ -759,7 +761,7 @@ export class Game {
       t: 's', phase: this.phase, wave: this.wave, left: Math.max(0, Math.ceil(this.waveLeft)), time: r(this.time),
       lvl: this.level, xp: r(Math.min(1, this.xp / this.xpNeeded()) * 100), orbit: r(this.time * ORBIT.speed * 1000) / 1000,
       p: [...this.players.values()].map(p => [p.id, d(p.x), d(p.y), Math.ceil(p.hp / p.maxHp * 100), p.alive ? 1 : 0, r(p.aim * 100) / 100, p.kills, r(speedOf(p)), r(p.revive * 100), p.up.flatMap((l, i) => l ? [i, l] : []), p.dead ? -1 : !p.alive ? Math.ceil(p.down) : p.safe > this.time ? -2 : 0, p.boost > 1 ? 1 : 0, p.jam ? 1 : 0, (p.held > this.time && p.alive ? p.heldAs : 0) || carried(this, p) || (wrapped(this, p) ? 3 : heldFast(this, p) || (slips(this, p) || p.windy || slick(this, p) ? 1 : 0)), p.gold === null ? 0 : p.relic, ...(this.cold ? coldPlayer(p) : this.road ? [p.blind > this.time ? 1 : 0] : [])]),
-      z: this.zombies.map(z => [z.id, d(z.x), d(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.wind > this.time || z.bang > this.time ? 21 : mood(this, z) || (z.hack ? 30 : z.held ? 31 : z.down > this.time ? 4 : z.stun > this.time ? (z.timed >= z.stun ? 18 : z.glued >= z.stun ? 10 : z.frost >= z.stun ? 11 : 2) : z.slow > this.time ? 3 : 0), z.s ?? 0]),
+      z: this.zombies.map(z => [z.id, d(z.x), d(z.y), z.type, Math.ceil((z.hp / z.max) * 100), z.warn > 0 ? 1 : z.wind > this.time || z.bang > this.time ? 21 : mood(this, z) || (z.hack ? 30 : z.held ? 31 : z.down > this.time ? 4 : z.stun > this.time ? (z.timed >= z.stun ? 18 : z.glued >= z.stun ? 10 : z.frost >= z.stun ? 11 : z.filmed >= z.stun ? 2 : 34) : z.burn ? 33 : z.slow > this.time ? 3 : 0), z.s ?? 0]),
       // Bilan figé à la fin : ceux qui arrivent ou partent ensuite n'y changent rien.
       board: this.phase === 'over' ? this.board ??= [...this.players.values()].map(p => [p.id, p.name, p.color, p.job, ...STATS.map(({ key }) => r(key === 'kills' ? p.kills : p.stats[key]))]) : undefined,
       won: this.won, lives: this.lives, boss: this.boss && [this.boss.type - FIRST_BOSS, Math.ceil(Math.max(0, this.boss.hp / this.boss.max) * 100)],

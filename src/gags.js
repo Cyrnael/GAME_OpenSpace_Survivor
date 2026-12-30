@@ -130,7 +130,7 @@ const STEP = {
     const free = [...alive.filter(p => p.alive && !(p.wrapRest > g.time)), ...zombies.filter(z => !(z.stun > g.time))].filter(o => inside(q, o)), d = o => Math.hypot(o.x - q.x, o.y - q.y) - (o.up ? 60 : 0); // un joueur l'attire un peu plus
     const o = free.sort((a, b) => d(a) - d(b))[0]; if (!o) return;
     q.was = [Math.round(o.x), Math.round(o.y)];
-    if (o.up) { o.wrap = g.time + FILM.held; o.wrapRest = o.wrap + FILM.rest; o.safe = Math.max(o.safe, o.wrap); } else o.stun = g.time + FILM.zombie;
+    if (o.up) { o.wrap = g.time + FILM.held; o.wrapRest = o.wrap + FILM.rest; o.safe = Math.max(o.safe, o.wrap); } else o.filmed = o.stun = g.time + FILM.zombie;
   },
 };
 

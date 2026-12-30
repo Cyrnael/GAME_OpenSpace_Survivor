@@ -1,5 +1,7 @@
 // Icônes des armes et des bonus, dessinées en SVG (64 × 64) avec un même trait foncé.
+import { ARM_ICONS } from './icones-armes.js';
 const ICONS = {
+  ...ARM_ICONS,
   gun: `<path d="M9 18h34a5 5 0 0 1 5 5v10H31l-3 6h-5l3 15H13L9 33z" fill="#c8402f"/><path d="M48 24h7v7h-7z" fill="#fff"/><circle cx="24" cy="15" r="9" fill="#fff"/><circle cx="24" cy="15" r="3" fill="#b98a4a"/><path d="M29 39c5 0 6-2 6-6" fill="none"/>`,
   pda: `<path d="M8 40a26 14 0 0 0 48 0" fill="none" stroke="#3f6fb5" stroke-dasharray="5 5"/><rect x="19" y="5" width="26" height="50" rx="5" fill="#39434a"/><path d="M15 12h7v12h-7zM42 12h7v12h-7z" fill="#f0a020"/><rect x="24" y="11" width="16" height="19" rx="1" fill="#7fd0ee"/><path d="M26 37h2M31 37h2M36 37h2M26 43h2M31 43h2M36 43h2M26 49h2M31 49h2M36 49h2" stroke="#fff" stroke-width="3"/>`,
   ink: `<path d="M12 50c-5-6 3-10 9-9 3-7 17-7 21 0 8-3 15 4 11 9-5 7-36 8-41 0z" fill="#171b1f"/><path d="M32 5c7 10 12 16 12 23a12 12 0 0 1-24 0c0-7 5-13 12-23z" fill="#4a3a63"/><path d="M32 19c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="#ff7a3a" stroke="none"/>`,
@@ -51,3 +53,4 @@ export function icon(key) {
   return s;
 }
 export const hasIcon = key => key in ICONS;
+export const drawingOf = key => `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64" fill="none" stroke="#20262b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">${ICONS[key]}</svg>`;

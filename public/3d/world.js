@@ -40,6 +40,7 @@ import { buildServers, sparks, sleeve, grip as grasp } from './servers.js';
 import { hourglass } from './master.js';
 import { ROUTE_CAPS } from './chiefs-route.js';
 import { buildVerge, tripTale } from './story-tournee.js';
+import { armStage, ARM_CAPS } from './arms.js';
 import { TRIP_CAPS, headingOf, saddle, onTrailer } from './chiefs-livraison.js';
 import { buildRoad, roadStage, floorAt, LOW, bendOf, lookRear } from './road.js';
 import { BARRIER } from '../../src/shared.js';
@@ -56,7 +57,7 @@ import { BASE, FOOT } from '../../src/tour.js';
 
 const TILT = new T.Vector3(0, 27, 21.5).normalize(), FOV = 27, SUN = new T.Vector3(-13, 21, -7);
 // Nombre maximal d'exemplaires affichés de chaque objet.
-const CAPS = { ...SERVER_CAPS, ...RELIC_CAPS, ...TOWER_CAPS, ...ROUTE_CAPS, ...TRIP_CAPS, alarm: 5, alarmOn: 5, stalactite: 60, boulder: 12, burrow: 6, nest: 1, honeypot: 1, lamp: 8, leaflet: 40, chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 30, page: 170, slat: 260, freight: 260, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90, shot5: 90, shot6: 90, shot7: 90, cup: 1, shard: 110, sticker: 14, portal: 4, portalOff: 4, probe: 8, battery: 10, star: 40, order: 40, panel: 3, badger: 5, heater: 5, heaterOff: 5, chest: 1, tape: 16, expired: 4, shot8: 90, shot9: 60, shot10: 60, shot11: 60, shot12: 90, shot13: 60, shot14: 90, gate0: 6, gate1: 6, gate2: 6, gateZombie: 6, gateBoss: 3, tie: 1, plug: 1 };
+const CAPS = { ...SERVER_CAPS, ...RELIC_CAPS, ...TOWER_CAPS, ...ROUTE_CAPS, ...TRIP_CAPS, ...ARM_CAPS, alarm: 5, alarmOn: 5, stalactite: 60, boulder: 12, burrow: 6, nest: 1, honeypot: 1, lamp: 8, leaflet: 40, chunk: 110, crate: 1, drop: 420, film: 60, label: 200, note: 260, parcel: 90, pda: 70, plane: 60, post: 60, roll: 40, rotor: 100, tomb: 8, trap: 30, truck: 1, seat: 30, page: 170, slat: 260, freight: 260, lorry: 1, spool: 1, goldduck: 2, croissant: 2, pastry: 1, turret: 24, jack: 24, drone: 24, donut: 24, shot0: 90, shot1: 90, shot2: 90, shot3: 90, shot4: 90, shot5: 90, shot6: 90, shot7: 90, cup: 1, shard: 110, sticker: 14, portal: 4, portalOff: 4, probe: 8, battery: 10, star: 40, order: 40, panel: 3, badger: 5, heater: 5, heaterOff: 5, chest: 1, tape: 16, expired: 4, shot8: 90, shot9: 60, shot10: 60, shot11: 60, shot12: 90, shot13: 60, shot14: 90, gate0: 6, gate1: 6, gate2: 6, gateZombie: 6, gateBoss: 3, tie: 1, plug: 1 };
 // Axes de l'image des ombres, vue depuis le soleil.
 const sunX = new T.Vector3(0, 1, 0).cross(SUN).normalize(), sunY = SUN.clone().normalize().cross(sunX);
 const NIGHT = 0.6; // part de lumière qui reste pendant la coupure de courant
@@ -307,6 +308,8 @@ export function createWorld(canvas, ground) {
       if (type >= COPY) extras(s, { id, x, y, type, state, n, size, yaw, r: t.r });
       if (state === 30) relics.pirate(x, y, size, now);
       if (state === 11) stage.ice(x, y, yaw, size * 0.92); else if (state === 10) mark('ring', x, y, 26 * size, '#ffd21f', 0.9, 0.09);
+      if (state === 33) for (let j = 0; j < 3; j++) { const f = (now / 420 + j / 3 + id * 0.3) % 1; puff(x + Math.sin(j * 2.4 + id) * 13, 0.5 + f * 1.7 * size, y + Math.cos(j * 2.4 + id) * 10, 0.2 * (1 - f), j % 2 ? '#ffc04a' : '#ff7a2a'); }
+      if (state === 34) for (let j = 0; j < 3; j++) { const t = now / 240 + j * 2.09 + id; item('star').at((x + Math.cos(t) * 14 * size) / U, size * 2.05, (y + Math.sin(t) * 14 * size) / U, 0, now / 200, 0, 0.4); }
       if (state === 2) item('film').at(x / U, 0, y / U, 0, yaw, 0, size);
       if (type === GIANT) { mark('ring', x, y, t.r * 1.5, '#ffd23f', 0.8, 0.04); if (state === 1) mark('disc', x, y, t.r * 1.5, '#ff4a30', 0.4, 0.04); }
       if (big) mark('ring', x, y, t.r * 1.5, BOSSES[type - FIRST_BOSS].color, 0.8, 0.04);
@@ -393,9 +396,11 @@ export function createWorld(canvas, ground) {
     for (const [id, tx, ty, heat] of b.l) { const o = out.find(o => o.p[0] === id); if (o) { const own = s.fps?.hide === id, c = own ? Math.cos(s.fps.yaw) : 0, n = own ? Math.sin(s.fps.yaw) : 0; beam(o.x + c * 20 - n * 6, own ? 1.45 : 1.15, o.y + n * 20 + c * 6, tx, 0.9, ty, 0.07 + heat / 700, '#ff1a30', heat > 70 ? '#fff4e0' : '#ffc4c4'); mark('disc', tx, ty, 18 + heat / 8, '#ff5a3a', 0.4, 0.9, 0, null, true); } }
     return out;
   }
+  const arms = armStage({ item, mark, beam, puff, light, fan, col, U, yawOf, along, isSide: () => side });
   function devices(s) {
     const { b, now, dev, offline } = s;
     for (const [id, x, y, kind, ang, size, done] of dev) {
+      if (kind > DEVICE.wave) { arms.device([id, x, y, kind, ang, size, done], now); continue; }
       const X = x / U, Z = y / U;
       if (kind === DEVICE.ink) { for (let j = 0; j < 6; j++) mark('disc', x + Math.cos(j * 1.05 + id) * size * 0.68, y + Math.sin(j * 1.05 + id) * size * 0.68, size * 0.3, '#15121f', 0.8, 0.02); mark('disc', x, y, size * 0.84, '#15121f', 0.85, 0.02); for (let j = 0; j < 5; j++) { const h = (now / 700 + j / 5 + id * 0.37) % 1; puff(x + Math.sin(j * 2.4 + id) * size * 0.55, h * 1.3, y + Math.cos(j * 3.1 + id) * size * 0.5, 0.16 * (1 - h), j % 2 ? '#ff7a2a' : '#ffc04a'); } }
       else if (kind === DEVICE.printer) item('turret').at(X, 0, Z, 0, yawOf(ang), 0, 1);
@@ -473,6 +478,7 @@ export function createWorld(canvas, ground) {
     if (ev?.[0] === EVENT.delivery) { const open = ev[5] >= ev[6]; item('crate').at(ev[2] / U, open ? Math.abs(Math.sin(now / 180)) * 0.25 : 0, ev[3] / U, 0, 0.2, 0, 1); mark('disc', ev[2], ev[3], 64, open ? '#6ff0a0' : '#ffb347', 0.3); mark('ring', ev[2], ev[3], 64 + Math.sin(now / 200) * 3, open ? '#6ff0a0' : '#ffb347', 1); if (open) beam(ev[2], 0, ev[3], ev[2], 7, ev[3], 0.5, '#2ee67a', '#0c4a28'); }
     for (const e of b.b) {
       const [x, y] = at(a.B, e), yaw = yawOf(e[3]); if (s.fps && Math.hypot(x - s.eye.x, y - s.eye.y) < 62) continue; // au ras de l'œil, un tir couvrirait l'écran
+      if (e[4] > 2) { arms.bullet(e, x, y, now); continue; }
       if (e[4] === 0) { item('label').at(x / U, 1.1, y / U, ...along(e[3]), 0, 1); beam(x - Math.cos(e[3]) * 26, 1.1, y - Math.sin(e[3]) * 26, x, 1.1, y, 0.05, '#ffb84a', '#fff0c0'); }
       else if (e[4] === 1) item('plane').at(x / U, 1.1, y / U, ...along(e[3]), Math.sin(now / 150 + e[0]) * 0.15, 1.15);
       else item('roll').at(x / U, 0.7, y / U, side ? Math.PI / 2 : 0, now / 70, 0, 1 + Math.max(0, (e[5] || 10) - 10) / 22);
@@ -484,6 +490,7 @@ export function createWorld(canvas, ground) {
     for (const { f, life } of fx) {
       if (side && duels.passing(f, life)) continue;
       const o = Math.min(1, life / 0.2);
+      if (arms.effect(f, life, now)) continue;
       if (f[0] === 'z') for (let j = 1; j < f[1].length; j++) { const [ax, ay] = f[1][j - 1], [bx, by] = f[1][j]; let px = ax, py = ay, ph = 1.1; for (let q = 1; q <= 5; q++) { const w = q < 5 ? 1 : 0, nx = ax + (bx - ax) * q / 5 + (Math.random() - 0.5) * 26 * w, ny = ay + (by - ay) * q / 5 + (Math.random() - 0.5) * 26 * w, nh = 1 + (Math.random() - 0.5) * 0.7 * w; beam(px, ph, py, nx, nh, ny, 0.13 * o, '#2a86ff', '#eaf6ff'); px = nx; py = ny; ph = nh; } mark('disc', bx, by, 34, '#6ab8ff', 0.6 * o, 0.05, 0, null, true); light(1, bx, by, '#7cc4ff', 26 * o); }
       if (f[0] === 'c') { const g = fan(f[5]); mark(g, f[1], f[2], f[4], '#bfeeff', 0.4 * o, 0.5, -f[3]); mark(g, f[1], f[2], f[4] * (1.05 - life), '#ffffff', 0.25 * o, 0.6, -f[3]); }
       if (f[0] === 'kx') roadside.blast(f[1], f[2], f[3] / 100, life / 0.6);

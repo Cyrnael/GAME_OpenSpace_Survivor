@@ -24,6 +24,7 @@ export const FACING = { view: 0.95, near: 340, creep: 0.8, bite: 0.6, wind: 0.26
 export const BLOW = { tag: 0, cut: 1, heavy: 2, shock: 3, burn: 4, slap: 5, blast: 6, ink: 7, wrap: 8 };
 const blow = (look, push = 0, reel = 0) => ({ look, push, reel });
 export const BLOWS = {
+  shotcable: blow(BLOW.heavy, 30, 0.45), fibre: blow(BLOW.shock, 12, 0.4), usb: blow(BLOW.blast, 24, 0.5), ups: blow(BLOW.shock, 0, 0.3), airduster: blow(BLOW.wrap), firewall: blow(BLOW.burn, 0, 0.1), disk: blow(BLOW.cut, 14, 0.3), ping: blow(BLOW.shock, 6, 0.25), antivirus: blow(BLOW.tag, 5, 0.15), rackfan: blow(BLOW.wrap),
   gun: blow(BLOW.tag, 7, 0.17), printer: blow(BLOW.tag, 5, 0.12), note: blow(BLOW.cut, 9, 0.25), roll: blow(BLOW.heavy, 18, 0.45), stamp: blow(BLOW.heavy, 0, 0.45), jack: blow(BLOW.heavy, 0, 0.3), gold: blow(BLOW.heavy, 0, 0.5),
   chip: blow(BLOW.shock, 0, 0.32), gate: blow(BLOW.shock), wire: blow(BLOW.shock), qr: blow(BLOW.shock, 0, 0.3), scanner: blow(BLOW.burn, 0, 0.06), pda: blow(BLOW.slap, 11, 0.24), blast: blow(BLOW.blast, 24, 0.5), parcel: blow(BLOW.blast, 24, 0.5), drone: blow(BLOW.blast, 18, 0.4), ink: blow(BLOW.ink), film: blow(BLOW.wrap), key: blow(BLOW.shock, 0, 0.3),
 };

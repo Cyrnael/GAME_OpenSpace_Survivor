@@ -1,4 +1,5 @@
 // Armes et améliorations proposées à chaque niveau. Partagé avec le navigateur pour les textes.
+import { TEXTES } from './armes/textes.js';
 export const MAX_WEAPONS = 4, MAX_PASSIVES = 4;
 export const UPGRADES = [
   { key: 'gun', name: "Pistolet à étiquettes", weapon: true, max: 6, color: '#c8402f', text: ["Tire sur le zombie le plus proche.", "Dégâts +30 %.", "Une étiquette de plus.", "Dégâts +30 %.", "Une étiquette de plus.", "Cadence +30 %."], ultimate: "Chaque étiquette explose à l'impact." },
@@ -28,8 +29,10 @@ export const UPGRADES = [
   { key: 'spirit', name: "Esprit d'équipe", max: 3, color: '#35845a', text: ['Tu relèves tes collègues 30 % plus vite.'], ultimate: 'Le collègue que tu relèves est invincible 5 secondes.',
     solo: { text: ['Tu te relèves tout seul, une fois par partie.', 'Tu te relèves avec plus de vie.', ''], ultimate: 'Tu te relèves avec toute ta vie, invincible 5 secondes.' } },
   { key: 'snack', name: 'Distributeur', max: Infinity, color: '#35845a', text: ['Rend 40 points de santé.'] },
+  ...TEXTES, // toujours à la fin : une amélioration est désignée par son rang
 ];
 export const UP = Object.fromEntries(UPGRADES.map((u, i) => [u.key, i]));
+export const COMMON = UPGRADES.filter(u => u.weapon && !TEXTES.includes(u)).map(u => u.key); // les quinze armes d'origine
 // Au dernier niveau, chaque arme et chaque bonus passif débloque son pouvoir ultime.
 export const isUltimate = (p, key) => p.up[UP[key]] === UPGRADES[UP[key]].max;
 // Seul, l'Esprit d'équipe agit autrement : ses textes changent aussi.

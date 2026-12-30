@@ -1,4 +1,5 @@
 // Relie le jeu au son : réglages du joueur, et bruitages déduits des images reçues du serveur.
+import { LOOK_LIST, BULLET_FROM, DEVICE_FROM } from '../src/looks.js';
 import { createSound } from './sound.js';
 import { ZOMBIES, FIRST_BOSS, DUCK, GIANT, COPY } from '../src/shared.js';
 import { GAG } from '../src/gags.js';
@@ -43,6 +44,11 @@ apply();
 export const hear = (name, opt) => sound?.play(name, opt);
 export function silence() { heard = 0; sound?.setMusic('off'); sound?.setMuffled(false); }
 
+// Sons des armes propres à chaque carte : ce qu'elles lancent, ce qu'elles posent, puis les ondes, jets et traits selon leur couleur.
+const ARM_SHOT = { staple: 'tick', cup2: 'drop', chair2: 'spin', postit2: 'stick', keycap: 'button', mail2: 'plane', strapclip: 'film', pallet2: 'roll', snow2: 'roll', iceshard: 'label', peas2: 'plane', pea: 'pop', thermo2: 'stick', cable2: 'zap', usb2: 'drop', orb: 'charge', disk2: 'spin', bottle2: 'roll', wbomb: 'plane', tray2: 'spin', ball2: 'hop', parcel2: 'plane', tyre2: 'roll', flare2: 'burnt', rocket: 'rush', nitro2: 'drop', needle: 'tick', arrow2: 'warp', bolt2: 'label', medkit2: 'drop' };
+const ARM_SET = { plant2: 'pop', heater2: 'burnt', penguin2: 'quack', robot2: 'reboot', pigeon2: 'plane', scooter2: 'horn', forklift2: 'jack', camera2: 'beep', cone2: 'drop', clock2: 'tick', trap2: 'creak', cuckoo2: 'ding', table2: 'ringing', glass2: 'portal', icewall2: 'ice', flames: 'burnt', belt2: 'wheels', tape2: 'film', oil2: 'ink', wet: 'land', honey2: 'ink', cold2: 'ice', confetti: 'print' };
+const WAVES = ['land', 'boom', 'ice', 'coin', 'pick', 'slam', 'warp', 'jack', 'wind', 'stamp'], SPRAYS = ['wind', 'burnt', 'ice', 'coin', 'pick', 'roll', 'gong', 'roll', 'wind', 'stamp'];
+const shotSound = k => k < BULLET_FROM ? BULLET[k] : ARM_SHOT[LOOK_LIST[k - BULLET_FROM]], setSound = k => k < DEVICE_FROM ? PLACED[k] : ARM_SET[LOOK_LIST[k - DEVICE_FROM]];
 const TOWER = { ud: 'whistle', ub: 'gate', uo: 'pick', un: 'miss', up: 'donut', ut: 'plane', uk: 'coin', ur: 'stamp', uf: 'stamp', uh: 'slam', uc: 'film', ul: 'creak', us: 'zap', uv: 'rush', ux: 'boom', ug: 'gate', wb: 'crash', wd: 'pick', wc: 'crash', wk: 'slam', wr: 'coin' }; // la tour
 const BULLET = ['label', 'plane', 'roll'], RING = ['stamp', 'slam', 'boom', 'pop', 'coin', 'gate', 'ice', 'warp', 'timestop'], FX = { yp: 'event5', yr: 'pick', yh: 'whistle', ye: 'eventWin', yj: 'slam', yx: 'boom', yq: 'event3', yg: 'eventWin', ym: 'qr', yz: 'bighorn', yu: 'whistle', yo: 'slam', yb: 'groan', yw: 'crash', yc: 'crash', yl: 'camera', yv: 'miss', kx: 'bighorn', rt: 'film', rn: 'ice', rk: 'portal', ts: 'gong', tg: 'freeze', th: 'slam', tr: 'rewind', z: 'zap', c: 'film', q: 'qr', h: 'donut', m: 'miss', '+': 'life', x: 'dead', r: 'up', b: 'miss', a: 'slam', j: 'event3', k: 'event5', ho: 'donut', hn: 'miss', ep: 'gate', hu: 'miss', ha: 'slam', cn: 'powerdown', cs: 'stick', cb: 'portal', cg: 'pick', ck: 'qr', cf: 'freeze', cl: 'ice', cw: 'crash', po: 'event3', pg: 'pick', pw: 'miss', pl: 'eventLose', px: 'qr', pb: 'portal', ps: 'event5', pc: 'slam', pe: 'slam', pr: 'pop', fu: 'powerdown', fo: 'gate', vb: 'portal', vg: 'pick', vw: 'eventLose', vc: 'eventWin', va: 'whistle', vn: 'powerdown', vs: 'behind', vf: 'freeze', vd: 'boom', qe: 'stick', qs: 'stick', gr: 'groan', gh: 'slam', gm: 'stick', gc: 'slam', gp: 'gate', gz: 'snore', ga: 'ringing', gw: 'boss' };
 const PLACED = { [DEVICE.printer]: 'print', [DEVICE.gate]: 'gate', [DEVICE.jack]: 'jack', [DEVICE.parcel]: 'drop', [DEVICE.ink]: 'ink' };
@@ -62,13 +68,18 @@ export function listen(s, prev, me, yaw = null) { // yaw : regard du joueur, dan
   if (!p) return;
   // Plus c'est loin du joueur, moins on l'entend.
   const at = (name, x, y, vol = 1) => { const dx = x - p[1], d = Math.hypot(dx, y - p[2]); sound.play(name, { vol: vol * Math.max(0, 1 - d / 1000) ** 1.5, pan: Math.max(-0.8, Math.min(0.8, yaw === null ? dx / 800 : Math.sin(Math.atan2(y - p[2], dx) - yaw) * Math.min(0.8, d / 160))) }); };
-  for (const b of s.b) if (b[0] > heard) at(BULLET[b[4]], b[1], b[2], 0.8);
-  for (const d of s.d) if (d[0] > heard && PLACED[d[3]]) at(PLACED[d[3]], d[1], d[2]);
+  for (const b of s.b) if (b[0] > heard && shotSound(b[4])) at(shotSound(b[4]), b[1], b[2], b[4] < BULLET_FROM ? 0.8 : 0.6);
+  for (const d of s.d) if (d[0] > heard && setSound(d[3])) at(setSound(d[3]), d[1], d[2], d[3] < DEVICE_FROM ? 1 : 0.7);
   for (const h of s.h) if (h[0] > heard) at('shot', h[1], h[2]);
   for (const a of [s.b, s.d, s.h]) for (const e of a) heard = Math.max(heard, e[0]);
   for (const [x, y, , kind] of s.e) at(RING[kind], x, y);
   for (const f of s.f) {
-    if (f[0] === 'z') at('zap', ...f[1][0]);
+    if (f[0] === 'o') at(WAVES[f[4]], f[1], f[2], 0.7);
+    else if (f[0] === 'w') at(SPRAYS[f[6]], f[1], f[2], 0.55);
+    else if (f[0] === 'l') at(f[6] > 5 ? 'zap' : 'label', f[1], f[2], 0.6);
+    else if (f[0] === 'e') at(f[3] ? 'jack' : 'print', f[1], 1000);
+    else if (f[0] === 'a2') at('siren', f[1], f[2]);
+    else if (f[0] === 'z') at('zap', ...f[1][0]);
     else if (f[0] === 'v') sound.play(f[2] ? 'eventWin' : 'eventLose');
     else if (f[0] === 'cv') sound.play(f[1] ? 'eventWin' : 'eventLose');
     else if (f[0] === 'yk') sound.play(f[1] === PART.engine ? 'powerdown' : 'crash', { vol: 0.8 }); else if (f[0] === 'yf') sound.play('gate');

@@ -6,6 +6,7 @@ import { openDoor, closeDoor, callHost } from './online.js';
 import { CODE, cleanCode } from '../src/code.js';
 import { hear, listen, silence } from './audio.js';
 import { DEVICE } from '../src/devices.js';
+import { bullet2d, ground2d, prop2d, stands, effect2d } from './arms2d.js';
 import { startOf } from '../src/arsenal.js';
 import { UPGRADES, UP, levels, describe, powerOf, isUltimate } from '../src/upgrades.js';
 import { JOBS, AURA, validJob } from '../src/jobs.js';
@@ -300,7 +301,7 @@ function news([kind, id, ok]) {
   return true;
 }
 
-const styles = s => openStyles(s, { me, name: id => roster.get(id)?.name ?? '…', pick: (i, up) => { hear('pick'); send({ t: 'style', i, up }); } });
+const styles = s => openStyles(s, { me, name: id => roster.get(id)?.name ?? '…', pick: i => { hear('pick'); send({ t: 'style', i }); } });
 // Choix d'une amélioration : tout le monde est en pause pendant ce temps.
 let choiceKey = '';
 function choice(s) {
@@ -1220,7 +1221,8 @@ function pda() {
 }
 function carton(x, y, w, h) { box(g, x - w / 2, y - h / 2, w, h, 2, '#b98549'); box(g, x - 2.5, y - h / 2, 5, h, 0, '#e2c48d'); box(g, x + w * 0.16, y + h * 0.04, w * 0.27, h * 0.3, 1, '#fff'); }
 // Appareils dessinés au sol, sous les personnages. d = [id, x, y, type, angle, taille, avancement]
-function floorDevice([id, x, y, kind, ang, size, done], now) {
+function floorDevice([id, x, y, kind, ang, size, done], now, side) {
+  if (kind > DEVICE.wave) return ground2d(g, [id, x, y, kind, ang, size, done], now, side);
   if (kind === DEVICE.ink) {
     g.globalAlpha = 0.8; for (let j = 0; j < 6; j++) disc(g, x + Math.cos(j * 1.05 + id) * size * 0.72, y + Math.sin(j * 1.05 + id) * size * 0.72, size * 0.27, '#171b1f');
     disc(g, x, y, size * 0.84, '#171b1f'); g.globalAlpha = 0.5; disc(g, x - size * 0.2, y - size * 0.2, size * 0.4, '#3d2a4f');
@@ -1294,6 +1296,7 @@ const shout = f => f[0] === 'yk' ? SHOUT.yk.with(0, `${PARTS[f[3]]} ${f[3] === P
 function effects(dt) {
   fx = fx.filter(q => (q.life -= dt) > 0);
   for (const { f, life } of fx) {
+    if (effect2d(g, f, life)) continue;
     g.globalAlpha = Math.min(1, life / 0.2);
     if (f[0] === 'z') for (const [w, c] of [[8, '#ffd23f55'], [2.5, '#fffbe0']]) {
       g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(...f[1][0]);
@@ -1532,7 +1535,7 @@ function frame(now) {
   if (b.bt) belts2d(beltNow(a.bt, b.bt, k));
   const ride = rideNow(a.v, b.v, k); if (ride) ride2d(ride, now);
   if (b.gag) b.gag[0] > GAG.coffee ? depotGag2d(b.gag, now, false) : gag2d(b.gag, now);
-  for (const d of devices) floorDevice(d, now);
+  for (const d of devices) floorDevice(d, now, !!tw);
   for (const q of b.w) { // zones dangereuses annoncées
     const f = clamp(1 - q[4] / 1.6, 0, 1); if (q[5]) list0.push([WORLD.h * 2, () => burning2d(g, q, now)]);
 zone2d(g, q[1], q[2], q[3], f, now);
@@ -1551,7 +1554,7 @@ zone2d(g, q[1], q[2], q[3], f, now);
     if (e[4]) { const beat = Math.sin(now / 190 + e[0]) * 3; disc(g, x, y, 30, '#0a3fd6'); g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 30 + beat, 0, 7); g.stroke(); }
     g.save(); g.translate(x, y); g.rotate((e[0] % 7 - 3) * 0.09); box(g, -w / 2 + 1, -w / 2 + 2, w, w, 1, '#0004'); box(g, -w / 2, -w / 2, w, w, 1, e[4] ? '#1f7bff' : e[3] >= 6 ? '#ff7eb0' : '#ffe14d'); box(g, -w / 2 + 2, -1, w - 5, 1.5, 0, '#0005'); g.restore();
   }
-  for (const d of devices) if (d[3] === DEVICE.printer || d[3] === DEVICE.jack) list0.push([d[2], () => tall(d[1], d[2], 20, () => standDevice(d))]);
+  for (const d of devices) if (stands(d[3])) list0.push([d[2], () => prop2d(g, d, now)]); else if (d[3] === DEVICE.printer || d[3] === DEVICE.jack) list0.push([d[2], () => tall(d[1], d[2], 20, () => standDevice(d))]);
   for (const [id, x, y0, left] of b.o) { // donuts de soin ; ils clignotent les 10 dernières secondes
     if (left <= 10 && now % 500 < 180) continue;
     const y = y0 + Math.sin(now / 250 + id) * 3;
@@ -1579,6 +1582,8 @@ zone2d(g, q[1], q[2], q[3], f, now);
       if (e[5] === 11) iceBlock2d(g, x, y, r, 0);
       if (e[5] === 18) disc(g, x, y - r * 0.4, r * 1.25, '#6f9bff66'); // figé dans le temps
       if (e[5] === 2 || e[5] === 3) wrap(x, y, r, e[5] === 2);
+      if (e[5] === 33) for (let j = 0; j < 3; j++) { const f = (now / 420 + j / 3 + e[0] * 0.3) % 1; disc(g, x + Math.sin(j * 2.4 + e[0]) * r * 0.6, y - f * r * 1.5, 7 * (1 - f), j % 2 ? '#ffc04a' : '#ff7a2a'); }
+      if (e[5] === 34) for (let j = 0; j < 3; j++) { const t = now / 240 + j * 2.09; disc(g, x + Math.cos(t) * r * 0.75, y - r * 1.45 + Math.sin(t) * 5, 3.5, '#ffd21f'); }
       if (e[4] < 100 && e[5] !== 31) { box(g, x - r, y - r * 1.8, r * 2, 4, 1, '#0008'); box(g, x - r, y - r * 1.8, r * 2 * e[4] / 100, 4, 1, '#ff6b57'); }
     })]);
   }
@@ -1641,6 +1646,7 @@ zone2d(g, q[1], q[2], q[3], f, now);
   relics2d(g, b.rl, id => id === me && mine?.alive ? [mine.x, mine.y] : b.P.has(id) ? lerpMap(a.P, [0, b.P.get(id)], k, id) : null, id => b.Z.has(id) ? lerpMap(a.Z, [0, b.Z.get(id)], k, id) : null, e => lerpMap(a.R, [0, e], k, e[0]), now);
   for (const e of b.b) {
     const [x, y] = lerpMap(a.B, [0, e], k, e[0]);
+    if (e[4] > 2) { bullet2d(g, e, x, y, now, !!tw); continue; }
     g.save(); g.translate(x, y); g.rotate(e[4] === 2 ? now / 70 : e[3]);
     if (e[4] === 0) { box(g, -8, -4, 16, 8, 1.5, '#fff'); for (const u of [-5, -3, 0, 2, 5]) box(g, u, -2.5, 1.3, 5, 0, '#1c2226'); }
     else if (e[4] === 1) {

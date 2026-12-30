@@ -105,7 +105,7 @@ export class Room {
     } else if (!m.joined) return;
     else if (msg.t === 'move') { this.game.setInput(m.id, msg.x, msg.y, msg.j); if (this.game.fps) this.game.setAim(m.id, msg.a, msg.f, msg.j); }
     else if (msg.t === 'pick' && !this.paused) this.game.pick(m.id, msg.i);
-    else if (msg.t === 'style' && !this.paused) this.game.dress(m.id, msg.i, msg.up);
+    else if (msg.t === 'style' && !this.paused) this.game.dress(m.id, msg.i);
     else if (msg.t === 'roll' && !this.paused) roll(this.game, m.id);
     else if (msg.t === 'ready' && this.game.phase !== 'play') { m.ready = msg.on === true; this.roster(); }
     else if (msg.t === 'job' && this.game.phase !== 'play') { this.game.players.get(m.id).job = validJob(msg.job); this.roster(); }

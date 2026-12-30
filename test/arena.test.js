@@ -3,7 +3,7 @@ import { Game } from '../src/sim.js';
 import { ARENA, CAVE, DISC, MAPS } from '../src/maps.js';
 import { MASTER, POWERS, inSlice } from '../src/fights-arene.js';
 import { FIRST_BOSS, BONE, COPY, PLAYER } from '../src/shared.js';
-import { STYLES, CUSTOM, gearOf, half } from '../src/styles.js';
+import { rolesOf, half, GIFT, ROLE } from '../src/styles.js';
 import { UPGRADES, UP, isUltimate } from '../src/upgrades.js';
 import { HELD, THING } from '../src/fight-kit.js';
 import { TIP, TASKS } from '../src/fights.js';
@@ -32,8 +32,8 @@ test('arène : on choisit son style, le boss arrive aussitôt, sans vagues ni su
   const g = new Game(rng(1), ARENA); g.addPlayer(1, 'A', 0); g.addPlayer(2, 'B', 1); g.start();
   expect(g.snapshot().st.wait).toEqual([1, 2]); g.step(1); expect(g.boss).toBe(null);
   g.dress(1, 9); expect(g.styles.wait.has(1)).toBe(true); g.dress(1, 1); g.dress(1, 0); // un seul choix, et valable
-  const a = g.players.get(1); for (const i of STYLES[1].gear) expect(a.up[i]).toBe(half(i)); expect(a.maxHp).toBe(PLAYER.hp + 50);
-  g.dress(2, CUSTOM, [...STYLES[0].gear.slice(0, 4), ...STYLES[3].gear.slice(4)]); g.step(1 / 30);
+  const a = g.players.get(1); for (const i of rolesOf(ARENA)[1].gear) expect(a.up[i]).toBe(half(i)); expect(a.maxHp).toBe(PLAYER.hp + 50);
+  g.dress(2, 4); expect(g.styles.wait.has(2)).toBe(true); g.dress(2, 0); g.step(1 / 30);
   expect(g.boss.type).toBe(FIRST_BOSS + MASTER); expect(g.snapshot().st).toBe(undefined); g.boss.next = 1e9; for (let i = 0; i < 900; i++) { g.pending = 0; for (const p of g.players.values()) p.hp = 1e4; g.step(1 / 30); }
   expect(g.zombies.length).toBe(1); expect(g.event).toBe(null); expect(g.ride ?? g.gag).toBe(null);
   const late = g.addPlayer(3, 'C', 2); expect(late.up.filter(Boolean).length).toBe(8);
@@ -41,15 +41,13 @@ test('arène : on choisit son style, le boss arrive aussitôt, sans vagues ni su
 });
 
 test('arène : styles de quatre armes et quatre passifs ; sans réponse, un style est donné', () => {
-  for (const s of STYLES) expect([s.gear.filter(i => UPGRADES[i].weapon).length, new Set(s.gear).size]).toEqual([4, 8]);
-  const mix = STYLES[2].gear; expect(gearOf(CUSTOM, mix)).toEqual(mix);
-  for (const bad of [null, [], mix.slice(1), [...mix.slice(1), mix[1]], [...mix.slice(1), UP.snack], [...mix.slice(1), 'x'], [UP.gun, ...mix.slice(0, 4), ...mix.slice(5)]]) expect(gearOf(CUSTOM, bad)).toBe(null);
+  for (const map of [ARENA, MAPS.findIndex(m => m.key === 'caverne')]) for (const s of rolesOf(map)) { expect([...s.path].sort()).toEqual([...s.gear].sort()); expect([s.gear.filter(i => UPGRADES[i].weapon).length, new Set(s.gear).size]).toEqual([4, 8]); }
   const g = new Game(rng(1), ARENA); g.addPlayer(1, 'A', 0); g.start(); for (let i = 0; i < 125 * 30 && g.styles; i++) g.step(1 / 30); expect(g.boss).toBeTruthy();
 });
 
 test('arène : un choix de niveau mène droit au pouvoir ultime, parmi son équipement seulement', () => {
   const g = new Game(rng(3), ARENA), p = g.addPlayer(1, 'A', 0); g.start(); g.dress(1, 3); g.step(1 / 30);
-  for (let i = 0; i < 8; i++) { const [u] = g.offer(p); expect(STYLES[3].gear).toContain(u); g.apply(p, u); expect(p.up[u]).toBe(UPGRADES[u].max); }
+  for (let i = 0; i < 8; i++) { const [u] = g.offer(p); expect(rolesOf(ARENA)[3].path[i]).toBe(u); g.apply(p, u); expect(p.up[u]).toBe(UPGRADES[u].max); }
   expect(g.offer(p)).toEqual([UP.snack]); expect(p.maxHp).toBe(200); expect(isUltimate(p, 'spirit')).toBe(true);
 });
 
@@ -158,4 +156,13 @@ test("arène : introduction et « Déconnexion », répliques qui tiennent dans 
     const o = f.scene(t); if (o.line) expect(f.speaker(o.line.who, t, 'Léa')).toBeTruthy(); for (const v of [...o.cam, o.dark, o.shake, o.master?.x, ...[...Array(8).keys()].flatMap(i => { const c = o.crew(i); return [c.x, c.y, c.z, c.yaw]; })]) expect(Number.isFinite(v)).toBe(true);
   }
   expect(FINALES[ARENA].scene(1).line.text).toBe(BOSSES[MASTER].last);
+});
+
+test('arène : chaque rôle a son don', () => {
+  const start = (n, role) => { const g = new Game(rng(4), ARENA); for (let i = 1; i <= n; i++) g.addPlayer(i, 'P' + i, i); g.start(); for (let i = 1; i <= n; i++) g.dress(i, i === 1 ? role : 0); g.step(1 / 30); g.boss.next = 1e9; return g; };
+  const lost = role => { const g = start(1, role), p = g.players.get(1); p.up[UP.epi] = 0; p.hp = 90; p.safe = 0; g.hurt(p, 10); return 90 - p.hp; };
+  expect(lost(ROLE.brawler) / lost(ROLE.shooter)).toBeCloseTo(GIFT.tough, 3);
+  const dealt = far => { const g = start(1, ROLE.shooter), p = g.players.get(1), z = { type: 0, x: p.x + far, y: p.y, hp: 1e4, max: 1e4 }; g.hit(z, 100, p); return 1e4 - z.hp; };
+  expect(dealt(400) / dealt(100)).toBeCloseTo(GIFT.sharp, 3);
+  const g = start(2, ROLE.support), [a, b] = [...g.players.values()]; a.up.fill(0); b.hp = 50; for (let i = 0; i < 60; i++) { g.pending = 0; b.x = a.x + 50; b.y = a.y; b.safe = 1e9; g.step(1 / 30); } expect(b.hp).toBeGreaterThan(51);
 });

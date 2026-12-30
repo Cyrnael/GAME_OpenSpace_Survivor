@@ -5,6 +5,7 @@ import { TRUCK, BED } from './maps.js';
 import { onBed } from './road.js';
 import { UP, isUltimate } from './upgrades.js';
 import { nearest } from './sim.js';
+import { ROLE, GIFT } from './styles.js';
 
 export const TAU = Math.PI * 2;
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -20,7 +21,7 @@ export const slow = (g, z, s) => { z.slow = Math.max(z.slow ?? 0, g.time + s); }
 export const stun = (g, z, s) => { if (boss(z)) return slow(g, z, s); z.stun = Math.max(z.stun ?? 0, g.time + s); };
 // Fragile : il prend k fois plus de dégâts pendant s secondes.
 export const frail = (g, z, k, s) => { if (!(z.frail?.until > g.time) || z.frail.k <= k) z.frail = { k, until: g.time + s }; };
-export const frailty = (g, z) => z.frail?.until > g.time ? z.frail.k : 1;
+export const frailty = (g, z) => (z.frail?.until > g.time ? z.frail.k : 1) * (z.frost > g.time ? 1.5 : 1);
 // Brûlure : dps points par seconde. Une brûlure plus forte remplace la précédente.
 export const burn = (g, z, p, dps, s) => { const b = z.burn; if (b && b.until > g.time && b.dps > dps) { b.until = Math.max(b.until, g.time + s); return; } z.burn = { p, dps, until: g.time + s, tick: b?.tick ?? 0.25 }; };
 // Froid : il ralentit, et à 1 le zombie gèle sur place pendant s secondes. Un boss ne gèle pas, il ralentit.
@@ -50,6 +51,8 @@ export function pull(g, z, to, k) { const m = dist(z, to); if (boss(z) || m < 6)
 // À chaque image : brûlures en cours.
 export function stepStates(g, dt) {
   for (const z of g.zombies) {
+    // Fusée de détresse au maximum : le feu passe aux voisins quand le zombie tombe.
+    if (z.torch && z.hp <= 0) { const q = z.torch; z.torch = null; if (z.burn) for (const o of near(g, z, 95)) { burn(g, o, q.p, q.dps, 3); if (q.left > 1 && !o.torch) o.torch = { ...q, left: q.left - 1 }; } }
     const b = z.burn; if (!b) continue; if (b.until <= g.time || z.hp <= 0) { z.burn = null; continue; }
     if ((b.tick -= dt) > 0) continue; b.tick += 0.5; g.hit(z, b.dps * 0.5, b.p);
   }
@@ -92,11 +95,11 @@ export function steer(g, b, dt) {
   if (b.fall) {
     b.vy += b.fall * dt; b.a = Math.atan2(b.vy, b.vx); b.speed = Math.hypot(b.vx, b.vy);
     const floor = b.vy > 0 && under(g.tw.S, b.x, b.y, 8), y = b.y + b.vy * dt, out = b.x < SIDE.l + 12 || b.x > SIDE.r - 12;
-    if (out) { b.x = clamp(b.x, SIDE.l + 12, SIDE.r - 12); b.vx *= -1; }
+    if (out) { b.x = clamp(b.x, SIDE.l + 12, SIDE.r - 12); b.vx *= -1; b.hits.clear(); }
     if (floor && floor.y <= y + 8 || y > BASE) {
       const at = Math.min(floor?.y ?? BASE, BASE) - 8; b.y = at;
       if (b.land) { b.land(b.x, at - FOOT + 8); return false; }
-      if (b.roll) { b.vy = 0; b.y = at - 0.5; } else { if (--b.bounce < 0) return false; b.vy *= -0.82; b.hits.clear(); }
+      if (b.roll) { b.vy = 0; b.y = at - 0.5; } else { if (--b.bounce < 0) { b.end?.(b); return false; } b.vy *= -0.82; b.hits.clear(); b.knock?.(b); }
     }
     b.a = Math.atan2(b.vy, b.vx); b.speed = Math.hypot(b.vx, b.vy);
     if (b.land && foes(g).some(z => dist(z, b) < ZOMBIES[z.type].r + 14)) { b.land(b.x, b.y); return false; }
@@ -109,7 +112,7 @@ export function ricochet(g, b) {
   if (b.px === undefined) return true; // lancé depuis un meuble : il en sort d'abord
   if (b.bounce-- <= 0) return false;
   let c = Math.cos(b.a) * (solid(b.x, b.py) ? -1 : 1), s = Math.sin(b.a) * (solid(b.px, b.y) ? -1 : 1); if (c === Math.cos(b.a) && s === Math.sin(b.a)) { c = -c; s = -s; }
-  b.a = Math.atan2(s, c); b.x = b.px; b.y = b.py; b.hits.clear(); return true;
+  b.a = Math.atan2(s, c); b.x = b.px; b.y = b.py; b.hits.clear(); b.knock?.(b); return true;
 }
 
 // --- Ce qui reste en jeu -----------------------------------------------------
@@ -134,5 +137,5 @@ export function companion(g, d, dt, { speed = 330, range = 480, gap, act, touch 
 // Largeur des zones : bonus Rouleau XXL compris ; au maximum, une sur dix est deux fois plus grande.
 export const wide = p => 1 + 0.1 * p.up[UP.xxl];
 export const sized = (g, p, r) => r1(r * wide(p) * (isUltimate(p, 'xxl') && g.random() < 0.1 ? 2 : 1));
-export const lasting = p => 1 + 0.15 * p.up[UP.battery]; // Batterie longue durée
+export const lasting = p => (1 + 0.15 * p.up[UP.battery]) * (p.role === ROLE.trapper ? GIFT.last : 1); // Batterie longue durée
 export const mend = (g, p, hp) => { if (!p.alive || p.hp >= p.maxHp) return; const n = Math.min(hp, p.maxHp - p.hp); p.hp += n; p.mended = (p.mended ?? 0) + n; if (p.mended >= 10) { g.fx.push(['h', r1(p.x), r1(p.y), r1(p.mended)]); p.mended = 0; } };

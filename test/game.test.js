@@ -1,3 +1,6 @@
+import { ARSENAL, startOf } from '../src/arsenal.js';
+import { COMMON } from '../src/upgrades.js';
+import { openRoad } from '../src/road.js';
 import { test, expect } from 'bun:test';
 import { Game } from '../src/sim.js';
 import { serve } from '../src/server.js';
@@ -102,7 +105,7 @@ test('chaque métier a son arme de départ et son pouvoir', () => {
   const J = key => JOBS.findIndex(j => j.key === key);
   JOBS.forEach((j, i) => {
     const g = new Game(rng(3)); const p = g.addPlayer(1, 'A', 0, i); g.start();
-    expect([j.key, UPGRADES.filter((u, n) => u.weapon && p.up[n]).map(u => u.key)]).toEqual([j.key, [j.weapon]]);
+    expect([j.key, UPGRADES.filter((u, n) => u.weapon && p.up[n]).map(u => u.key)]).toEqual([j.key, [startOf(i, 0).key]]);
     expect(p.hp).toBe(j.key === 'support' ? 75 : 100);
   });
   const pair = (ja, jb) => { const c = calm(); c[1].job = J(ja); c[2].job = J(jb); return c; };
@@ -237,7 +240,8 @@ test("l'expérience ouvre un choix en pause, limité à 4 armes, avec choix auto
 
 test('chaque arme élimine des zombies', () => {
   for (const u of UPGRADES.filter(u => u.weapon)) {
-    const g = new Game(rng(5)); const p = g.addPlayer(1, 'A', 0); g.start();
+    const home = Math.max(0, MAPS.findIndex((m, i) => !m.arena && !m.fps && !m.side && !openRoad(i) && ARSENAL[m.key]?.weapons.includes(u.key))); if (!COMMON.includes(u.key) && !ARSENAL[MAPS[home].key].weapons.includes(u.key)) continue; // tour, serveurs, tournée et arènes : plus bas
+    const g = new Game(rng(5), home); const p = g.addPlayer(1, 'A', 0); g.start();
     p.up.fill(0); p.up[UP[u.key]] = 1; p.maxHp = p.hp = 1e6; g.level = 999;
     for (let i = 0; i < 30 * 40; i++) g.step(1 / 30);
     expect([u.key, p.kills > 3]).toEqual([u.key, true]);
@@ -266,7 +270,7 @@ test('comportements propres aux nouvelles armes', () => {
   // Portique : ralentit et blesse. Tourelle, colis, drone et QR code : dégâts à distance du joueur.
   for (const key of ['gate', 'printer', 'parcel', 'drone', 'qr']) { [g, p, [z]] = setup(key, 1, [[900, 460]]); run(g, 6); expect([key, z.hp < z.max]).toEqual([key, true]); }
   // Un drone seulement, même après longtemps ; il disparaît avec son joueur.
-  expect(UPGRADES.filter(u => u.weapon).length).toBe(15);
+  for (const m of MAPS) if (!m.arena) expect([m.key, new Set(ARSENAL[m.key].weapons).size]).toEqual([m.key, 15]);
   [g, p] = setup('drone', 1, [[900, 460]]); g.addPlayer(2, 'B', 1); run(g, 5); const own = () => g.devices.filter(d => d.owner === p).length; expect(own()).toBe(1); g.removePlayer(1); g.step(1 / 30); expect(own()).toBe(0);
 });
 

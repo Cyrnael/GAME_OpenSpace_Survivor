@@ -9,6 +9,7 @@ import { RELIC_PROPS } from './relics.js';
 import { TOWER_PROPS } from './tour-props.js';
 import { ROUTE_PROPS } from './chiefs-route.js';
 import { TRIP_PROPS } from './chiefs-livraison.js';
+import { ARM_PROPS } from './arms.js';
 
 const quack = (k, s = 1) => k.at(0, 0, 0, d => { const c = '#ffd21f'; d.ball(0.36, c, 0, 0.3, 0, { scale: [0.95, 0.78, 1.2] }).ball(0.24, c, 0, 0.66, 0.24).cone(0.1, 0.22, '#ff8a1f', 0, 0.62, 0.53, { rot: [1.57, 0, 0] }); for (const u of [-1, 1]) d.ball(0.04, '#20242c', u * 0.11, 0.73, 0.43); }, undefined, s);
 const carton = (k, w, h, d) => k.box(w, h, d, '#b98549', 0, h / 2, 0).box(0.12, h + 0.01, d + 0.01, '#e8cf9c', 0, h / 2, 0).box(w * 0.28, h * 0.32, 0.02, '#ffffff', w * 0.27, h * 0.4, d / 2 + 0.005);
@@ -93,7 +94,7 @@ export const PROPS = {
   // Convoyeurs : une latte du tapis (longueur 1, ajustée à l'affichage), au ras du sol pour ne pas couvrir les pieds ni les marques, et un carton qui avance.
   slat: k => k.box(2.25, 0.02, 0.9, '#59656c', 0, 0, 0).box(2.25, 0.028, 0.1, '#8b979e', 0, 0, 0.4),
   freight: k => carton(k, 1.05, 0.8, 0.95),
-  goldduck: k => { quack(k, 1.1); }, ...RELIC_PROPS, ...TOWER_PROPS, ...ROUTE_PROPS, ...TRIP_PROPS,
+  goldduck: k => { quack(k, 1.1); }, ...RELIC_PROPS, ...TOWER_PROPS, ...ROUTE_PROPS, ...TRIP_PROPS, ...ARM_PROPS,
   // Camion qui recule : son arrière est à l'origine, il s'étend vers -z.
   lorry: k => {
     k.soft(3.3, 2.5, 5.4, '#e9eef2', 0, 1.75, -2.7, 0.1).box(3.34, 0.35, 5.3, '#d6342a', 0, 1.35, -2.7).box(2.9, 2.1, 0.06, '#1b2026', 0, 1.7, 0).box(3.2, 0.3, 6.9, '#20262b', 0, 0.45, -3.4);

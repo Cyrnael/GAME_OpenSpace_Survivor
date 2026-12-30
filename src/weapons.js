@@ -1,5 +1,6 @@
 // Les 15 armes. Chaque arme a un délai et une action ; ce qui reste en jeu
 // (tourelles, mines, flaques…) est un « appareil » de game.devices.
+import { DEVICE_FROM } from './looks.js';
 import { roadblock } from './road.js';
 import { WORLD, ZOMBIES, ORBIT, terminals, clamp } from './shared.js';
 import { DEVICE } from './devices.js';
@@ -10,6 +11,13 @@ import { EVENT, RFID, running } from './events.js';
 import { BATTERY, flat } from './cold.js';
 import { FOOT, SIDE, settle } from './tour.js';
 import { steer, ricochet, drift, near, crowd, wide, sized, lasting, TAU, dist, angle, along } from './gestes.js';
+import { BUREAU } from './armes/bureau.js';
+import { ENTREPOT } from './armes/entrepot.js';
+import { FROID } from './armes/froid.js';
+import { SERVEURS } from './armes/serveurs.js';
+import { TOUR } from './armes/tour.js';
+import { TOURNEE } from './armes/tournee.js';
+import { ARENES } from './armes/arenes.js';
 import { sighted, holds, updating, blocked, reach } from './servers.js';
 
 const RANGE = 430;
@@ -157,7 +165,7 @@ const WEAPONS = {
     for (const o of near(g, p, r)) {
       if (Math.cos(angle(p, o) - a) < Math.cos(half)) continue;
       // Deuxième couche pendant le ralentissement : le zombie est emballé sur place.
-      if (o.slow > g.time) o.stun = g.time + (l >= 5 ? 2.6 : 1.4);
+      if (o.slow > g.time) o.filmed = o.stun = g.time + (l >= 5 ? 2.6 : 1.4);
       o.slow = g.time + 2.6;
       if (isUltimate(p, 'film') && o.stun > g.time) o.pop ??= { at: g.time + 1, p };
       g.hit(o, l >= 3 ? 21 : 13, p);
@@ -174,6 +182,7 @@ const WEAPONS = {
     }
     return any;
   } },
+  ...BUREAU, ...ENTREPOT, ...FROID, ...SERVEURS, ...TOUR, ...TOURNEE, ...ARENES,
 };
 
 const hasteOf = p => (1 + 0.08 * p.up[UP.espresso]) * (JOBS[p.job].haste ?? 1) * (p.jam ? 0.6 : 1) * (flat(p) ? BATTERY.slow : 1); // jam : dans une zone blanche ; flat : batterie vide
@@ -243,7 +252,7 @@ export function moveBullets(g, dt) {
     }
     const own = steer(g, b, dt); if (own !== undefined) return own;
     b.x += Math.cos(b.a) * b.speed * dt; b.y += Math.sin(b.a) * b.speed * dt;
-    b.life -= dt;
+    b.life -= dt; if (b.swell) { b.size = Math.min(44, b.size + b.swell * dt); b.dmg *= 1 + 0.55 * dt; }
     if (b.bounce >= 0 && !b.fall && !ricochet(g, b)) return void b.end?.(b);
     if (g.fps && !(b.out <= 0) && !(b.bounce >= 0) && !b.ghost && blocked(b.x, b.y, g.obstacles)) { if (b.out === undefined) return void b.end?.(b); b.out = 0; b.hits.clear(); } // une baie arrête les tirs ; le rouleau fait demi-tour
     for (const z of g.zombies) {
@@ -364,7 +373,7 @@ export function moveDevices(g, alive, dt) {
   }
   g.devices = now.filter(d => d.life > 0);
   for (const d of now) if (d.life <= 0) d.done?.(d);
-  for (const d of now) if (d.life <= 0 && LASTING.includes(d.kind) && isUltimate(d.owner, 'battery')) blast(g, d.owner, d.x, d.y, BURST.r, BURST.dmg, 2);
+  for (const d of now) if (d.life <= 0 && (LASTING.includes(d.kind) || d.kind >= DEVICE_FROM && !d.air && d.r > 20) && isUltimate(d.owner, 'battery')) blast(g, d.owner, d.x, d.y, BURST.r, BURST.dmg, 2);
   // Film ultime : un zombie emballé éclate au bout d'une seconde, ou dès qu'il est éliminé.
   for (let again = true; again;) {
     again = false;
